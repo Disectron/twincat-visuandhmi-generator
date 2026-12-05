@@ -68,8 +68,8 @@ The repository is also a plugin marketplace (`.claude-plugin/marketplace.json`, 
     claude plugin marketplace add Disectron/twincat-visuandhmi-generator
     claude plugin install twincat-visu@disectron-hmi
 
-When the plugin is enabled, Claude Code asks for four settings (later: `/config`): the Python command, the allowed
-HMI project folders (`;`-separated), the data folder and, optionally, the example-repositories folder. The plugin
+When the plugin is enabled, Claude Code asks for three settings (later: `/config`): the Python command, the data
+folder and, optionally, the example-repositories folder. There is no folder restriction in the plugin. The plugin
 starts `plugin/launch.py`, which installs the server's two dependencies (`mcp`, `pydantic`) once with
 `pip install --target` into the plugin's data folder: no virtual environment, nothing installed into the Python
 itself. The first start therefore needs internet and takes longer.
@@ -94,7 +94,7 @@ Then, in PowerShell (options first, the server name after them, the command afte
     $env:PYTHONPATH = "$dst\src;$dst\.deps"
     $env:TWINCAT_VISU_DATA = "$dst\_data"
     python -m twincat_visu_mcp schema-ingest "C:\path\to\YourHmiProject\Packages"
-    claude mcp add --scope user --env "PYTHONPATH=$dst\src;$dst\.deps" --env "TWINCAT_VISU_DATA=$dst\_data" --env "TWINCAT_VISU_ROOTS=C:\path\to\your\HMI\projects" --transport stdio twincat-visu -- python -m twincat_visu_mcp
+    claude mcp add --scope user --env "PYTHONPATH=$dst\src;$dst\.deps" --env "TWINCAT_VISU_DATA=$dst\_data" --transport stdio twincat-visu -- python -m twincat_visu_mcp
 
 If the runner used a virtual environment (`.venv`) instead of `.deps`, register `.venv\Scripts\python.exe`
 as the command and leave `PYTHONPATH` out.
@@ -112,7 +112,9 @@ and start the server with `twincat-visu-mcp`.
   `Beckhoff.TwinCAT.HMI.Controls.*` (add BaseTemplate, ResponsiveNavigation, your own framework controls such
   as `controls/` the same way). Run it again after every TE2000 update. Nothing from Beckhoff's packages is
   shipped with this server.
-* `TWINCAT_VISU_ROOTS` has no default: with it unset every file tool refuses. Several folders: separate with `;`.
+* `TWINCAT_VISU_ROOTS` is optional. Unset: no folder restriction, the server reads and writes wherever it is
+  pointed (protection then rests on write=false by default, overwrite=true to replace, `.bak` copies and the
+  all-or-nothing engine). Set: only those folders (several separated with `;`). The plugin does not set it.
 * `TWINCAT_VISU_DATA` holds the ingested schema, lessons, your patterns, design overrides and house-style
   overlay. Default `~/twincat-visu-mcp-data`. Use the same value for `schema-ingest` and for the server.
 * `TWINCAT_VISU_EXAMPLES` (optional): folders to search for examples, separated with `;`. Your own projects,

@@ -2,11 +2,19 @@
 
 Two environment variables:
 
-TWINCAT_VISU_ROOTS  Folders the server may read from / write generated files into
-                    (os.pathsep separated: ';' on Windows). There is NO default:
-                    with it unset, every file tool refuses and says how to set it.
+TWINCAT_VISU_ROOTS  Optional. Folders the server may read from / write generated files into
+                    (os.pathsep separated: ';' on Windows). Unset or empty: no folder restriction,
+                    every path the user or Claude names is accepted (Ryan's choice, 2026-12-06).
+                    Set: paths outside these folders are refused.
 TWINCAT_VISU_DATA   Folder for the server's own state (lessons, registry overlay,
                     proposals). Default: ~/twincat-visu-mcp-data. Never auto-deleted.
+
+What still protects files without a folder restriction: write tools plan only unless write=true, existing files
+are replaced only with overwrite=true, every replaced file keeps a .bak copy, and the engine writes all or nothing.
+
+Version history
+  1.0  2026-10-18  First version: TWINCAT_VISU_ROOTS required, every file tool refused without it.
+  1.1  2026-12-06  TWINCAT_VISU_ROOTS optional; unset means no folder restriction.
 """
 
 from __future__ import annotations
@@ -19,7 +27,7 @@ ENV_ROOTS = "TWINCAT_VISU_ROOTS"
 
 
 class AccessError(Exception):
-    """Raised when a path is outside the folders the user has allowed."""
+    """Raised when TWINCAT_VISU_ROOTS is set and a path is outside those folders."""
 
 
 def data_dir() -> Path:
@@ -34,14 +42,12 @@ def allowed_roots() -> list[Path]:
 
 
 def resolve_in_roots(path: str | Path) -> Path:
-    """Resolve `path` (following symlinks) and require it to sit inside an allowed root."""
+    """Resolve `path` (following symlinks). When TWINCAT_VISU_ROOTS is set, require it to sit inside one of those
+    folders; when it is unset, every path is accepted."""
     roots = allowed_roots()
-    if not roots:
-        raise AccessError(
-            f"No project folders are allowed yet. Set {ENV_ROOTS} to the folder(s) holding your HMI "
-            f"projects (separate several with '{os.pathsep}') in the MCP server's env, then restart the server."
-        )
     p = Path(path).expanduser().resolve()
+    if not roots:
+        return p
     for r in roots:
         if p == r or r in p.parents:
             return p

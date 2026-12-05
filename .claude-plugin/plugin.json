@@ -9,14 +9,22 @@
   },
   "homepage": "https://github.com/Disectron/twincat-visuandhmi-generator",
   "repository": "https://github.com/Disectron/twincat-visuandhmi-generator",
-  "keywords": ["twincat", "beckhoff", "te2000", "tf1800", "hmi", "mcp"],
+  "keywords": [
+    "twincat",
+    "beckhoff",
+    "te2000",
+    "tf1800",
+    "hmi",
+    "mcp"
+  ],
   "mcpServers": {
     "twincat-visu": {
       "command": "${user_config.python}",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/plugin/launch.py"],
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/plugin/launch.py"
+      ],
       "env": {
         "TWINCAT_VISU_DATA": "${user_config.data_dir}",
-        "TWINCAT_VISU_ROOTS": "${user_config.project_roots}",
         "TWINCAT_VISU_EXAMPLES": "${user_config.examples_dir}",
         "TWINCAT_VISU_DEPS": "${CLAUDE_PLUGIN_DATA}"
       }
@@ -28,12 +36,6 @@
       "title": "Python command",
       "description": "Python 3.10 or newer that starts the server: 'python' when it is on PATH, otherwise the full path to python.exe (e.g. C:\\easytime\\Python\\python.exe).",
       "default": "python",
-      "required": true
-    },
-    "project_roots": {
-      "type": "string",
-      "title": "Allowed HMI project folders",
-      "description": "Folder(s) the server may read and write, separated by ';' on Windows (e.g. C:\\Users\\you\\Documents\\TcXaeShell). Nothing outside them is touched.",
       "required": true
     },
     "data_dir": {

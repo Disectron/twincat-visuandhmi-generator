@@ -103,11 +103,15 @@ def test_data_dir_is_created_from_env(env):
     assert data_dir() == env["data"] and env["data"].is_dir()
 
 
-def test_no_roots_means_every_path_is_refused(monkeypatch, tmp_path):
-    monkeypatch.delenv("TWINCAT_VISU_ROOTS", raising=False)
+@pytest.mark.parametrize("value", [None, "", "  "])
+def test_no_roots_means_no_folder_restriction(monkeypatch, tmp_path, value):
+    if value is None:
+        monkeypatch.delenv("TWINCAT_VISU_ROOTS", raising=False)
+    else:
+        monkeypatch.setenv("TWINCAT_VISU_ROOTS", value)
     assert allowed_roots() == []
-    with pytest.raises(AccessError, match="TWINCAT_VISU_ROOTS"):
-        resolve_in_roots(tmp_path)
+    assert resolve_in_roots(tmp_path / "any" / "where.content") == (tmp_path / "any" / "where.content").resolve()
+    assert resolve_in_roots(tmp_path / "a" / ".." / "b") == (tmp_path / "b").resolve()
 
 
 def test_paths_outside_the_roots_are_refused(env):
