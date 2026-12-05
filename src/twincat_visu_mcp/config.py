@@ -10,7 +10,9 @@ TWINCAT_VISU_DATA   Folder for the server's own state (lessons, registry overlay
                     proposals). Default: ~/twincat-visu-mcp-data. Never auto-deleted.
 
 What still protects files without a folder restriction: write tools plan only unless write=true, existing files
-are replaced only with overwrite=true, every replaced file keeps a .bak copy, and the engine writes all or nothing.
+are replaced only with overwrite=true, every replaced file is first copied to a per-run backup folder in the data
+folder (common/backups.py), the engine writes all or nothing, and every write stays inside the one project folder
+the call names (review decision D3, 2026-12-06).
 
 Version history
   1.0  2026-10-18  First version: TWINCAT_VISU_ROOTS required, every file tool refused without it.

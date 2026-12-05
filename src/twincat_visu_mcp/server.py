@@ -35,12 +35,17 @@ Version history
        2026-12-05  te2000_apply_bundle takes localization, code_behind, theme and controls (formats.py);
                    te2000_house_theme returns the house palette as a theme section.
        2026-12-06  No folder restriction unless TWINCAT_VISU_ROOTS is set (config.py 1.1).
+  0.5  2026-12-06  Adversarial review 2026-12-06, batch 1: te2000_build_page writes only inside the project folder,
+                   asks for overwrite before replacing a parameter file too, and copies replaced files (bytes) to
+                   the run's backup folder instead of X.bak; te2000_apply_bundle reports the project folder it
+                   chose and the backup folder; OSError inside a tool is reported as a tool error.
 """
 
 from __future__ import annotations
 
 import functools
 import json
+import re
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -55,6 +60,7 @@ except ModuleNotFoundError:  # MCP Python SDK 2.x renamed FastMCP to MCPServer
     from mcp.server.mcpserver.exceptions import ToolError
 
 from .common import lessons as lessons_store
+from .common.backups import BackupRun
 from .common.fsio import atomic_write_text
 from .common.registry import load_house, packaged_text, prefix_for
 from .common.fsio import atomic_write_json
@@ -86,7 +92,7 @@ def _wrap(fn):
     def inner(*a, **k):
         try:
             return fn(*a, **k)
-        except (AccessError, builder.SpecError, engine.BundleError, tcvis.TcVisError, ValueError, FileNotFoundError, NotADirectoryError) as e:
+        except (AccessError, builder.SpecError, engine.BundleError, tcvis.TcVisError, ValueError, OSError) as e:
             raise ToolError(str(e)) from None
     return inner
 
@@ -311,40 +317,55 @@ class BuildIn(_In):
     expected_width: Optional[int] = Field(None, ge=1, le=20000, description="Pixel width of the region this .content is shown in (optional size check).")
     expected_height: Optional[int] = Field(None, ge=1, le=20000)
     write: bool = Field(False, description="False = preview only (default). True = write the file.")
-    overwrite: bool = Field(False, description="Allow replacing an existing file. A .bak copy is kept.")
+    overwrite: bool = Field(False, description="Allow replacing an existing file (the page and, for a user control, its parameter file). The old file is first copied to this run's backup folder in the data folder.")
 
 
 @mcp.tool(name="te2000_build_page", annotations=_ann("Build TE2000 page", read_only=False))
 @_wrap
 def te2000_build_page(params: BuildIn) -> str:
-    """Build ONE .content / .view / .usercontrol from a spec. Every control and property is checked against Beckhoff's control schema (unknown property, wrong value type, non-container with children are rejected, all problems listed at once), then the file is written in the Designer's format. A .usercontrol also gets its X.usercontrol.json parameter file. Preview by default (write=false); never overwrites without overwrite=true. Returns the markup and the binding manifest. For several files at once, PLC symbols or project-file entries use te2000_apply_bundle."""
+    """Build ONE .content / .view / .usercontrol from a spec. Every control and property is checked against Beckhoff's control schema (unknown property, wrong value type, non-container with children are rejected, all problems listed at once), then the file is written in the Designer's format. A .usercontrol also gets its X.usercontrol.json parameter file. Preview by default (write=false); never replaces a file without overwrite=true, and then first copies it to a backup folder in the data folder. Writes only inside project_root. Returns the markup and the binding manifest. For several files at once, PLC symbols or project-file entries use te2000_apply_bundle."""
     root = resolve_in_roots(params.project_root)
     if not root.is_dir():
         raise ValueError(f"'{root}' is not a folder.")
     db = SchemaDB.require()
     house = load_house("te2000")
     spec = _spec_dict(params.spec)
+    rel_dir = params.relative_dir.replace("\\", "/")
+    if rel_dir.startswith("/") or re.match(r"^[A-Za-z]:", rel_dir) or ".." in rel_dir.split("/"):
+        raise ValueError(f"relative_dir '{params.relative_dir}' must be a folder inside the project (no '..', no absolute path).")
     target = resolve_in_roots(root / params.relative_dir / spec["file_name"])
+    if root.resolve() not in target.resolve().parents:
+        raise ValueError(f"'{target}' is outside the project folder '{root}'; this tool writes only inside the project.")
     size = (params.expected_width, params.expected_height) if params.expected_width and params.expected_height else None
     res = builder.build(spec, db, collect_ids(root, exclude=target), size, prefix_for(spec["file_name"], house),
                         uc.project_user_controls(root, SKIP_DIRS),
                         uc.schema_ref_for(params.relative_dir, engine._framework_version(root)))
     errs = [f.dict() for f in res["errors"]]
     written = None
+    backup_folder = None
     companion = target.with_name(target.name + ".json") if res["companion"] is not None else None
     if params.write:
         if errs:
             raise ValueError("Not written - the built page has errors: " + "; ".join(f"[{e['rule']}] {e['control']}: {e['message']}" for e in errs))
-        if target.exists():
-            if not params.overwrite:
-                raise ValueError(f"{target.name} already exists. Re-run with overwrite=true (a .bak copy is kept).")
-            atomic_write_text(target.with_suffix(target.suffix + ".bak"), target.read_text(encoding="utf-8-sig"))
-        atomic_write_text(target, res["text"])
+        existing = [p.name for p in (target, companion) if p is not None and p.exists()]
+        if existing and not params.overwrite:
+            raise ValueError(f"{', '.join(existing)} already exist(s). Re-run with overwrite=true (the old file is first copied to the backup folder).")
+        run = BackupRun(root, label=f"build_page {spec['file_name']}")
+        try:
+            for path, text in ((target, res["text"]), (companion, res["companion"])):
+                if path is None:
+                    continue
+                existed = path.is_file()
+                run.save(path)
+                atomic_write_text(path, text)
+                if not existed:
+                    run.created_file(path)
+        except Exception as exc:
+            left = run.rollback()
+            run.close()
+            raise ValueError(f"Nothing kept - writing failed and the files were put back: {exc}" + (f" ({'; '.join(left)})" if left else "")) from exc
+        backup_folder = run.close()
         written = str(target)
-        if companion is not None:
-            if companion.exists():
-                atomic_write_text(companion.with_suffix(companion.suffix + ".bak"), companion.read_text(encoding="utf-8-sig"))
-            atomic_write_text(companion, res["companion"])
     notes = [f.dict() for f in res["findings"] if f.level != "ERROR"]
     next_step = None
     if written:
@@ -358,9 +379,11 @@ def te2000_build_page(params: BuildIn) -> str:
             next_step = (f"{target.name} is not listed in the project file yet. In the TE2000 Solution Explorer: right-click the "
                          f"folder > Add > Existing Item > {target.name}. Until then the page is not part of the HMI.")
     data = {"written": written, "file": spec["file_name"], "errors": errs, "notes": notes, "bindings": res["bindings"],
-            "next_step": next_step, "text": res["text"],
+            "next_step": next_step, "text": res["text"], "backup_folder": backup_folder,
             "parameter_file": {"name": companion.name, "written": bool(written), "text": res["companion"]} if companion is not None else None}
     md = [f"**Written:** `{written}`" if written else "**Preview only** (write=false)", f"{len(errs)} error(s), {len(notes)} note(s)"]
+    if backup_folder:
+        md.append(f"The replaced file(s) were copied to `{backup_folder}` first.")
     if next_step:
         md.append(f"**Next step:** {next_step}")
     md += [f"- ERROR [{e['rule']}] {e['control']}: {e['message']}" for e in errs]
@@ -412,8 +435,8 @@ class ApplyIn(_In):
     project_root: str = Field(..., description="TE2000 project folder.")
     bundle: Bundle
     write: bool = Field(False, description="False = plan only (default): shows every file and finding, writes nothing. True = write all files.")
-    overwrite: bool = Field(False, description="Allow replacing existing files. A .bak copy of each is kept.")
-    register_in_project: bool = Field(False, description="Also add the missing <Content> entries to the .hmiproj / .hmiextproj and the entries in Properties/tchmiconfig.json (languages, dependencyFiles, themes) and Manifest.json (modules); a .bak copy of each is kept. Not yet tried on a Designer: ask the user before setting it, and have the project closed or reloaded.")
+    overwrite: bool = Field(False, description="Allow replacing existing files. Each replaced file is first copied to this run's backup folder in the data folder (the result names it).")
+    register_in_project: bool = Field(False, description="Also add the missing <Content> entries to the .hmiproj / .hmiextproj and the entries in Properties/tchmiconfig.json (languages, dependencyFiles, themes) and Manifest.json (modules); the old files go to the run's backup folder. Not yet tried on a Designer: ask the user before setting it, and have the project closed or reloaded.")
     include_text: bool = Field(False, description="Include the full text of every output file in the result.")
 
 
@@ -428,7 +451,7 @@ def _bundle_dict(b: Bundle) -> dict[str, Any]:
 @mcp.tool(name="te2000_apply_bundle", annotations=_ann("Apply a bundle (engine)", read_only=False))
 @_wrap
 def te2000_apply_bundle(params: ApplyIn) -> str:
-    """The engine: turn ONE bundle into every TwinCAT 3 HMI file it needs, in one step. A bundle holds any mix of .content / .view / .usercontrol specs, plus optional localization (.localization files), code_behind (.ts/.js ES modules), theme (.theme + style sheet) and controls (framework-control skeletons). All of it is checked together (ids across files, user-control parameters, targets of regions and hosts, %l% keys against the language files, code-behind events against the schema, theme properties against their types); then all files are written or none: pages, X.usercontrol.json parameter files, the extra formats and, only with register_in_project=true, the project-file and tchmiconfig.json / Manifest.json entries. Plan only by default (write=false). The result lists every binding, i.e. the PLC symbols the pages expect. Use this instead of several te2000_build_page calls whenever more than one file belongs together."""
+    """The engine: turn ONE bundle into every TwinCAT 3 HMI file it needs, in one step. A bundle holds any mix of .content / .view / .usercontrol specs, plus optional localization (.localization files), code_behind (.ts/.js ES modules), theme (.theme + style sheet) and controls (framework-control skeletons). All of it is checked together (ids across files, user-control parameters, targets of regions and hosts, %l% keys against the language files, code-behind events against the schema, theme properties against their types); then all files are written or none: pages, X.usercontrol.json parameter files, the extra formats and, only with register_in_project=true, the project-file and tchmiconfig.json / Manifest.json entries. project_root is the folder of ONE HMI project (a folder holding exactly one project below it is accepted and named in the result; several are refused); nothing is written outside that project. Replaced files are first copied to a backup folder in the data folder. Plan only by default (write=false). The result lists every binding, i.e. the PLC symbols the pages expect. Use this instead of several te2000_build_page calls whenever more than one file belongs together."""
     root = resolve_in_roots(params.project_root)
     if not root.is_dir():
         raise ValueError(f"'{root}' is not a folder.")
@@ -446,12 +469,15 @@ def te2000_apply_bundle(params: ApplyIn) -> str:
     counts = {lv: sum(f.level == lv for f in pl["findings"]) for lv in ("ERROR", "WARN", "INFO")}
     md = [f"**Bundle '{pl['name']}': {'applied' if result else 'plan only (write=false)'}** - {len(pl['outputs'])} file(s), "
           f"{len(pl['problems'])} problem(s), {counts['ERROR']} error(s), {counts['WARN']} warning(s), {counts['INFO']} info"]
+    if pl["project_dir"] != pl["root"]:
+        md.append(f"Project folder used: `{pl['project_dir']}` (every 'dir' is relative to it)")
     md += [f"- {o.action:9} `{o.path}` ({o.kind}, {len(o.payload())} bytes)" for o in pl["outputs"]]
     md += [f"- PROBLEM {x}" for x in pl["problems"]]
     md += [f"- {f.level} {f.file}:{f.line} [{f.rule}] {f.control}: {f.message}" for f in pl["findings"] if f.level != "INFO"]
     reg = pl["registration"]
     if result:
-        md.append(f"Written: {len(result['written'])}, unchanged: {len(result['unchanged'])}, backups: {', '.join(result['backups']) or 'none'}")
+        md.append(f"Written: {len(result['written'])}, unchanged: {len(result['unchanged'])}, replaced files backed up: "
+                  + (f"{len(result['backups'])} in `{result['backup_folder']}`" if result["backup_folder"] else "none"))
         if result["registered"]:
             md.append(f"Added to {reg['project_file']}: {', '.join(result['registered'])}. Reload the project in TcXaeShell.")
         if result["not_in_project_file"]:

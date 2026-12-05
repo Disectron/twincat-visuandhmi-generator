@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import sys
+from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -132,9 +133,11 @@ def test_build_preview_write_overwrite_and_rejection(env, mini_packages):
     assert w["written"] == str(target.resolve()) and target.exists() and "Existing Item" in w["next_step"]
     assert 'id="alm_ack"' in target.read_text(encoding="utf-8")
     assert failed(again) and "overwrite=true" in text(again)
-    assert not failed(over) and target.with_suffix(".content.bak").exists()
+    ov = json.loads(text(over))
+    assert not failed(over) and not target.with_suffix(".content.bak").exists()
+    assert (Path(ov["backup_folder"]) / "files" / "Pages" / target.name).is_file()
     assert failed(rejected) and "'colour' is not a property" in text(rejected)
-    assert failed(escape) and "outside the allowed folders" in text(escape)
+    assert failed(escape) and "inside the project" in text(escape)
 
 
 def test_build_refuses_an_id_used_in_another_file(env, mini_packages):

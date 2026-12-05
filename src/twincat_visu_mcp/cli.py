@@ -59,8 +59,13 @@ def main(argv: list[str] | None = None) -> int:
     apl.add_argument("bundle", help="bundle JSON file")
     apl.add_argument("--project", required=True, help="TE2000 project folder")
     apl.add_argument("--write", action="store_true", help="write the files (default: plan only)")
-    apl.add_argument("--overwrite", action="store_true", help="allow replacing existing files (.bak copies are kept)")
-    apl.add_argument("--register", action="store_true", help="add the missing <Content> entries to the .hmiproj (.bak copy is kept)")
+    apl.add_argument("--overwrite", action="store_true", help="allow replacing existing files (each is first copied to the run's backup folder)")
+    apl.add_argument("--register", action="store_true", help="add the missing <Content> entries to the project file and the entries in tchmiconfig.json / Manifest.json")
+    bk = sub.add_parser("backups", help="list the backup runs (files the server replaced, one folder per run)")
+    bk.add_argument("--project", default=None, help="only runs of the project folder with this name")
+    rs = sub.add_parser("restore", help="put the files of one backup run back into its project")
+    rs.add_argument("run", help="run folder, as printed by 'backups'")
+    rs.add_argument("--remove-created", action="store_true", help="also delete the files that run created")
     sub.add_parser("examples", help="list the example sources")
     ef = sub.add_parser("examples-fetch", help="download HMI files of the listed public repositories (needs git)")
     ef.add_argument("folder", help="destination folder; add it to TWINCAT_VISU_EXAMPLES afterwards")
@@ -153,6 +158,8 @@ def main(argv: list[str] | None = None) -> int:
         except (ValueError, OSError) as e:
             print(f"FAILED: {e}", file=sys.stderr)
             return 1
+        if pl["registration"].get("note"):
+            print(f"      note: {pl['registration']['note']}")
         for o in pl["outputs"]:
             print(f"      {o.action:9} {o.path} ({o.kind})")
         for x in pl["problems"]:
@@ -175,10 +182,31 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as e:
             print(f"FAILED: {e}", file=sys.stderr)
             return 1
-        print(f"[4/4] DONE: {len(res['written'])} written, {len(res['unchanged'])} unchanged, backups: {', '.join(res['backups']) or 'none'}")
+        print(f"[4/4] DONE: {len(res['written'])} written, {len(res['unchanged'])} unchanged, "
+              f"replaced files backed up: {len(res['backups'])}" + (f" in {res['backup_folder']}" if res["backup_folder"] else ""))
         if res["not_in_project_file"]:
             print(f"      Next: add to the project in the Solution Explorer (Add > Existing Item), or run again with --register: "
                   f"{', '.join(res['not_in_project_file'])}")
+    elif cmd == "backups":
+        from .common import backups
+        runs = backups.list_runs(args.project)
+        if not runs:
+            print(f"No backup runs under {backups.backups_root()}")
+        for r in runs:
+            print(f"{r['folder']}\n    {r['label'] or '-'}: {len(r['replaced'])} replaced, {len(r['created'])} created; project {r['project_root']}")
+    elif cmd == "restore":
+        from .common import backups
+        print(f"[1/2] reading the run {args.run} ...", flush=True)
+        try:
+            res = backups.restore(Path(args.run), args.remove_created)
+        except ValueError as e:
+            print(f"FAILED: {e}", file=sys.stderr)
+            return 1
+        print(f"[2/2] DONE: {len(res['restored'])} file(s) put back in {res['project_root']}, {len(res['removed'])} removed")
+        for rel in res["restored"]:
+            print(f"      restored {rel}")
+        if res["state_before_restore"]:
+            print(f"      the state before this restore was saved in {res['state_before_restore']}")
     elif cmd == "examples":
         from .te2000.examples import ENV_EXAMPLES, Library
         st = Library().status()

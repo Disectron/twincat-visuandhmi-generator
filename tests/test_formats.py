@@ -430,7 +430,7 @@ def test_engine_localization_unchanged_when_nothing_new(db, hmi):
 def test_engine_update_needs_no_overwrite_and_keeps_bak(db, hmi):
     pl = engine.plan(bundle(localization={"en": {"NEW": "New"}}), hmi, db)
     res = engine.apply(pl)
-    assert res["written"] == ["Localization/en.localization"] and "Localization/en.localization.bak" in res["backups"]
+    assert res["written"] == ["Localization/en.localization"] and "Localization/en.localization" in res["backups"]
     assert json.loads((hmi / "Localization/en.localization").read_text(encoding="utf-8"))["localizedText"]["NEW"] == "New"
 
 
@@ -534,7 +534,7 @@ def test_engine_apply_register_writes_config_keeps_bom_and_crlf(db, hmi):
     assert raw.startswith(b"\xef\xbb\xbf") and b"\r\n" in raw and b"\n" not in raw.replace(b"\r\n", b"")
     cfg = json.loads(raw.decode("utf-8-sig"))
     assert cfg["languages"]["de"] == "Localization/de.localization" and cfg["dependencyFiles"][-1]["name"] == "A.js"
-    assert "Properties/tchmiconfig.json.bak" in res["backups"] and res["config_changed"] == ["Properties/tchmiconfig.json"]
+    assert "Properties/tchmiconfig.json" in res["backups"] and res["config_changed"] == ["Properties/tchmiconfig.json"]
     proj = (hmi / "Hmi.hmiproj").read_text(encoding="utf-8")
     assert "<IncludeAs>JavascriptModule</IncludeAs>" in proj and "a.ts" in registered_files(proj)
     assert any("config" in x for x in lines) and res["not_in_project_file"] == []
@@ -718,3 +718,26 @@ def test_add_manifest_control_skips_other_module_types():
 def test_add_dependency_ignores_non_objects():
     cfg = {"dependencyFiles": ["A.js"]}
     assert fm.add_dependency(cfg, "A.js") is True
+
+
+# ------------------------------------------------------ adversarial review 2026-12-06, batch 1
+
+def test_engine_languages_path_outside_the_project_is_refused(db, hmi, env):
+    victim = env["roots"] / "victim.json"
+    victim.write_text('{"permissions": 1}', encoding="utf-8")
+    (hmi / "Properties/tchmiconfig.json").write_text(json.dumps({"languages": {"en": "../victim.json", "de": "Localization/de.json"}}), encoding="utf-8")
+    pl = engine.plan(bundle(localization={"en": {"A": "a"}, "de": {"A": "a"}}), hmi, db)
+    assert not pl["ok"] and len(pl["problems"]) == 2 and all("not a .localization file inside the project" in p for p in pl["problems"])
+    assert pl["outputs"] == [] and victim.read_text(encoding="utf-8") == '{"permissions": 1}'
+
+
+def test_engine_two_locales_mapped_to_one_file_are_a_problem(db, hmi):
+    (hmi / "Properties/tchmiconfig.json").write_text(json.dumps({"languages": {"en": "Localization/en.localization", "en-GB": "Localization/en.localization"}}), encoding="utf-8")
+    pl = engine.plan(bundle(localization={"en": {"A": "a"}, "en-GB": {"B": "b"}}), hmi, db)
+    assert not pl["ok"] and any("would be written twice" in p for p in pl["problems"])
+
+
+def test_read_localization_needs_localized_text(tmp_path):
+    p = tmp_path / "settings.json"
+    p.write_text('{"permissions": {"allow": []}}', encoding="utf-8")
+    assert fm.read_localization(p) is None

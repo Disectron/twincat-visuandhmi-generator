@@ -29,6 +29,7 @@ What is checked, and what is not
 
 Version history
   1.0  2026-12-05  First version.
+  1.1  2026-12-06  read_localization() accepts only objects that have "localizedText" (review A-F3 / B-F8).
 """
 
 from __future__ import annotations
@@ -123,7 +124,9 @@ def read_localization(path: Path) -> Optional[dict[str, Any]]:
         d = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
-    return d if isinstance(d, dict) and isinstance(d.get("localizedText", {}), dict) else None
+    # "localizedText" must be there: any other JSON object is not a language file (review finding A-F3 / B-F8:
+    # a settings file reached through a wrong "languages" path was merged into)
+    return d if isinstance(d, dict) and isinstance(d.get("localizedText"), dict) else None
 
 
 def merge_localization(existing: dict[str, Any], texts: dict[str, str]) -> tuple[dict[str, Any], list[str], list[str]]:

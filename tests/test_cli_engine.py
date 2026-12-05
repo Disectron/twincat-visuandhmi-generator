@@ -40,7 +40,8 @@ def test_apply_write_and_register(setup, env, capsys):
     assert cli.main(["apply", f, "--project", str(setup), "--write", "--register"]) == 0
     out = capsys.readouterr().out
     assert "[4/4] DONE: 3 written, 0 unchanged" in out and "register: 3 entries added to Hmi.hmiproj" in out
-    assert (setup / "UserControls" / "Valve.usercontrol.json").is_file() and (setup / "Hmi.hmiproj.bak").is_file()
+    assert (setup / "UserControls" / "Valve.usercontrol.json").is_file() and "replaced files backed up: 1 in " in out
+    assert not list(setup.rglob("*.bak"))
     assert cli.main(["apply", f, "--project", str(setup), "--write"]) == 0
     assert "[4/4] DONE: 0 written, 3 unchanged" in capsys.readouterr().out
 
@@ -70,7 +71,8 @@ def test_apply_needs_overwrite_for_existing_files(setup, env, capsys):
     assert cli.main(["apply", f2, "--project", str(setup), "--write"]) == 1
     assert "would be replaced" in capsys.readouterr().err
     assert cli.main(["apply", f2, "--project", str(setup), "--write", "--overwrite"]) == 0
-    assert (setup / "UserControls" / "Valve.usercontrol.bak").is_file()
+    from twincat_visu_mcp.common import backups
+    assert any("UserControls/Valve.usercontrol" in r["replaced"] for r in backups.list_runs())
 
 
 @pytest.mark.parametrize("content,message", [("{ not json", "FAILED"), ('{"name": "x", "files": []}', "nothing to create"), ('"text"', "must be an object")])
