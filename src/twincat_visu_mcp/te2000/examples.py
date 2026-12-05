@@ -88,7 +88,8 @@ def classify_licence(text: str) -> str:
 def _page_files(root: Path) -> list[Path]:
     out: list[Path] = []
     for cur, dirs, files in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        # dot-folders are never part of a project's pages (.git, .vs, and the download's own .work folder)
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
         for f in sorted(files):
             if f.lower().endswith(PAGE_EXT):
                 out.append(Path(cur) / f)

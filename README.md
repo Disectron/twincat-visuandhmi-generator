@@ -96,6 +96,9 @@ searchable, download their page files once. This needs `git` and no GitHub accou
 
 Then add `--env "TWINCAT_VISU_EXAMPLES=D:\twincat-HMIgeneration-server\_examples"` to the server registration.
 Each repository lands in its own folder with a `SOURCE.txt` (link and commit) and its licence file, if it has one.
+Run the command again at any time: repositories already there are skipped, failed ones are retried. A few will
+always fail (deleted or made private since the list was made). Git's full output for each failure is in
+`_examples\fetch-log.txt`.
 
 **Licences.** 238 of the 387 repositories found carry no licence. Every search hit names the licence of its
 source; without one the hit is marked *reference only*. Study the technique, write your own page. Do not copy
@@ -203,7 +206,7 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.3.0:** 1,280 Python tests and 462 JavaScript tests are written. None of them has
+**State of the tests in 0.3.x:** 1,334 Python tests and 462 JavaScript tests are written. None of them has
 been run on the reference PC yet. During development, single functions were called by hand to check expected
 values, and that found and fixed several bugs; it is not a test run. Expect a few failing tests on the first run
 and send `test-results.txt` back.
@@ -229,6 +232,12 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 ## Version history
 
+* 0.3.1 (2026-12-05) `examples-fetch` failed for every repository on the first Windows run: `git checkout`
+  of selected paths could not create folders ("cannot create directory at '...': Directory not empty").
+  The cause inside Git for Windows was not established. The download no longer lets git write a working
+  tree: it reads the wanted files from git's object store and writes them itself. A file whose name Windows
+  cannot store is left out instead of failing its repository, and every failure is logged in full to
+  `fetch-log.txt` in the destination folder. The example search skips dot-folders.
 * 0.3.0 (2026-12-05) The engine (`te2000_apply_bundle`, `apply`): one bundle to every HMI file, all or
   nothing, with user-control parameter files and optional project-file entries. Example search over real
   pages with licence per hit, `examples-fetch` for the public repositories, page-to-spec with a rebuild

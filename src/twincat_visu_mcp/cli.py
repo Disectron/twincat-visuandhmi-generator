@@ -186,6 +186,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"FAILED: {e}", file=sys.stderr)
             return 1
         print(f"DONE: {res['fetched']} fetched, {res['skipped']} already there, {res['failed']} failed.")
+        if res.get("log") and res["failed"]:
+            print(f"Git's full output for every failure is in: {res['log']}")
         print(f"Next: add this folder to the server's TWINCAT_VISU_EXAMPLES setting: {dest}")
         print("These files are for reference on this PC. Most repositories have no licence: do not copy from them or publish them again.")
     elif cmd == "patterns":
