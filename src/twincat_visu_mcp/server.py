@@ -18,7 +18,8 @@ Tools (all prefixed te2000_):
   design_check    house design rules (touch size, font size, contrast, ...) with three profiles
   lessons_list / lessons_add_pending   mistake log (never changes a rule by itself)
 Tools prefixed tf1800_ (PLC HMI, .TcVIS files, read-only):
-  scan_files / find_elements / diff_files
+  scan_files / find_elements / diff_files   read, search, compare; members named from the member map
+  member_map / probe_sheet / probe_check    which member id is which property, and how to prove it
 
 Version history
   0.1  2026-10-18  First version: L1-L11 linter, four-control generator, corpus manifest.
@@ -29,6 +30,10 @@ Version history
   0.3  2026-12-05  Engine (te2000_apply_bundle), example search, pattern library, design check.
                    te2000_build_page writes the .usercontrol.json beside a user control.
                    First TF1800 tools: read, search and diff .TcVIS files (no writing).
+  0.4  2026-12-05  TF1800 member map: member id = CRC-32 of the property path. Scan and diff name the members
+                   they know; tf1800_member_map, tf1800_probe_sheet, tf1800_probe_check added.
+       2026-12-05  te2000_apply_bundle takes localization, code_behind, theme and controls (formats.py);
+                   te2000_house_theme returns the house palette as a theme section.
 """
 
 from __future__ import annotations
@@ -55,6 +60,7 @@ from .common.fsio import atomic_write_json
 from .config import AccessError, data_dir, resolve_in_roots
 from .te2000 import build as builder
 from .te2000 import design, engine, manifest
+from .te2000 import formats as fm
 from .te2000 import patterns as pattern_store
 from .te2000 import usercontrol as uc
 from .te2000.examples import Library
@@ -62,6 +68,7 @@ from .te2000.lint import SKIP_DIRS, collect_files, lint_file
 from .te2000.page import parse_file
 from .te2000.project import collect_ids, find_project_files, registered_files, scan_project
 from .te2000.schema import FRAMEWORK_PREFIX, SchemaDB
+from .tf1800 import members as tf_members
 from .tf1800 import tcvis
 
 mcp = FastMCP("twincat_visu_mcp")
@@ -393,7 +400,11 @@ class BundleFile(BaseModel):
 class Bundle(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(..., description="Short name of the bundle: letters, digits, _ and -.")
-    files: list[BundleFile] = Field(..., min_length=1, max_length=100)
+    files: list[BundleFile] = Field(default_factory=list, max_length=100)
+    localization: Optional[dict[str, dict[str, str]]] = Field(None, description='Texts per language: {"en": {"KEY": "text"}, "de": {...}}. Written to Localization/<locale>.localization; keys are only added to an existing file, never changed. Pages use them as %l%KEY%/l%.')
+    code_behind: Optional[list[dict[str, Any]]] = Field(None, description='Code-behind ES modules: [{"file_name": "CodeBehindValves.ts" (or .js), "dir": "", "description": "", "handlers": [{"event": "btn_Reset.onPressed" or "onInitialized", "body": "TypeScript/JavaScript statements"}]}]. Events are checked against the schema and the ids of the bundle and project; the bodies are NOT compiled.')
+    theme: Optional[dict[str, Any]] = Field(None, description='A theme: {"name": "Transflo-Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#1b1b1f"}}}, "css": "", "activate": false}. Keys are PROPERTY names, values are checked against the property types. Controls use a class through class-names. te2000_house_theme returns the house palette in this form.')
+    controls: Optional[list[dict[str, Any]]] = Field(None, description='Framework-control skeletons (needs a framework project, .hmiextproj): [{"name": "DosingGauge", "namespace": "TcHmi.Controls.Transflo", "base": "TcHmiControl", "attributes": [{"name": "Value", "type": "REAL", "default": 0}], "events": ["onValueChanged"], "functions": ["resetView"]}]. Not yet built in TcXaeShell.')
 
 
 class ApplyIn(_In):
@@ -401,18 +412,22 @@ class ApplyIn(_In):
     bundle: Bundle
     write: bool = Field(False, description="False = plan only (default): shows every file and finding, writes nothing. True = write all files.")
     overwrite: bool = Field(False, description="Allow replacing existing files. A .bak copy of each is kept.")
-    register_in_project: bool = Field(False, description="Also add the missing <Content> entries to the .hmiproj (a .bak copy is kept). Not yet tried on a Designer: ask the user before setting it, and have the project closed or reloaded.")
+    register_in_project: bool = Field(False, description="Also add the missing <Content> entries to the .hmiproj / .hmiextproj and the entries in Properties/tchmiconfig.json (languages, dependencyFiles, themes) and Manifest.json (modules); a .bak copy of each is kept. Not yet tried on a Designer: ask the user before setting it, and have the project closed or reloaded.")
     include_text: bool = Field(False, description="Include the full text of every output file in the result.")
 
 
 def _bundle_dict(b: Bundle) -> dict[str, Any]:
-    return {"name": b.name, "files": [{"dir": f.dir, "spec": _spec_dict(f.spec)} for f in b.files]}
+    d: dict[str, Any] = {"name": b.name, "files": [{"dir": f.dir, "spec": _spec_dict(f.spec)} for f in b.files]}
+    for k in ("localization", "code_behind", "theme", "controls"):
+        if getattr(b, k) is not None:
+            d[k] = getattr(b, k)
+    return d
 
 
 @mcp.tool(name="te2000_apply_bundle", annotations=_ann("Apply a bundle (engine)", read_only=False))
 @_wrap
 def te2000_apply_bundle(params: ApplyIn) -> str:
-    """The engine: turn ONE bundle into every TwinCAT 3 HMI file it needs, in one step. A bundle holds any mix of .content / .view / .usercontrol specs. All of it is checked together (ids across files, user-control parameters, targets of regions and hosts); then all files are written or none: pages, X.usercontrol.json parameter files and, only with register_in_project=true, the project-file entries. Plan only by default (write=false). The result lists every binding, i.e. the PLC symbols the pages expect. Use this instead of several te2000_build_page calls whenever more than one file belongs together."""
+    """The engine: turn ONE bundle into every TwinCAT 3 HMI file it needs, in one step. A bundle holds any mix of .content / .view / .usercontrol specs, plus optional localization (.localization files), code_behind (.ts/.js ES modules), theme (.theme + style sheet) and controls (framework-control skeletons). All of it is checked together (ids across files, user-control parameters, targets of regions and hosts, %l% keys against the language files, code-behind events against the schema, theme properties against their types); then all files are written or none: pages, X.usercontrol.json parameter files, the extra formats and, only with register_in_project=true, the project-file and tchmiconfig.json / Manifest.json entries. Plan only by default (write=false). The result lists every binding, i.e. the PLC symbols the pages expect. Use this instead of several te2000_build_page calls whenever more than one file belongs together."""
     root = resolve_in_roots(params.project_root)
     if not root.is_dir():
         raise ValueError(f"'{root}' is not a folder.")
@@ -430,7 +445,7 @@ def te2000_apply_bundle(params: ApplyIn) -> str:
     counts = {lv: sum(f.level == lv for f in pl["findings"]) for lv in ("ERROR", "WARN", "INFO")}
     md = [f"**Bundle '{pl['name']}': {'applied' if result else 'plan only (write=false)'}** - {len(pl['outputs'])} file(s), "
           f"{len(pl['problems'])} problem(s), {counts['ERROR']} error(s), {counts['WARN']} warning(s), {counts['INFO']} info"]
-    md += [f"- {o.action:9} `{o.path}` ({o.kind}, {len(o.text.encode('utf-8'))} bytes)" for o in pl["outputs"]]
+    md += [f"- {o.action:9} `{o.path}` ({o.kind}, {len(o.payload())} bytes)" for o in pl["outputs"]]
     md += [f"- PROBLEM {x}" for x in pl["problems"]]
     md += [f"- {f.level} {f.file}:{f.line} [{f.rule}] {f.control}: {f.message}" for f in pl["findings"] if f.level != "INFO"]
     reg = pl["registration"]
@@ -441,16 +456,44 @@ def te2000_apply_bundle(params: ApplyIn) -> str:
         if result["not_in_project_file"]:
             md.append(f"**Next step:** not yet in the project file: {', '.join(result['not_in_project_file'])}. Add them in the Solution Explorer "
                       f"(Add > Existing Item), or apply again with register_in_project=true.")
+        if result.get("config_changed"):
+            md.append(f"Configuration changed: {', '.join(result['config_changed'])}")
     elif reg["missing"]:
         md.append(f"Not yet in {reg['project_file']}: {', '.join(m['path'] for m in reg['missing'])}")
-    if reg["note"]:
-        md.append(f"note: {reg['note']}")
+    if not (result and params.register_in_project):
+        for c in reg.get("config", []):
+            md.append(f"Needs register_in_project (or by hand) in `{c['path']}`: " + "; ".join(c["changes"]))
+    fw_reg = reg.get("framework")
+    if fw_reg and fw_reg["missing"] and not (result and params.register_in_project):
+        md.append(f"Not yet in {fw_reg['project_file']}: {len(fw_reg['missing'])} control file(s)")
+    for note in (reg["note"], (fw_reg or {}).get("note")):
+        if note:
+            md.append(f"note: {note}")
     symbols = sorted({b["expression"].split("|")[0].strip() for b in pl["bindings"] if b["marker"] == "s"})
     if symbols:
         md.append(f"PLC / server symbols the bundle binds to ({len(symbols)}): " + ", ".join(f"`{x}`" for x in symbols[:60]))
     if params.include_text:
         for o in pl["outputs"]:
-            md += ["", f"`{o.path}`", "```", o.text, "```"]
+            if o.data is None:
+                md += ["", f"`{o.path}`", "```", o.text, "```"]
+    return _out(data, params.response_format, "\n".join(md))
+
+
+class HouseThemeIn(_In):
+    name: str = Field("Transflo-Dark", description="Theme name: letters, digits and '-'.")
+    activate: bool = Field(False, description="Make it the project's active theme when the bundle is registered.")
+
+
+@mcp.tool(name="te2000_house_theme", annotations=_ann("House palette as a theme section"))
+@_wrap
+def te2000_house_theme(params: HouseThemeIn) -> str:
+    """The house palette as a 'theme' section for te2000_apply_bundle: classes tf-page, tf-card, tf-title, tf-text, tf-muted, tf-button and tf-accent with BackgroundColor / TextColor / font size / corner radius values. A page uses them through a control's class-names, e.g. "class-names": ["tf-card"]. House convention, not Beckhoff's; checked against the schema when the bundle is planned. Read-only."""
+    theme = fm.house_theme(load_house("te2000"), params.name)
+    theme["activate"] = params.activate
+    checked, problems = fm.check_theme(theme, SchemaDB.load())
+    data = {"theme": theme, "problems": problems}
+    md = [f"**Theme section '{params.name}'** ({len(theme['classes'])} classes)" + (" - problems: " + "; ".join(problems) if problems else ""),
+          "```json", json.dumps(theme, indent=2), "```"]
     return _out(data, params.response_format, "\n".join(md))
 
 
@@ -688,12 +731,18 @@ class VisScanIn(_In):
 @mcp.tool(name="tf1800_scan_files", annotations=_ann("Read TF1800 visualisations"))
 @_wrap
 def tf1800_scan_files(params: VisScanIn) -> str:
-    """Read TF1800 PLC HMI visualisations (.TcVIS): per file the element types and, per element, its type, name, texts, PLC variable expressions and colours. Positions and sizes are NOT reported: the file stores properties under numeric ids whose meaning is not decoded yet. Read-only; this server does not write .TcVIS files."""
+    """Read TF1800 PLC HMI visualisations (.TcVIS): per file the element types and, per element, its type, name, texts, PLC variable expressions, colours, and every member the member map knows (by property path, or by inferred role), each with its evidence level. Read-only; this server does not write .TcVIS files."""
     files = tcvis.collect([resolve_in_roots(p) for p in params.paths])
+    mmap = tf_members.MemberMap.load()
     out, bad = [], []
     for f in files[:params.max_files]:
         try:
-            out.append(tcvis.summary(tcvis.parse_file(f), params.include_members))
+            v = tcvis.parse_file(f)
+            s = tcvis.summary(v, params.include_members)
+            for el, raw in zip(s["elements"], v["elements"]):
+                el["known"] = [m for m in tf_members.label_members(raw, mmap) if m["evidence"]]
+                el["unknown_members"] = len(raw["members"]) - len(el["known"])
+            out.append(s)
         except tcvis.TcVisError as e:
             bad.append(str(e))
     data = {"files_found": len(files), "files_read": len(out), "unreadable": bad, "visualisations": out}
@@ -704,6 +753,9 @@ def tf1800_scan_files(params: VisScanIn) -> str:
         for e in v["elements"][:60]:
             bits = ([f"variables {', '.join(e['expressions'][:4])}"] if e["expressions"] else []) + ([f"texts {', '.join(repr(t) for t in e['texts'][:4])}"] if e["texts"] else [])
             md.append(f"    {e['identifier']} {e['type']}" + (": " + "; ".join(bits) if bits else ""))
+            known = [f"{m['name'] or m['role']}={m['value']} [{m['evidence']}]" for m in e["known"][:12]]
+            if known:
+                md.append(f"        known: {', '.join(known)}; {e['unknown_members']} member(s) not known yet")
     return _out(data, params.response_format, "\n".join(md))
 
 
@@ -739,11 +791,111 @@ def tf1800_diff_files(params: VisDiffIn) -> str:
     """Compare two .TcVIS files element by element and list the numeric member ids whose value differs. Purpose: find out which id is which property - save a visualisation, change ONE property of ONE element in TcXaeShell (for example X from 100 to 110), save under another name, and diff the two. Read-only."""
     a, b = tcvis.parse_file(resolve_in_roots(params.first)), tcvis.parse_file(resolve_in_roots(params.second))
     d = tcvis.diff(a, b)
+    mmap = tf_members.MemberMap.load()
+    for c in d["changed"]:
+        for m in c["members"]:
+            e = mmap.get(m["member_id"], c["type"])
+            m["name"], m["role"], m["evidence"] = (e.get("path"), e.get("role"), e["evidence"]) if e else (None, None, None)
     md = [f"**{len(d['changed'])} element(s) changed**, {d['same_elements']} the same, {len(d['only_in_first'])} only in the first, {len(d['only_in_second'])} only in the second"]
     for c in d["changed"]:
         md.append(f"- `{c['identifier']}` {c['type']}")
-        md += [f"    member {m['member_id']}: {m['before']} -> {m['after']}" for m in c["members"][:40]]
+        md += [f"    member {m['member_id']}" + (f" ({m['name'] or m['role']}, {m['evidence']})" if m["evidence"] else " (not known yet)")
+               + f": {m['before']} -> {m['after']}" for m in c["members"][:40]]
     return _out(d, params.response_format, "\n".join(md))
+
+
+class MapIn(_In):
+    member_id: Optional[int] = Field(None, ge=0, le=4294967295, description="Look up one member id.")
+    path: str = Field("", max_length=200, description="Property path, e.g. 'm_StaticPosition.iX': gives its member id (CRC-32) and what is known about it.")
+    element_type: str = Field("", max_length=80, description="Only entries seen in this element type, e.g. 'VisuFbElemSimple'.")
+    evidence: Optional[Literal["DESIGNER", "PROBE", "DIFF", "DECODED", "DICTIONARY", "INFERRED"]] = None
+    limit: int = Field(40, ge=1, le=500)
+
+
+@mcp.tool(name="tf1800_member_map", annotations=_ann("TF1800 member map"))
+@_wrap
+def tf1800_member_map(params: MapIn) -> str:
+    """What is known about the members of TF1800 visual elements. A member id is the CRC-32 of the property's path in the element's function block (crc32('m_StaticPosition.iX') = 1649127785). Each entry has an evidence level: DESIGNER > PROBE > DIFF > DECODED (named by the files' own type nodes) > DICTIONARY (guessed path whose hash matches) > INFERRED (role from values, no path). Only DECODED and stronger may ever be written. Read-only."""
+    mmap = tf_members.MemberMap.load()
+    stats = tf_members.packaged_map().get("stats", {})
+    if params.path:
+        mid = tf_members.member_id(params.path)
+        e = mmap.get(mid, params.element_type)
+        data = {"path": params.path, "member_id": mid, "entry": e}
+        return _out(data, params.response_format, f"`{params.path}` -> member id **{mid}**; " + (f"known: {e.get('path') or e.get('role')} [{e['evidence']}]" if e else "not seen in the corpus or the map"))
+    rows = [e for e in mmap.entries.values()
+            if (params.member_id is None or e["id"] == params.member_id)
+            and (not params.evidence or e["evidence"] == params.evidence)
+            and (not params.element_type or params.element_type.lower() in " ".join(e.get("element_types", [])).lower() or e.get("element_type", "").lower() == params.element_type.lower())]
+    rows.sort(key=lambda e: (tf_members.RANK[e["evidence"]], -e.get("uses", 0)))
+    data = {"counts": mmap.counts(), "corpus": stats, "entries": rows[:params.limit], "total": len(rows)}
+    md = [f"**Member map:** " + ", ".join(f"{k} {v}" for k, v in mmap.counts().items()),
+          f"Corpus: {stats.get('member_ids', '?')} member ids, {round(100 * stats.get('uses_covered', 0), 1)} % of their uses named or given a role."]
+    md += [f"- {e['id']} [{e['evidence']}] {e.get('path') or e.get('role')}" + (f" (in {e['element_type']})" if e.get("element_type") else "")
+           + (f" - {e.get('uses', 0)} uses, e.g. {', '.join(map(str, e.get('samples', [])[:3]))}" if e.get("uses") else "") for e in rows[:params.limit]]
+    return _out(data, params.response_format, "\n".join(md))
+
+
+class SheetIn(_In):
+    sheet: str = Field("", max_length=40, description="Sheet name (rectangle, button, textfield, lamp, image). Empty = list the sheets.")
+
+
+@mcp.tool(name="tf1800_probe_sheet", annotations=_ann("TF1800 probe sheet"))
+@_wrap
+def tf1800_probe_sheet(params: SheetIn) -> str:
+    """The probe sheet for one element kind: the values Ryan types into its properties in TcXaeShell. Every value is unique, so the saved .TcVIS shows which member id holds which property. This is how member ids become PROBE evidence, the level needed before anything is written. Read-only."""
+    sheets = tf_members.probe_sheets()
+    if not params.sheet:
+        data = {"note": sheets["note"], "sheets": {k: {"toolbox": v["toolbox"], "element_type": v["element_type"], "properties": len(v["properties"])} for k, v in sheets["sheets"].items()}}
+        return _out(data, params.response_format, sheets["note"] + "\n" + "\n".join(f"- **{k}**: {v['toolbox']} ({v['element_type']}), {len(v['properties'])} properties" for k, v in sheets["sheets"].items()))
+    sh = sheets["sheets"].get(params.sheet.lower())
+    if sh is None:
+        raise ValueError(f"No probe sheet '{params.sheet}'. Sheets: {', '.join(sheets['sheets'])}")
+    def show(v):
+        return f"RGB {v['r']}, {v['g']}, {v['b']}" if isinstance(v, dict) else repr(v)
+    md = [f"## Probe sheet '{params.sheet}': {sh['toolbox']}", sheets["note"], ""] + [f"- {p['property']}: {show(p['value'])}" for p in sh["properties"]]
+    return _out({"sheet": params.sheet, **sh}, params.response_format, "\n".join(md))
+
+
+class ProbeIn(_In):
+    file: str = Field(..., description="The saved probe .TcVIS (inside TWINCAT_VISU_ROOTS).")
+    sheet: str = Field(..., max_length=40, description="Sheet the values were typed from.")
+    identifier: str = Field("", max_length=60, description="Element to read (e.g. GenElemInst_1). Empty = the only element of the sheet's type.")
+
+
+@mcp.tool(name="tf1800_probe_check", annotations=_ann("Check a TF1800 probe file"))
+@_wrap
+def tf1800_probe_check(params: ProbeIn) -> str:
+    """Read a probe .TcVIS saved in TcXaeShell and report, per property of the sheet, which member id holds the typed value (found / ambiguous / missing), and what the map knew before. Read-only: storing the result is a human step (python -m twincat_visu_mcp tf1800-probe <file> --sheet <name> --save)."""
+    sh = tf_members.probe_sheets()["sheets"].get(params.sheet.lower())
+    if sh is None:
+        raise ValueError(f"No probe sheet '{params.sheet}'.")
+    v = tcvis.parse_file(resolve_in_roots(params.file))
+    el = _probe_element(v, sh["element_type"], params.identifier)
+    res = tf_members.match_probe(el, sh["properties"])
+    mmap = tf_members.MemberMap.load()
+    for r in res:
+        before = mmap.get(r["ids"][0], el["type"]) if r["status"] == "found" else None
+        r["map_before"] = {"label": before.get("path") or before.get("role"), "evidence": before["evidence"]} if before else None
+    counts = {k: sum(r["status"] == k for r in res) for k in ("found", "ambiguous", "missing")}
+    md = [f"**Probe {Path(params.file).name}, element {el['identifier']} ({el['type']}): {counts['found']} found, {counts['ambiguous']} ambiguous, {counts['missing']} missing**"]
+    md += [f"- {r['property']}: {r['status']}" + (f" -> member {r['ids'][0]}" + (f" (map had: {r['map_before']['label']} [{r['map_before']['evidence']}])" if r["map_before"] else " (new)") if r["status"] == "found" else f" {r['ids']}" if r["ids"] else "") for r in res]
+    md.append("Store the found ones: `python -m twincat_visu_mcp tf1800-probe <file> --sheet " + params.sheet + " --save`")
+    return _out({"element": el["identifier"], "element_type": el["type"], "counts": counts, "results": res}, params.response_format, "\n".join(md))
+
+
+def _probe_element(v: dict[str, Any], element_type: str, identifier: str) -> dict[str, Any]:
+    """The element a probe reads: by identifier, else the only element of the expected type."""
+    if identifier:
+        el = next((e for e in v["elements"] if e["identifier"] == identifier), None)
+        if el is None:
+            raise ValueError(f"No element '{identifier}'. Elements: {', '.join(e['identifier'] for e in v['elements'])}")
+        return el
+    cands = [e for e in v["elements"] if e["type"].lower() == element_type.lower()]
+    if len(cands) != 1:
+        raise ValueError(f"{len(cands)} element(s) of type {element_type} in the file; give identifier. Elements: "
+                         + ", ".join(f"{e['identifier']} ({e['type']})" for e in v["elements"]))
+    return cands[0]
 
 
 # ----------------------------------------------------------------------------------------------- lessons

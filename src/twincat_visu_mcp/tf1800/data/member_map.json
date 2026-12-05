@@ -1,0 +1,10729 @@
+{
+ "entries": [
+  {
+   "id": 2340015797,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 28355,
+   "kinds": {
+    "string": 28355
+   },
+   "samples": [
+    "HCENTER",
+    "LEFT",
+    "RIGHT"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VisuFbLabel",
+    "VisuFbElemButton",
+    "VisuFbFrame",
+    "VisuFbElemLamp",
+    "VisuFbElemTextfield",
+    "VisuFbElemImage",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 2565699834,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 28354,
+   "kinds": {
+    "string": 28354
+   },
+   "samples": [
+    "VCENTER",
+    "BOTTOM",
+    "TOP"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VisuFbLabel",
+    "VisuFbElemButton",
+    "VisuFbFrame",
+    "VisuFbElemLamp",
+    "VisuFbElemTextfield",
+    "VisuFbElemImage",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 357335551,
+   "path": "m_StaticPosition.iY",
+   "evidence": "DICTIONARY",
+   "uses": 28348,
+   "kinds": {
+    "number": 28348
+   },
+   "samples": [
+    "10",
+    "150",
+    "120",
+    "210",
+    "90",
+    "35"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VisuFbLabel",
+    "VisuFbElemButton",
+    "VisuFbFrame",
+    "VisuFbElemLamp",
+    "VisuFbElemTextfield",
+    "VisuFbElemImage",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 1649127785,
+   "path": "m_StaticPosition.iX",
+   "evidence": "DICTIONARY",
+   "uses": 28348,
+   "kinds": {
+    "number": 28348
+   },
+   "samples": [
+    "10",
+    "400",
+    "130",
+    "268",
+    "32",
+    "558"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VisuFbLabel",
+    "VisuFbElemButton",
+    "VisuFbFrame",
+    "VisuFbElemLamp",
+    "VisuFbElemTextfield",
+    "VisuFbElemImage",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 2134141914,
+   "path": "m_StaticPosition.iHeight",
+   "evidence": "DICTIONARY",
+   "uses": 28348,
+   "kinds": {
+    "number": 28348
+   },
+   "samples": [
+    "30",
+    "40",
+    "50",
+    "25",
+    "70",
+    "80"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VisuFbLabel",
+    "VisuFbElemButton",
+    "VisuFbFrame",
+    "VisuFbElemLamp",
+    "VisuFbElemTextfield",
+    "VisuFbElemImage",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 2422045748,
+   "path": "m_StaticPosition.iWidth",
+   "evidence": "DICTIONARY",
+   "uses": 28348,
+   "kinds": {
+    "number": 28348
+   },
+   "samples": [
+    "150",
+    "100",
+    "70",
+    "80",
+    "120",
+    "60"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VisuFbLabel",
+    "VisuFbElemButton",
+    "VisuFbFrame",
+    "VisuFbElemLamp",
+    "VisuFbElemTextfield",
+    "VisuFbElemImage",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 3719097617,
+   "path": "m_StaticPosition.m_iAngle",
+   "evidence": "DICTIONARY",
+   "uses": 22893,
+   "kinds": {
+    "number": 22893
+   },
+   "samples": [
+    "0",
+    "45",
+    "90",
+    "30",
+    "270",
+    "180"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VisuFbLabel",
+    "VisuFbElemButton",
+    "VisuFbElemLamp",
+    "VisuFbElemTextfield",
+    "VisuFbFrame",
+    "VisuFbElemImage",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 1603690730,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 22590,
+   "kinds": {
+    "string": 22590
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VisuFbLabel",
+    "VisuFbElemButton",
+    "VisuFbFrame",
+    "VisuFbElemTextfield",
+    "VisuFbElemImage",
+    "VisuFbGroup",
+    "VisuFbElemLine"
+   ]
+  },
+  {
+   "id": 4134387352,
+   "role": "text format (none / ellipsis / line break)",
+   "evidence": "INFERRED",
+   "uses": 18688,
+   "kinds": {
+    "string": 18688
+   },
+   "samples": [
+    "NONE",
+    "LINEBREAK",
+    "ELLIPSIS"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VisuFbLabel",
+    "VisuFbElemButton",
+    "VisuFbElemTextfield",
+    "VisuFbFrame",
+    "VisuFbElemImage",
+    "VisuFbGroup",
+    "VisuFbGroupBox"
+   ]
+  },
+  {
+   "id": 135947015,
+   "role": "a colour (ARGB); which colour needs a probe file",
+   "evidence": "INFERRED",
+   "uses": 15848,
+   "kinds": {
+    "unsigned": 15696,
+    "style_colour": 152
+   },
+   "samples": [
+    "4278190080",
+    "4294901760",
+    "BasicElement-Alarm-Frame-Color",
+    "Darkgray",
+    "4278255360",
+    "Lightgray"
+   ],
+   "element_types": [
+    "VisuFbLabel",
+    "VisuFbElemButton",
+    "VisuFbFrame",
+    "VisuFbElemLamp",
+    "VisuFbElemSimple",
+    "VisuFbElemImage",
+    "VisuFbGroup",
+    "VisuFbElemLine"
+   ]
+  },
+  {
+   "id": 2812299069,
+   "role": "a colour (ARGB); which colour needs a probe file",
+   "evidence": "INFERRED",
+   "uses": 15751,
+   "kinds": {
+    "unsigned": 15322,
+    "style_colour": 429
+   },
+   "samples": [
+    "4294967295",
+    "4292137160",
+    "BasicElement-Fill-Color",
+    "4286644223",
+    "Lightgray",
+    "Font-Default-Color"
+   ],
+   "element_types": [
+    "VisuFbLabel",
+    "VisuFbElemButton",
+    "VisuFbFrame",
+    "VisuFbElemLamp",
+    "VisuFbElemSimple",
+    "VisuFbElemImage",
+    "VisuFbGroup",
+    "VisuFbElemLine"
+   ]
+  },
+  {
+   "id": 493260384,
+   "role": "a colour (ARGB); which colour needs a probe file",
+   "evidence": "INFERRED",
+   "uses": 15737,
+   "kinds": {
+    "unsigned": 15579,
+    "style_colour": 158
+   },
+   "samples": [
+    "4294967295",
+    "4294954959",
+    "BasicElement-Alarm-Fill-Color",
+    "4286611711",
+    "4278190335",
+    "4278255615"
+   ],
+   "element_types": [
+    "VisuFbLabel",
+    "VisuFbElemButton",
+    "VisuFbFrame",
+    "VisuFbElemLamp",
+    "VisuFbElemSimple",
+    "VisuFbElemImage",
+    "VisuFbGroup",
+    "VisuFbElemLine"
+   ]
+  },
+  {
+   "id": 564465120,
+   "role": "shape (rectangle / round rectangle / circle / line ...)",
+   "evidence": "INFERRED",
+   "uses": 12014,
+   "kinds": {
+    "string": 12014
+   },
+   "samples": [
+    "VISU_ST_RECTANGLE",
+    "VISU_ST_ROUNDRECT",
+    "VISU_ST_CIRCLE",
+    "VISU_PT_POLYLINE",
+    "VISU_PT_POLYGON",
+    "VISU_PT_POLYBEZIERS"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE",
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1651471674,
+   "path": "m_bShowFrame",
+   "evidence": "DICTIONARY",
+   "uses": 4940,
+   "kinds": {
+    "bool": 4940
+   },
+   "samples": [
+    "True",
+    "False"
+   ],
+   "element_types": [
+    "VisuFbElemButton",
+    "VisuFbFrame",
+    "VisuFbElemImage",
+    "VisuFbGroup",
+    "VISUFBELEMIMAGE"
+   ]
+  },
+  {
+   "id": 3549563837,
+   "role": "scaling type",
+   "evidence": "INFERRED",
+   "uses": 3546,
+   "kinds": {
+    "string": 3546
+   },
+   "samples": [
+    "ANISOTROPIC",
+    "FIXED",
+    "ISOTROPIC",
+    "SCROLLABLE"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbElemImage",
+    "VisuFbGroup",
+    "VisuFbGroupBox",
+    "VisuFbElemBarDisplayImage",
+    "VisuFbTabControl",
+    "VisuFbElemMeter360",
+    "VisuFbElemPotentiometer360"
+   ]
+  },
+  {
+   "id": 4062784938,
+   "role": "style image of a library element (lamp, switch, meter ...)",
+   "evidence": "INFERRED",
+   "uses": 2681,
+   "kinds": {
+    "string": 2681
+   },
+   "samples": [
+    "Element-Lamp-Lamp1-Yellow",
+    "Element-Lamp-Lamp1-Blue",
+    "Element-Lamp-Lamp1-Green",
+    "Element-Lamp-Lamp1-Red",
+    "Element-Switch-PushSwitch-Gray",
+    "Element-Switch-PowerSwitch-Blue"
+   ],
+   "element_types": [
+    "VisuFbElemLamp",
+    "VisuFbElemPushSwitch",
+    "VisuFbElemPowerSwitch",
+    "VisuFbElemDipSwitch",
+    "VisuFbElemPushSwitchLed",
+    "VisuFbElemBarDisplayImage",
+    "VisuFbElemRotarySwitch",
+    "VisuFbElemMeter360"
+   ]
+  },
+  {
+   "id": 2827249010,
+   "role": "line style",
+   "evidence": "INFERRED",
+   "uses": 2409,
+   "kinds": {
+    "string": 2409
+   },
+   "samples": [
+    "PS_HOLLOW",
+    "PS_SOLID",
+    "PS_DASH",
+    "PS_DOT"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE",
+    "VisuFbElemTextfield",
+    "VisuFbElemImage",
+    "VISUFBELEMPOLYGON",
+    "VISUFBELEMBUTTON",
+    "VisuFbElemPolygon",
+    "VisuFbElemPie"
+   ]
+  },
+  {
+   "id": 363316305,
+   "path": "m_References",
+   "evidence": "DECODED",
+   "uses": 2067,
+   "kinds": {
+    "node": 2067
+   },
+   "samples": [
+    "m_References"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl",
+    "VISUFBFRAME"
+   ]
+  },
+  {
+   "id": 2473092364,
+   "path": "m_References.pReferences.[0]",
+   "evidence": "DECODED",
+   "uses": 2066,
+   "kinds": {
+    "node": 2066
+   },
+   "samples": [
+    "[0]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl",
+    "VISUFBFRAME"
+   ]
+  },
+  {
+   "id": 2322377816,
+   "role": "frame type",
+   "evidence": "INFERRED",
+   "uses": 1816,
+   "kinds": {
+    "string": 1816
+   },
+   "samples": [
+    "NO_FRAME_WITH_OFFSET",
+    "NO_FRAME",
+    "FRAME"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VISUFBFRAME"
+   ]
+  },
+  {
+   "id": 1337389588,
+   "role": "3D border style",
+   "evidence": "INFERRED",
+   "uses": 1616,
+   "kinds": {
+    "string": 1616
+   },
+   "samples": [
+    "FROM_STYLE",
+    "NONE",
+    "DEEPENED",
+    "RAISED"
+   ],
+   "element_types": [
+    "VisuFbElemTextfield"
+   ]
+  },
+  {
+   "id": 1782330054,
+   "role": "fill attributes",
+   "evidence": "INFERRED",
+   "uses": 1499,
+   "kinds": {
+    "string": 1499
+   },
+   "samples": [
+    "BS_HOLLOW",
+    "BS_SOLID"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE",
+    "VisuFbElemTextfield",
+    "VISUFBELEMPOLYGON",
+    "VISUFBELEMBUTTON",
+    "VisuFbElemPie",
+    "VISUFBFRAME",
+    "VISUFBELEMTABLE"
+   ]
+  },
+  {
+   "id": 300685745,
+   "path": "m_bTapFalse",
+   "evidence": "DICTIONARY",
+   "uses": 657,
+   "kinds": {
+    "bool": 657
+   },
+   "samples": [
+    "False",
+    "True"
+   ],
+   "element_types": [
+    "VisuFbElemPushSwitch",
+    "VisuFbElemPowerSwitch",
+    "VisuFbElemDipSwitch",
+    "VisuFbElemPushSwitchLed",
+    "VisuFbElemRotarySwitch",
+    "VisuFbElemRockerSwitch",
+    "VisuFbImageSwitcher"
+   ]
+  },
+  {
+   "id": 1931512087,
+   "role": "input type (toggle / tap)",
+   "evidence": "INFERRED",
+   "uses": 657,
+   "kinds": {
+    "string": 657
+   },
+   "samples": [
+    "TOGGLE",
+    "TAP"
+   ],
+   "element_types": [
+    "VisuFbElemPushSwitch",
+    "VisuFbElemPowerSwitch",
+    "VisuFbElemDipSwitch",
+    "VisuFbElemPushSwitchLed",
+    "VisuFbElemRotarySwitch",
+    "VisuFbElemRockerSwitch",
+    "VisuFbImageSwitcher"
+   ]
+  },
+  {
+   "id": 2952504471,
+   "path": "m_References.pReferences.[0].widget",
+   "evidence": "DECODED",
+   "uses": 393,
+   "kinds": {
+    "string": 393
+   },
+   "samples": [
+    "widget",
+    "widget.button_overview",
+    "widget.actualStatus",
+    "mgrWidget",
+    "widget.button_io",
+    "widget.button_config"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2028009121,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 389,
+   "kinds": {
+    "string": 389
+   },
+   "samples": [
+    "HCENTER",
+    "LEFT"
+   ],
+   "element_types": [
+    "VisuFbComboBoxInteger",
+    "VisuFbCheckbox",
+    "VisuFbElemSpinControl",
+    "VisuFbComboBoxArray",
+    "VisuFbRadioButton"
+   ]
+  },
+  {
+   "id": 2919971128,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 389,
+   "kinds": {
+    "string": 389
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "VisuFbComboBoxInteger",
+    "VisuFbCheckbox",
+    "VisuFbElemSpinControl",
+    "VisuFbComboBoxArray",
+    "VisuFbRadioButton"
+   ]
+  },
+  {
+   "id": 3191134607,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 389,
+   "kinds": {
+    "string": 389
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "VisuFbComboBoxInteger",
+    "VisuFbCheckbox",
+    "VisuFbElemSpinControl",
+    "VisuFbComboBoxArray",
+    "VisuFbRadioButton"
+   ]
+  },
+  {
+   "id": 669032122,
+   "path": "m_StaticPositionPolygon.pPoints.[0].iY",
+   "evidence": "DECODED",
+   "uses": 355,
+   "kinds": {
+    "number": 355
+   },
+   "samples": [
+    "10",
+    "0",
+    "20",
+    "80",
+    "50",
+    "55"
+   ],
+   "element_types": [
+    "VisuFbElemLine"
+   ]
+  },
+  {
+   "id": 1051212449,
+   "path": "m_StaticPositionPolygon",
+   "evidence": "DECODED",
+   "uses": 355,
+   "kinds": {
+    "node": 355
+   },
+   "samples": [
+    "m_StaticPositionPolygon"
+   ],
+   "element_types": [
+    "VisuFbElemLine"
+   ]
+  },
+  {
+   "id": 1357360684,
+   "path": "m_StaticPositionPolygon.pPoints.[0].iX",
+   "evidence": "DECODED",
+   "uses": 355,
+   "kinds": {
+    "number": 355
+   },
+   "samples": [
+    "0",
+    "10",
+    "20",
+    "100",
+    "150",
+    "300"
+   ],
+   "element_types": [
+    "VisuFbElemLine"
+   ]
+  },
+  {
+   "id": 1225741287,
+   "role": "shape (rectangle / round rectangle / circle / line ...)",
+   "evidence": "INFERRED",
+   "uses": 346,
+   "kinds": {
+    "string": 346
+   },
+   "samples": [
+    "VISU_ST_STYLE",
+    "VISU_ST_RELATIVE"
+   ],
+   "element_types": [
+    "VisuFbElemSimple"
+   ]
+  },
+  {
+   "id": 1869484343,
+   "path": "m_Radius.m_iRadius",
+   "evidence": "DICTIONARY",
+   "uses": 346,
+   "kinds": {
+    "number": 346
+   },
+   "samples": [
+    "5"
+   ],
+   "element_types": [
+    "VisuFbElemSimple"
+   ]
+  },
+  {
+   "id": 444643082,
+   "path": "m_StaticPositionPolygon.pPoints.[1].iY",
+   "evidence": "DECODED",
+   "uses": 345,
+   "kinds": {
+    "number": 345
+   },
+   "samples": [
+    "10",
+    "0",
+    "15",
+    "20",
+    "25",
+    "75"
+   ],
+   "element_types": [
+    "VisuFbElemLine"
+   ]
+  },
+  {
+   "id": 1837598620,
+   "path": "m_StaticPositionPolygon.pPoints.[1].iX",
+   "evidence": "DECODED",
+   "uses": 345,
+   "kinds": {
+    "number": 345
+   },
+   "samples": [
+    "0",
+    "15",
+    "20",
+    "25",
+    "10",
+    "30"
+   ],
+   "element_types": [
+    "VisuFbElemLine"
+   ]
+  },
+  {
+   "id": 162305755,
+   "path": "m_References.pReferences.[0].editable",
+   "evidence": "DECODED",
+   "uses": 302,
+   "kinds": {
+    "string": 302
+   },
+   "samples": [
+    "editable",
+    "editable.positiveLimitSwitchInput",
+    "editable.negativeLimitSwitchInput",
+    "editable.moveOutOfLimitSwitchDistance",
+    "editable.minPositionLimitVirtualAxis",
+    "editable.maxPositionLimitVirtualAxis"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1629242949,
+   "path": "m_References.pReferences.[0].active",
+   "evidence": "DECODED",
+   "uses": 302,
+   "kinds": {
+    "string": 302
+   },
+   "samples": [
+    "active",
+    "active.positiveLimitSwitchInput",
+    "active.negativeLimitSwitchInput",
+    "active.moveOutOfLimitSwitchDistance",
+    "active.minPositionLimitVirtualAxis",
+    "active.maxPositionLimitVirtualAxis"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 305436788,
+   "path": "m_StaticPosition.pPoints.[0].iY",
+   "evidence": "DECODED",
+   "uses": 284,
+   "kinds": {
+    "number": 284
+   },
+   "samples": [
+    "25",
+    "40",
+    "94",
+    "49",
+    "170",
+    "77"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 794079684,
+   "path": "m_StaticPosition.pPoints.[1].iY",
+   "evidence": "DECODED",
+   "uses": 284,
+   "kinds": {
+    "number": 284
+   },
+   "samples": [
+    "15",
+    "40",
+    "105",
+    "77",
+    "282",
+    "25"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1223594359,
+   "path": "m_StaticPosition",
+   "evidence": "DECODED",
+   "uses": 284,
+   "kinds": {
+    "node": 284
+   },
+   "samples": [
+    "m_StaticPosition"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1481867602,
+   "path": "m_StaticPosition.pPoints.[1].iX",
+   "evidence": "DECODED",
+   "uses": 284,
+   "kinds": {
+    "number": 284
+   },
+   "samples": [
+    "5",
+    "84",
+    "300",
+    "386",
+    "380",
+    "45"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1697884386,
+   "path": "m_StaticPosition.pPoints.[0].iX",
+   "evidence": "DECODED",
+   "uses": 284,
+   "kinds": {
+    "number": 284
+   },
+   "samples": [
+    "20",
+    "110",
+    "153",
+    "28",
+    "21",
+    "405"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1165035537,
+   "path": "m_bClip",
+   "evidence": "DICTIONARY",
+   "uses": 249,
+   "kinds": {
+    "bool": 249
+   },
+   "samples": [
+    "True",
+    "False"
+   ],
+   "element_types": [
+    "VisuFbGroupBox",
+    "VisuFbFrame",
+    "VISUFBFRAME",
+    "VisuFbGroup",
+    "VISUFBGROUP"
+   ]
+  },
+  {
+   "id": 3553112287,
+   "path": "m_iAngle",
+   "evidence": "DICTIONARY",
+   "uses": 236,
+   "kinds": {
+    "number": 236
+   },
+   "samples": [
+    "0",
+    "180",
+    "90",
+    "26",
+    "217",
+    "270"
+   ],
+   "element_types": [
+    "VisuFbElemLine",
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1485826586,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 228,
+   "kinds": {
+    "string": 228
+   },
+   "samples": [
+    "HCENTER",
+    "RIGHT",
+    "LEFT"
+   ],
+   "element_types": [
+    "VisuFbElemButton",
+    "VisuFbElemLamp",
+    "VisuFbElemRotarySwitch"
+   ]
+  },
+  {
+   "id": 658287759,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 227,
+   "kinds": {
+    "string": 227
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemButton",
+    "VisuFbElemLamp"
+   ]
+  },
+  {
+   "id": 536083330,
+   "path": "m_StaticPosition.pPoints.[2].iX",
+   "evidence": "DECODED",
+   "uses": 209,
+   "kinds": {
+    "number": 209
+   },
+   "samples": [
+    "130",
+    "160",
+    "5",
+    "10",
+    "385",
+    "386"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1760873236,
+   "path": "m_StaticPosition.pPoints.[2].iY",
+   "evidence": "DECODED",
+   "uses": 209,
+   "kinds": {
+    "number": 209
+   },
+   "samples": [
+    "10",
+    "130",
+    "125",
+    "70",
+    "135",
+    "105"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1668544811,
+   "path": "Columns",
+   "evidence": "DECODED",
+   "uses": 182,
+   "kinds": {
+    "node": 175,
+    "string": 7
+   },
+   "samples": [
+    "Columns",
+    ""
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray",
+    "VisuFbHistogram",
+    "VISUFBELEMTABLE"
+   ]
+  },
+  {
+   "id": 2525933275,
+   "path": "m_References.pReferences.[0].nIdx",
+   "evidence": "DECODED",
+   "uses": 180,
+   "kinds": {
+    "string": 180
+   },
+   "samples": [
+    "3",
+    "4",
+    "6",
+    "10",
+    "5",
+    "2"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3669839856,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 175,
+   "kinds": {
+    "string": 175
+   },
+   "samples": [
+    "HCENTER",
+    "LEFT"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray",
+    "VISUFBELEMTABLE"
+   ]
+  },
+  {
+   "id": 79858601,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 153,
+   "kinds": {
+    "string": 153
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 432620569,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 153,
+   "kinds": {
+    "string": 153
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 1527138651,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 153,
+   "kinds": {
+    "string": 153
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 1841004748,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 153,
+   "kinds": {
+    "string": 153
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 2570670854,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 153,
+   "kinds": {
+    "string": 153
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 4170211607,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 153,
+   "kinds": {
+    "string": 153
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 2640826223,
+   "path": "m_Bar.BarOrientation",
+   "evidence": "DECODED",
+   "uses": 149,
+   "kinds": {
+    "string": 149
+   },
+   "samples": [
+    "HORIZONTAL",
+    "VERTICAL"
+   ],
+   "element_types": [
+    "VisuFbElemSlider",
+    "VisuFbElemBarDisplayImage",
+    "VisuFbElemScrollbar",
+    "VISUFBELEMSCROLLBAR"
+   ]
+  },
+  {
+   "id": 3841252171,
+   "path": "m_Bar.RunningDirectionVertical",
+   "evidence": "DECODED",
+   "uses": 149,
+   "kinds": {
+    "string": 149
+   },
+   "samples": [
+    "TOP_DOWN",
+    "BOTTOM_UP"
+   ],
+   "element_types": [
+    "VisuFbElemSlider",
+    "VisuFbElemBarDisplayImage",
+    "VisuFbElemScrollbar",
+    "VISUFBELEMSCROLLBAR"
+   ]
+  },
+  {
+   "id": 3675497837,
+   "path": "m_Bar.RunningDirectionHorizontal",
+   "evidence": "DECODED",
+   "uses": 148,
+   "kinds": {
+    "string": 148
+   },
+   "samples": [
+    "LEFT_RIGHT",
+    "RIGHT_LEFT"
+   ],
+   "element_types": [
+    "VisuFbElemSlider",
+    "VisuFbElemBarDisplayImage",
+    "VisuFbElemScrollbar"
+   ]
+  },
+  {
+   "id": 580112946,
+   "path": "m_StaticPosition.pPoints.[3].iX",
+   "evidence": "DECODED",
+   "uses": 142,
+   "kinds": {
+    "number": 142
+   },
+   "samples": [
+    "10",
+    "0",
+    "70",
+    "15",
+    "350",
+    "280"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1435820708,
+   "path": "m_StaticPosition.pPoints.[3].iY",
+   "evidence": "DECODED",
+   "uses": 142,
+   "kinds": {
+    "number": 142
+   },
+   "samples": [
+    "130",
+    "125",
+    "115",
+    "70",
+    "330",
+    "75"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 2798229494,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 132,
+   "kinds": {
+    "string": 132
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "VisuFbElemBarDisplayImage",
+    "VisuFbElemMeter360",
+    "VisuFbElemPotentiometer360",
+    "VisuFbElemMeter90",
+    "VisuFbElemMeter180",
+    "VisuFbHistogram"
+   ]
+  },
+  {
+   "id": 2114303691,
+   "path": "m_Scale.iLineWidth",
+   "evidence": "DICTIONARY",
+   "uses": 127,
+   "kinds": {
+    "number": 127
+   },
+   "samples": [
+    "1",
+    "5",
+    "2"
+   ],
+   "element_types": [
+    "VisuFbElemBarDisplayImage",
+    "VisuFbElemMeter360",
+    "VisuFbElemPotentiometer360",
+    "VisuFbElemMeter90",
+    "VisuFbElemMeter180"
+   ]
+  },
+  {
+   "id": 2322814029,
+   "path": "m_References.pReferences.[1]",
+   "evidence": "DECODED",
+   "uses": 127,
+   "kinds": {
+    "node": 127
+   },
+   "samples": [
+    "[1]",
+    "[0]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1027537303,
+   "path": "m_References.pReferences.[0].mInst",
+   "evidence": "DECODED",
+   "uses": 126,
+   "kinds": {
+    "string": 126
+   },
+   "samples": [
+    "mInst",
+    "mInst.fbMarkDetection",
+    "mInst.pSelMark^",
+    "mInst.fbMarkDefinition",
+    "mInst.sMarkHistory[0]",
+    "mInst.sMarkHistory[1]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2427653666,
+   "path": "m_StaticPosition.pPoints.[4].iX",
+   "evidence": "DECODED",
+   "uses": 117,
+   "kinds": {
+    "number": 117
+   },
+   "samples": [
+    "10",
+    "0",
+    "15",
+    "280",
+    "780",
+    "190"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 3887349428,
+   "path": "m_StaticPosition.pPoints.[4].iY",
+   "evidence": "DECODED",
+   "uses": 117,
+   "kinds": {
+    "number": 117
+   },
+   "samples": [
+    "15",
+    "10",
+    "20",
+    "168",
+    "390",
+    "391"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1960173153,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 111,
+   "kinds": {
+    "string": 111
+   },
+   "samples": [
+    "HCENTER",
+    "LEFT"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray",
+    "VISUFBELEMTABLE"
+   ]
+  },
+  {
+   "id": 1722894619,
+   "path": "m_iFrame",
+   "evidence": "DICTIONARY",
+   "uses": 109,
+   "kinds": {
+    "number": 109
+   },
+   "samples": [
+    "-1"
+   ],
+   "element_types": [
+    "VisuFbCheckbox",
+    "VisuFbRadioButton"
+   ]
+  },
+  {
+   "id": 1248818562,
+   "path": "m_References.pReferences.[0].ref",
+   "evidence": "DECODED",
+   "uses": 108,
+   "kinds": {
+    "string": 108
+   },
+   "samples": [
+    "ref",
+    "ref.parts.absoluteEncoder",
+    "ref.parts.lida1",
+    "ref.parts.lida2",
+    "m1Ref",
+    "ref.parts.azi"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1562208915,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 100,
+   "kinds": {
+    "string": 100
+   },
+   "samples": [
+    "HCENTER",
+    "LEFT"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray",
+    "VISUFBELEMTABLE"
+   ]
+  },
+  {
+   "id": 2916296594,
+   "path": "m_StaticPosition.pPoints.[5].iX",
+   "evidence": "DECODED",
+   "uses": 89,
+   "kinds": {
+    "number": 89
+   },
+   "samples": [
+    "35",
+    "25",
+    "40",
+    "220",
+    "120",
+    "30"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 3671332612,
+   "path": "m_StaticPosition.pPoints.[5].iY",
+   "evidence": "DECODED",
+   "uses": 89,
+   "kinds": {
+    "number": 89
+   },
+   "samples": [
+    "15",
+    "10",
+    "20",
+    "50",
+    "25",
+    "40"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 438423234,
+   "role": "a colour (ARGB); which colour needs a probe file",
+   "evidence": "INFERRED",
+   "uses": 83,
+   "kinds": {
+    "style_colour": 5,
+    "unsigned": 78
+   },
+   "samples": [
+    "4278190080",
+    "4292137160",
+    "4294901760",
+    "Brown",
+    "Element-Alarm-Frame-Color",
+    "1224736768"
+   ],
+   "element_types": [
+    "VisuFbElemButton",
+    "VisuFbFrame",
+    "VisuFbElemImage",
+    "VisuFbGroup"
+   ]
+  },
+  {
+   "id": 210202613,
+   "role": "shape (rectangle / round rectangle / circle / line ...)",
+   "evidence": "INFERRED",
+   "uses": 82,
+   "kinds": {
+    "string": 82
+   },
+   "samples": [
+    "VISU_ST_EXPLICIT",
+    "VISU_ST_STYLE"
+   ],
+   "element_types": [
+    "VisuFbComboBoxInteger"
+   ]
+  },
+  {
+   "id": 4084595458,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 81,
+   "kinds": {
+    "string": 81
+   },
+   "samples": [
+    "HCENTER",
+    "LEFT"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VISUFBELEMTABLE",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 2707294094,
+   "path": "m_References.pReferences.[2]",
+   "evidence": "DECODED",
+   "uses": 79,
+   "kinds": {
+    "node": 79
+   },
+   "samples": [
+    "[2]",
+    "[0]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3456237824,
+   "path": "m_References.pReferences.[0].state",
+   "evidence": "DECODED",
+   "uses": 77,
+   "kinds": {
+    "string": 77
+   },
+   "samples": [
+    "ref.statuses.poweredStatus.enabled",
+    "ref.parts.physicalAxis.axis_ref.Status.Moving",
+    "ref.syncError",
+    "status.tech",
+    "status.observer",
+    "ref.target.isTooLow"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 590154953,
+   "path": "m_References.pReferences.[0].device",
+   "evidence": "DECODED",
+   "uses": 76,
+   "kinds": {
+    "string": 76
+   },
+   "samples": [
+    "ref.parts.COU",
+    "ref.parts.SI1",
+    "ref.parts.DO1",
+    "ref.parts.coupler",
+    "ref.parts.DI1",
+    "ref.parts.SI2"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 469634675,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 68,
+   "kinds": {
+    "string": 68
+   },
+   "samples": [
+    "BOTTOM",
+    "TOP"
+   ],
+   "element_types": [
+    "VisuFbElemSlider"
+   ]
+  },
+  {
+   "id": 1274183999,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 68,
+   "kinds": {
+    "string": 68
+   },
+   "samples": [
+    "RIGHT"
+   ],
+   "element_types": [
+    "VisuFbElemSlider"
+   ]
+  },
+  {
+   "id": 2501871159,
+   "path": "m_References.pReferences.[0].HMI",
+   "evidence": "DECODED",
+   "uses": 67,
+   "kinds": {
+    "string": 67
+   },
+   "samples": [
+    "MAIN.Machine.PackMLBaseModule_HMI",
+    "MAIN.XPlanarModule.PackMLBaseModule_HMI",
+    "MAIN.Machine.Infeed.PackMLBaseModule_HMI",
+    "MAIN.Machine.Process.PackMLBaseModule_HMI",
+    "MAIN.Machine.Outfeed.PackMLBaseModule_HMI",
+    "HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2233288781,
+   "path": "m_Bar",
+   "evidence": "DECODED",
+   "uses": 64,
+   "kinds": {
+    "node": 64
+   },
+   "samples": [
+    "m_Bar"
+   ],
+   "element_types": [
+    "VisuFbElemBarDisplayImage"
+   ]
+  },
+  {
+   "id": 3091543759,
+   "path": "m_References.pReferences.[3]",
+   "evidence": "DECODED",
+   "uses": 64,
+   "kinds": {
+    "node": 64
+   },
+   "samples": [
+    "[3]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2193440500,
+   "path": "m_Colors.dwFrameColor",
+   "evidence": "DICTIONARY",
+   "uses": 58,
+   "kinds": {
+    "unsigned": 58
+   },
+   "samples": [
+    "4292137160"
+   ],
+   "element_types": [
+    "VisuFbElemBarDisplayImage"
+   ]
+  },
+  {
+   "id": 1134531926,
+   "path": "m_pFormat",
+   "evidence": "DICTIONARY",
+   "uses": 55,
+   "kinds": {
+    "string": 55
+   },
+   "samples": [
+    "%d",
+    "%i m",
+    "%i s",
+    "%i h",
+    "",
+    "Row %d"
+   ],
+   "element_types": [
+    "VisuFbElemSpinControl"
+   ]
+  },
+  {
+   "id": 3848356177,
+   "path": "m_bTransparent",
+   "evidence": "DICTIONARY",
+   "uses": 53,
+   "kinds": {
+    "bool": 53
+   },
+   "samples": [
+    "True",
+    "False"
+   ],
+   "element_types": [
+    "VisuFbElemImage",
+    "VISUFBELEMIMAGE"
+   ]
+  },
+  {
+   "id": 4144275464,
+   "path": "m_References.pReferences.[4]",
+   "evidence": "DECODED",
+   "uses": 53,
+   "kinds": {
+    "node": 53
+   },
+   "samples": [
+    "[4]",
+    "[1]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 244056951,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 46,
+   "kinds": {
+    "string": 46
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VISUFBELEMTABLE",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 3995046217,
+   "path": "m_References.pReferences.[5]",
+   "evidence": "DECODED",
+   "uses": 44,
+   "kinds": {
+    "node": 44
+   },
+   "samples": [
+    "[5]",
+    "[2]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1657156087,
+   "path": "m_References.pReferences.[0].m_Inst",
+   "evidence": "DECODED",
+   "uses": 40,
+   "kinds": {
+    "string": 40
+   },
+   "samples": [
+    "m_Inst",
+    "mInst.fbWorkerCamera",
+    "mInst.fbWorkerDeformation",
+    "mInst.fbWorkerPrint[1]",
+    "mInst.fbPrintPosition",
+    "m_Inst.fbPa"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2499261498,
+   "path": "m_eHorizontalAlignment",
+   "evidence": "DICTIONARY",
+   "uses": 40,
+   "kinds": {
+    "string": 40
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemImage"
+   ]
+  },
+  {
+   "id": 3210445324,
+   "path": "m_eVerticalAlignment",
+   "evidence": "DICTIONARY",
+   "uses": 40,
+   "kinds": {
+    "string": 40
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemImage"
+   ]
+  },
+  {
+   "id": 3308438154,
+   "path": "m_References.pReferences.[6]",
+   "evidence": "DECODED",
+   "uses": 37,
+   "kinds": {
+    "node": 37
+   },
+   "samples": [
+    "[6]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 396167904,
+   "path": "m_References.pReferences.[0].MotionRowButtonsSingle",
+   "evidence": "DECODED",
+   "uses": 36,
+   "kinds": {
+    "string": 36
+   },
+   "samples": [
+    "gModeAlternate.gModeButtons.gMotionRow1btn",
+    "gModeAlternate.gModeButtons.gMotionRow2btn",
+    "gModeAlternate.gModeButtons.gMotionRow3btn",
+    "gModeAlternate.gModeButtons.gMotionRow4btn",
+    "gModeAlternate.gModeButtons.gMotionRow5btn",
+    "gModeAlternate.gModeButtons.gMotionRow6btn"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 959888442,
+   "path": "m_References.pReferences.[0].MotionRowInstanceSingle",
+   "evidence": "DECODED",
+   "uses": 36,
+   "kinds": {
+    "string": 36
+   },
+   "samples": [
+    "gModeAlternate.gModeRows.gMotionRow1",
+    "gModeAlternate.gModeRows.gMotionRow2",
+    "gModeAlternate.gModeRows.gMotionRow3",
+    "gModeAlternate.gModeRows.gMotionRow4",
+    "gModeAlternate.gModeRows.gMotionRow5",
+    "gModeAlternate.gModeRows.gMotionRow6"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 977183128,
+   "role": "scaling type",
+   "evidence": "INFERRED",
+   "uses": 32,
+   "kinds": {
+    "string": 32
+   },
+   "samples": [
+    "ANISOTROPIC",
+    "ISOTROPIC",
+    "FIXED"
+   ],
+   "element_types": [
+    "VISUFBELEMBUTTON",
+    "VisuFbElemLamp",
+    "VisuFbElemButton",
+    "VisuFbImageSwitcher"
+   ]
+  },
+  {
+   "id": 2699334374,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 32,
+   "kinds": {
+    "string": 32
+   },
+   "samples": [
+    "HCENTER",
+    "LEFT"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 259060178,
+   "path": "m_References.pReferences.[0].fb",
+   "evidence": "DECODED",
+   "uses": 31,
+   "kinds": {
+    "string": 31
+   },
+   "samples": [
+    "fbElement[E_Element_List.eTank_3]",
+    "fbElement[E_Element_List.eTank_4]",
+    "fbElement[E_Element_List.eTriBlender_Color]",
+    "fbElement[E_Element_List.eLine_Color]",
+    "fbElement[E_Element_List.eTank_1]",
+    "fbElement[E_Element_List.eTank_2]"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 334730179,
+   "path": "Tabs.Tabs.[1].pstTabTitle",
+   "evidence": "DECODED",
+   "uses": 31,
+   "kinds": {
+    "string": 31
+   },
+   "samples": [
+    "Comissioning",
+    "BagOpen",
+    "Task Info",
+    "現在アラーム一覧",
+    "履歴",
+    "マニュアル動作"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1480420536,
+   "path": "Tabs.Tabs.[0].sTextId",
+   "evidence": "DECODED",
+   "uses": 31,
+   "kinds": {
+    "string": 31
+   },
+   "samples": [
+    "52",
+    "178",
+    "1047",
+    "443",
+    "105",
+    "40"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2398909109,
+   "path": "Tabs.Tabs.[0].pstTabTitle",
+   "evidence": "DECODED",
+   "uses": 31,
+   "kinds": {
+    "string": 31
+   },
+   "samples": [
+    "ControlBox",
+    "Lift",
+    "メイン",
+    "",
+    "System Info",
+    "現在"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3002715997,
+   "path": "Tabs",
+   "evidence": "DECODED",
+   "uses": 31,
+   "kinds": {
+    "node": 31
+   },
+   "samples": [
+    "Tabs"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3086944134,
+   "path": "Tabs.Tabs.[1].sTextId",
+   "evidence": "DECODED",
+   "uses": 31,
+   "kinds": {
+    "string": 31
+   },
+   "samples": [
+    "214",
+    "179",
+    "95",
+    "481",
+    "814",
+    "536"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2537106899,
+   "path": "m_References.pReferences.[0].stVisu",
+   "evidence": "DECODED",
+   "uses": 30,
+   "kinds": {
+    "string": 30
+   },
+   "samples": [
+    "stVisu",
+    "P_Sample.stSafeDiag.stVisu",
+    "MAIN.fbMyMachine.stPMLModuleBaseVISU",
+    "MAIN.fbMyMachine.fbEquipmentModule1.stPMLModuleBaseVISU",
+    "MAIN.fbMyMachine.fbEquipmentModule1.fb_EM1_ControlModule1.st",
+    "stTable"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3302733954,
+   "path": "m_References.pReferences.[0].ePMLUnitMode",
+   "evidence": "DECODED",
+   "uses": 28,
+   "kinds": {
+    "string": 28
+   },
+   "samples": [
+    "MAIN.fbVisu.eModeVisu",
+    "PackTags.Status.UnitModeCurrent",
+    "GVL.PackTags.Status.UnitModeCurrent"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3642510270,
+   "path": "m_References.pReferences.[0].ePMLState",
+   "evidence": "DECODED",
+   "uses": 28,
+   "kinds": {
+    "string": 28
+   },
+   "samples": [
+    "MAIN.fbVisu.eStateVisu",
+    "PackTags.Status.StateCurrent",
+    "GVL.PackTags.Status.StateCurrent",
+    "autoStore.eState",
+    "MAIN.fbMachine1.eState",
+    "MAIN.fbMachine2.eState"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3693736907,
+   "path": "m_References.pReferences.[7]",
+   "evidence": "DECODED",
+   "uses": 27,
+   "kinds": {
+    "node": 27
+   },
+   "samples": [
+    "[7]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1148195462,
+   "path": "m_References.pReferences.[0].header",
+   "evidence": "DECODED",
+   "uses": 26,
+   "kinds": {
+    "string": 26
+   },
+   "samples": [
+    "gHMIData.hmiHeader"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2301371924,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 26,
+   "kinds": {
+    "string": 26
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 658814853,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 25,
+   "kinds": {
+    "string": 25
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 2641653204,
+   "path": "m_StaticPosition.pPoints.[6].iY",
+   "evidence": "DECODED",
+   "uses": 24,
+   "kinds": {
+    "number": 24
+   },
+   "samples": [
+    "174",
+    "100",
+    "704",
+    "792",
+    "173",
+    "169"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 3736781145,
+   "path": "m_References.pReferences.[0].sAxisName",
+   "evidence": "DECODED",
+   "uses": 24,
+   "kinds": {
+    "string": 24
+   },
+   "samples": [
+    "sAxisXName",
+    "sAxisYName",
+    "sAxisZName",
+    "sAxisM1_BName",
+    "sAxisM2_CName",
+    "sAxisM3_AName"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3933429058,
+   "path": "m_StaticPosition.pPoints.[6].iX",
+   "evidence": "DECODED",
+   "uses": 24,
+   "kinds": {
+    "number": 24
+   },
+   "samples": [
+    "132",
+    "141",
+    "415",
+    "162",
+    "193",
+    "142"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1538387716,
+   "path": "m_References.pReferences.[8]",
+   "evidence": "DECODED",
+   "uses": 23,
+   "kinds": {
+    "node": 23
+   },
+   "samples": [
+    "[8]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 339296383,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 22,
+   "kinds": {
+    "string": 22
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemSimple"
+   ]
+  },
+  {
+   "id": 365730219,
+   "role": "shape (rectangle / round rectangle / circle / line ...)",
+   "evidence": "INFERRED",
+   "uses": 22,
+   "kinds": {
+    "string": 22
+   },
+   "samples": [
+    "VISU_ST_RECTANGLE"
+   ],
+   "element_types": [
+    "VisuFbElemSimple"
+   ]
+  },
+  {
+   "id": 482336221,
+   "path": "m_References.pReferences.[0].reqValue",
+   "evidence": "DECODED",
+   "uses": 22,
+   "kinds": {
+    "string": 22
+   },
+   "samples": [
+    "E_Element_Process.eDrain",
+    "E_Element_State_Long.eStandby",
+    "E_Element_State_Long.eNotClean",
+    "E_Element_State_Long.eCIP_1_Rinzed",
+    "E_Element_State_Long.eCIP_2_Deterged",
+    "E_Element_State_Long.eCIP_3_Deterged_Clean"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1894157263,
+   "path": "m_References.pReferences.[0].value",
+   "evidence": "DECODED",
+   "uses": 22,
+   "kinds": {
+    "string": 22
+   },
+   "samples": [
+    "fb.refElement.eState_Long",
+    "fb.eProcess"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2008856530,
+   "path": "m_References.pReferences.[0].text",
+   "evidence": "DECODED",
+   "uses": 22,
+   "kinds": {
+    "string": 22
+   },
+   "samples": [
+    "'Wash Detergent'",
+    "'Standby'",
+    "'Not Clean'",
+    "'CIP1 Rinzed'",
+    "'CIP2 Deterged'",
+    "'CIP3 Deterged +'"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2846806207,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 22,
+   "kinds": {
+    "string": 22
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 3851392753,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 22,
+   "kinds": {
+    "string": 22
+   },
+   "samples": [
+    "HCENTER",
+    "LEFT"
+   ],
+   "element_types": [
+    "VisuFbElemSimple"
+   ]
+  },
+  {
+   "id": 1098825442,
+   "path": "m_References.pReferences.[0].eStateCommand",
+   "evidence": "DECODED",
+   "uses": 21,
+   "kinds": {
+    "string": 21
+   },
+   "samples": [
+    "MAIN.fbVisu.eUnitCommand",
+    "PackTags.Command.CntrlCmd",
+    "GVL.PackTags.Command.CntrlCmd",
+    "MAIN.fbMachine.eCommand",
+    "autoStore.eCommand",
+    "GVL.PackTags1.Command.CntrlCmd"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2302991252,
+   "path": "Tabs.Tabs.[0].sImageId",
+   "evidence": "DECODED",
+   "uses": 21,
+   "kinds": {
+    "string": 21
+   },
+   "samples": [
+    ""
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3095441620,
+   "path": "m_References.pReferences.[1].widget",
+   "evidence": "DECODED",
+   "uses": 21,
+   "kinds": {
+    "string": 21
+   },
+   "samples": [
+    "widget",
+    "widget.manual",
+    "widget.ele",
+    "widget.joystickAziEle",
+    "widget.model1",
+    "widget.top"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 130433326,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 20,
+   "kinds": {
+    "string": 20
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 915018894,
+   "path": "m_References.pReferences.[0].msg",
+   "evidence": "DECODED",
+   "uses": 20,
+   "kinds": {
+    "string": 20
+   },
+   "samples": [
+    "gHMIData.gAlarmViewMsg.AlarmViewMsg[1]",
+    "gHMIData.gAlarmViewMsg.AlarmViewMsg[2]",
+    "gHMIData.gAlarmViewMsg.AlarmViewMsg[3]",
+    "gHMIData.gAlarmViewMsg.AlarmViewMsg[4]",
+    "gHMIData.gAlarmViewMsg.AlarmViewMsg[5]",
+    "gHMIData.gAlarmViewMsg.AlarmViewMsg[6]"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1112410829,
+   "path": "m_References.pReferences.[0].sGroupState",
+   "evidence": "DECODED",
+   "uses": 20,
+   "kinds": {
+    "string": 20
+   },
+   "samples": [
+    "MAIN_XTS.sCaGroupState",
+    "Data.sCaGroupState",
+    "MAIN.sCaGroupState"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3333188602,
+   "path": "m_References.pReferences.[0].stGroupInfo",
+   "evidence": "DECODED",
+   "uses": 20,
+   "kinds": {
+    "string": 20
+   },
+   "samples": [
+    "GVL_XTS.XtsTransportState.GroupInfo"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3775453930,
+   "path": "m_References.pReferences.[0].stXpuState",
+   "evidence": "DECODED",
+   "uses": 20,
+   "kinds": {
+    "string": 20
+   },
+   "samples": [
+    "GVL_XTS.XtsTransportState.XpuState"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3793308798,
+   "path": "m_References.pReferences.[0].stXpuInfo",
+   "evidence": "DECODED",
+   "uses": 20,
+   "kinds": {
+    "string": 20
+   },
+   "samples": [
+    "GVL_XTS.XtsTransportState.XpuInfo"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3919086412,
+   "path": "m_References.pReferences.[0].stXpuStrings",
+   "evidence": "DECODED",
+   "uses": 20,
+   "kinds": {
+    "string": 20
+   },
+   "samples": [
+    "MAIN_XTS.stXpuStrings",
+    "Data.stXpuStrings",
+    "MAIN.stXpuStrings"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 507759982,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 19,
+   "kinds": {
+    "string": 19
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 1221198932,
+   "path": "Tabs.Tabs.[1].sImageId",
+   "evidence": "DECODED",
+   "uses": 19,
+   "kinds": {
+    "string": 19
+   },
+   "samples": [
+    ""
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1556659333,
+   "path": "Tabs.Tabs.[2].sTextId",
+   "evidence": "DECODED",
+   "uses": 19,
+   "kinds": {
+    "string": 19
+   },
+   "samples": [
+    "180",
+    "91",
+    "1530",
+    "252",
+    "703",
+    "390"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1871885848,
+   "path": "Tabs.Tabs.[2].pstTabTitle",
+   "evidence": "DECODED",
+   "uses": 19,
+   "kinds": {
+    "string": 19
+   },
+   "samples": [
+    "DIO",
+    "Animation",
+    "Search",
+    "Device Info",
+    "アラーム操作履歴",
+    "ParameterControl"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2685682788,
+   "path": "m_StaticPosition.pPoints.[7].iY",
+   "evidence": "DECODED",
+   "uses": 19,
+   "kinds": {
+    "number": 19
+   },
+   "samples": [
+    "174",
+    "169",
+    "100",
+    "164",
+    "163",
+    "166"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 3608376562,
+   "path": "m_StaticPosition.pPoints.[7].iX",
+   "evidence": "DECODED",
+   "uses": 19,
+   "kinds": {
+    "number": 19
+   },
+   "samples": [
+    "122",
+    "380",
+    "135",
+    "121",
+    "123",
+    "119"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 226141895,
+   "path": "m_References.pReferences.[0].sResult",
+   "evidence": "DECODED",
+   "uses": 17,
+   "kinds": {
+    "string": 17
+   },
+   "samples": [
+    "MAIN.sSelectorResult",
+    "GVL_APPLICATION.VisuPoolData.sSelectorResult"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 264449540,
+   "path": "m_References.pReferences.[0].State",
+   "evidence": "DECODED",
+   "uses": 17,
+   "kinds": {
+    "string": 17
+   },
+   "samples": [
+    "GVL_XTS.SelectorState",
+    "GVL_XTS.MoverSelectorState"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1118494277,
+   "path": "m_References.pReferences.[9]",
+   "evidence": "DECODED",
+   "uses": 17,
+   "kinds": {
+    "node": 17
+   },
+   "samples": [
+    "[9]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2986765929,
+   "path": "m_References.pReferences.[0].sState",
+   "evidence": "DECODED",
+   "uses": 17,
+   "kinds": {
+    "string": 17
+   },
+   "samples": [
+    "MAIN.sSelectorState",
+    "GVL_APPLICATION.VisuPoolData.sSelectorState"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3405038430,
+   "path": "m_References.pReferences.[0].Control",
+   "evidence": "DECODED",
+   "uses": 17,
+   "kinds": {
+    "string": 17
+   },
+   "samples": [
+    "GVL_XTS.SelectorCtrl",
+    "GVL_XTS.MoverSelectorCtrl"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 522516997,
+   "path": "m_StaticPosition.pPoints.[9].iY",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "number": 16
+   },
+   "samples": [
+    "171",
+    "173",
+    "168",
+    "169",
+    "90",
+    "174"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 574935989,
+   "path": "m_StaticPosition.pPoints.[8].iY",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "number": 16
+   },
+   "samples": [
+    "174",
+    "169",
+    "90",
+    "173",
+    "160",
+    "165"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1340763843,
+   "path": "m_References.pReferences.[2].active",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "string": 16
+   },
+   "samples": [
+    "active",
+    "active.nasmythB",
+    "ref.config",
+    "active.location",
+    "active.position2",
+    "active.localConditions"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1371549466,
+   "path": "m_References.pReferences.[2].editable",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "string": 16
+   },
+   "samples": [
+    "editable",
+    "editable.nasmythB",
+    "ref.editableConfig",
+    "editable.location",
+    "editable.position2",
+    "editable.localConditions"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1430512419,
+   "path": "m_StaticPosition.pPoints.[8].iX",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "number": 16
+   },
+   "samples": [
+    "114",
+    "127",
+    "112",
+    "109",
+    "124",
+    "130"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1747176083,
+   "path": "m_StaticPosition.pPoints.[9].iX",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "number": 16
+   },
+   "samples": [
+    "104",
+    "111",
+    "105",
+    "119",
+    "98",
+    "118"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 1986482694,
+   "path": "m_References.pReferences.[1].active",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "string": 16
+   },
+   "samples": [
+    "active",
+    "active.nasmythA",
+    "active.knownPositions",
+    "active.position1",
+    "ref.config",
+    "active.top"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2165148689,
+   "path": "m_References.pReferences.[2].widget",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "string": 16
+   },
+   "samples": [
+    "widget.driveChannel",
+    "widget.axes",
+    "widget.roc",
+    "widget.aziDriveChannel",
+    "widget.joystickRot",
+    "widget.model2"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2167645735,
+   "path": "m_References.pReferences.[1].ref",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "string": 16
+   },
+   "samples": [
+    "ref",
+    "ref.parts.ele",
+    "ref.parts.model1",
+    "ref.parts.radialSupport",
+    "m3.parts.rotation",
+    "mtcs.parts.services"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2570024299,
+   "path": "m_StaticPosition.pPoints.[10].iX",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "number": 16
+   },
+   "samples": [
+    "96",
+    "95",
+    "111",
+    "91",
+    "101",
+    "108"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 3087024125,
+   "path": "m_Bar.DiagramType",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "string": 16
+   },
+   "samples": [
+    "NO_SCALE",
+    "SCALE_INSIDE_BAR",
+    "SCALE_BESIDE_BAR"
+   ],
+   "element_types": [
+    "VisuFbElemBarDisplayImage"
+   ]
+  },
+  {
+   "id": 3357690139,
+   "path": "m_References.pReferences.[1].editable",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "string": 16
+   },
+   "samples": [
+    "editable",
+    "editable.nasmythA",
+    "editable.knownPositions",
+    "editable.position1",
+    "ref.editableConfig",
+    "editable.top"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3995616765,
+   "path": "m_StaticPosition.pPoints.[10].iY",
+   "evidence": "DECODED",
+   "uses": 16,
+   "kinds": {
+    "number": 16
+   },
+   "samples": [
+    "167",
+    "169",
+    "163",
+    "80",
+    "173",
+    "171"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 2524354642,
+   "path": "m_References.pReferences.[3].widget",
+   "evidence": "DECODED",
+   "uses": 15,
+   "kinds": {
+    "string": 15
+   },
+   "samples": [
+    "widget",
+    "widget.virtualAxis",
+    "widget.io",
+    "widget.ron",
+    "widget.ablDriveChannel",
+    "widget.offsets"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2756664539,
+   "path": "m_StaticPosition.pPoints.[11].iX",
+   "evidence": "DECODED",
+   "uses": 15,
+   "kinds": {
+    "number": 15
+   },
+   "samples": [
+    "90",
+    "95",
+    "100",
+    "102",
+    "97",
+    "94"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 3544738893,
+   "path": "m_StaticPosition.pPoints.[11].iY",
+   "evidence": "DECODED",
+   "uses": 15,
+   "kinds": {
+    "number": 15
+   },
+   "samples": [
+    "165",
+    "159",
+    "164",
+    "80",
+    "162",
+    "171"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon",
+    "VISUFBELEMPOLYGON"
+   ]
+  },
+  {
+   "id": 128439433,
+   "path": "m_References.pReferences.[2].ref",
+   "evidence": "DECODED",
+   "uses": 14,
+   "kinds": {
+    "string": 14
+   },
+   "samples": [
+    "ref",
+    "ref_driveChannel",
+    "ref.parts.roc",
+    "ref_aziDriveChannel",
+    "ref.parts.model2",
+    "ref.parts.io"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1485929088,
+   "path": "m_References.pReferences.[3].active",
+   "evidence": "DECODED",
+   "uses": 14,
+   "kinds": {
+    "string": 14
+   },
+   "samples": [
+    "active.temperatures.m2Electronics",
+    "ref.config",
+    "active.nasmythC",
+    "active.localConditions",
+    "active.position3",
+    "active.top.frequencyMeasurement"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2054136445,
+   "path": "m_References.pReferences.[0].stOperation",
+   "evidence": "DECODED",
+   "uses": 14,
+   "kinds": {
+    "string": 14
+   },
+   "samples": [
+    "stOpMain",
+    "stOper[E_ModeZone.eMain]",
+    "stOper[E_ModeZone.eCIP]",
+    "stOper[E_ModeZone.eTank1]",
+    "stOper[E_ModeZone.eTank2]",
+    "stOper[E_ModeZone.eTank3]"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2421092570,
+   "path": "m_References.pReferences.[3].editable",
+   "evidence": "DECODED",
+   "uses": 14,
+   "kinds": {
+    "string": 14
+   },
+   "samples": [
+    "editable.temperatures.m2Electronics",
+    "ref.editableConfig",
+    "editable.nasmythC",
+    "editable.localConditions",
+    "editable.position3",
+    "editable.top.frequencyMeasurement"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2439837473,
+   "path": "m_References.pReferences.[0].d",
+   "evidence": "DECODED",
+   "uses": 14,
+   "kinds": {
+    "string": 14
+   },
+   "samples": [
+    "Mc_Global.part.tasks[1]",
+    "Mc_Global.part.tasks[2]",
+    "Mc_Global.part.tasks[3]",
+    "Mc_Global.part.tasks[4]",
+    "Mc_Global.part.tasks[5]",
+    "Mc_Global.part.tasks[6]"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 362605001,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 13,
+   "kinds": {
+    "string": 13
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 1979262768,
+   "path": "m_References.pReferences.[0].mgr",
+   "evidence": "DECODED",
+   "uses": 13,
+   "kinds": {
+    "string": 13
+   },
+   "samples": [
+    "mgr",
+    "ref.parts.configManager",
+    "GLOBAL.mtcs.parts.configManager"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2325587836,
+   "path": "m_References.pReferences.[0].bQuit",
+   "evidence": "DECODED",
+   "uses": 13,
+   "kinds": {
+    "string": 13
+   },
+   "samples": [
+    "stVisu.bQuitt"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2498362508,
+   "role": "shape (rectangle / round rectangle / circle / line ...)",
+   "evidence": "INFERRED",
+   "uses": 13,
+   "kinds": {
+    "string": 13
+   },
+   "samples": [
+    "VISU_ST_RECTANGLE"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 2648674388,
+   "role": "line style",
+   "evidence": "INFERRED",
+   "uses": 13,
+   "kinds": {
+    "string": 13
+   },
+   "samples": [
+    "PS_DOT",
+    "PS_DASH",
+    "PS_SOLID"
+   ],
+   "element_types": [
+    "VisuFbElemLine"
+   ]
+  },
+  {
+   "id": 2955631871,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 13,
+   "kinds": {
+    "string": 13
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 3375929071,
+   "path": "m_References.pReferences.[0].axis",
+   "evidence": "DECODED",
+   "uses": 13,
+   "kinds": {
+    "string": 13
+   },
+   "samples": [
+    "axis",
+    "panel.parts.axis"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3398802430,
+   "path": "m_References.pReferences.[0].nSelectId",
+   "evidence": "DECODED",
+   "uses": 13,
+   "kinds": {
+    "string": 13
+   },
+   "samples": [
+    "stVisu.nIdx"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3509084757,
+   "path": "Tabs.Tabs.[2].sImageId",
+   "evidence": "DECODED",
+   "uses": 13,
+   "kinds": {
+    "string": 13
+   },
+   "samples": [
+    ""
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 4162487590,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 13,
+   "kinds": {
+    "string": 13
+   },
+   "samples": [
+    "HCENTER",
+    "LEFT",
+    "RIGHT"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 393351955,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 12,
+   "kinds": {
+    "string": 12
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 730530570,
+   "path": "m_References.pReferences.[5].active",
+   "evidence": "DECODED",
+   "uses": 12,
+   "kinds": {
+    "string": 12
+   },
+   "samples": [
+    "active.temperatures.centreTube",
+    "active.other0",
+    "active.azi",
+    "active.position5",
+    "active.bottom.pressureMeasurement",
+    "activeConfig.axialSupport"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1022367561,
+   "path": "m_References.pReferences.[4].active",
+   "evidence": "DECODED",
+   "uses": 12,
+   "kinds": {
+    "string": 12
+   },
+   "samples": [
+    "active.temperatures.topTube",
+    "active.nasmythD",
+    "active.azi",
+    "active.position4",
+    "active.bottom",
+    "activeConfig.axialSupport"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1377362887,
+   "path": "m_References.pReferences.[0].stAxisVisu",
+   "evidence": "DECODED",
+   "uses": 12,
+   "kinds": {
+    "string": 12
+   },
+   "samples": [
+    "stAxisM1_B",
+    "stAxisM2_C",
+    "stAxisM3_A",
+    "stAxisX",
+    "stAxisY",
+    "stAxisZ"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2029730457,
+   "path": "m_References.pReferences.[5].editable",
+   "evidence": "DECODED",
+   "uses": 12,
+   "kinds": {
+    "string": 12
+   },
+   "samples": [
+    "editable.temperatures.centreTube",
+    "editable.other0",
+    "editable.azi",
+    "editable.position5",
+    "editable.bottom.pressureMeasurement",
+    "editableConfig.axialSupport"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2430606720,
+   "path": "m_References.pReferences.[0].axisWidget",
+   "evidence": "DECODED",
+   "uses": 12,
+   "kinds": {
+    "string": 12
+   },
+   "samples": [
+    "widget.base"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2581850125,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 12,
+   "kinds": {
+    "string": 12
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 3111511385,
+   "path": "m_References.pReferences.[4].editable",
+   "evidence": "DECODED",
+   "uses": 12,
+   "kinds": {
+    "string": 12
+   },
+   "samples": [
+    "editable.temperatures.topTube",
+    "editable.nasmythD",
+    "editable.azi",
+    "editable.position4",
+    "editable.bottom",
+    "editableConfig.axialSupport"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3438761380,
+   "role": "shape (rectangle / round rectangle / circle / line ...)",
+   "evidence": "INFERRED",
+   "uses": 12,
+   "kinds": {
+    "string": 12
+   },
+   "samples": [
+    "VISU_ST_RECTANGLE"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 3735400799,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 12,
+   "kinds": {
+    "string": 12
+   },
+   "samples": [
+    "HCENTER",
+    "LEFT"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 4159685279,
+   "path": "m_References.pReferences.[0].stAxisRefVisu",
+   "evidence": "DECODED",
+   "uses": 12,
+   "kinds": {
+    "string": 12
+   },
+   "samples": [
+    "AxisX",
+    "AxisY",
+    "AxisZ",
+    "AxisM1_B",
+    "AxisM2_C",
+    "AxisM3_A"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 279362965,
+   "path": "Tabs.Tabs.[3].sImageId",
+   "evidence": "DECODED",
+   "uses": 11,
+   "kinds": {
+    "string": 11
+   },
+   "samples": [
+    ""
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 302399439,
+   "path": "m_References.pReferences.[6].active",
+   "evidence": "DECODED",
+   "uses": 11,
+   "kinds": {
+    "string": 11
+   },
+   "samples": [
+    "active.temperatures.fork",
+    "active.other1",
+    "active.azi",
+    "active.position6",
+    "active.bottom.frequencyMeasurement",
+    "activeConfig.axialSupport"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 371750808,
+   "path": "m_References.pReferences.[0].eModeStatus",
+   "evidence": "DECODED",
+   "uses": 11,
+   "kinds": {
+    "string": 11
+   },
+   "samples": [
+    "PackTags.Status.UnitModeCurrent",
+    "GVL.PackTags.Status.UnitModeCurrent"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 527210839,
+   "path": "m_References.pReferences.[10]",
+   "evidence": "DECODED",
+   "uses": 11,
+   "kinds": {
+    "node": 11
+   },
+   "samples": [
+    "[10]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 641495704,
+   "path": "m_References.pReferences.[0].bModeChangeReq",
+   "evidence": "DECODED",
+   "uses": 11,
+   "kinds": {
+    "string": 11
+   },
+   "samples": [
+    "PackTags.Command.UnitModeChangeRequest",
+    "GVL.PackTags.Command.UnitModeChangeRequest"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1685227007,
+   "path": "m_References.pReferences.[0].eModeCommand",
+   "evidence": "DECODED",
+   "uses": 11,
+   "kinds": {
+    "string": 11
+   },
+   "samples": [
+    "PackTags.Command.UnitMode",
+    "GVL.PackTags.Command.UnitMode"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1975634474,
+   "path": "m_References.pReferences.[0].eStateStatus",
+   "evidence": "DECODED",
+   "uses": 11,
+   "kinds": {
+    "string": 11
+   },
+   "samples": [
+    "PackTags.Status.StateCurrent",
+    "GVL.PackTags.Status.StateCurrent",
+    "GVL.PackTags1.Status.StateCurrent",
+    "GVL.PackTags2.Status.StateCurrent"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3003832251,
+   "path": "Tabs.Tabs.[3].sTextId",
+   "evidence": "DECODED",
+   "uses": 11,
+   "kinds": {
+    "string": 11
+   },
+   "samples": [
+    "324",
+    "714",
+    "617",
+    "1011",
+    "282",
+    "23"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3776535704,
+   "path": "m_References.pReferences.[6].editable",
+   "evidence": "DECODED",
+   "uses": 11,
+   "kinds": {
+    "string": 11
+   },
+   "samples": [
+    "editable.temperatures.fork",
+    "editable.other1",
+    "editable.azi",
+    "editable.position6",
+    "editable.bottom.frequencyMeasurement",
+    "editableConfig.axialSupport"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4070397806,
+   "path": "Tabs.Tabs.[3].pstTabTitle",
+   "evidence": "DECODED",
+   "uses": 11,
+   "kinds": {
+    "string": 11
+   },
+   "samples": [
+    "Axis_vacuun_0",
+    "ReMIO_1",
+    "PM_1",
+    "",
+    "Quinta",
+    "Device 3"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 92089228,
+   "path": "m_References.pReferences.[7].active",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "active.temperatures.nasmythAir",
+    "active.other2",
+    "active.ele",
+    "active.position7",
+    "activeConfig.axialSupport",
+    "activeConfig.thermalFocus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 174005464,
+   "path": "Tabs.Tabs.[5].pstTabTitle",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "Axis_bagOpen_0",
+    "Z",
+    "Sabado",
+    "Cheesy Bites"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 546800472,
+   "path": "m_References.pReferences.[7].editable",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "editable.temperatures.nasmythAir",
+    "editable.other2",
+    "editable.ele",
+    "editable.position7",
+    "editableConfig.axialSupport",
+    "editableConfig.thermalFocus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 608928648,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "VisuFbComboBoxInteger",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 931887516,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 966633494,
+   "path": "Tabs.Tabs.[4].sImageId",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    ""
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1373031618,
+   "path": "Tabs.Tabs.[4].sTextId",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "786",
+    "660",
+    "24",
+    "738"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1428364543,
+   "path": "Tabs.Tabs.[6].sTextId",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "618",
+    "336",
+    "27",
+    "749"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1679429752,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 1927391326,
+   "path": "m_References.pReferences.[9].editable",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "editableConfig.inclinometerVoltage",
+    "editable.temperatures.rpm",
+    "editable.other4",
+    "editable.roc",
+    "editable.position9",
+    "editable.instrument9"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1983789315,
+   "path": "Tabs.Tabs.[6].pstTabTitle",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "Axis_bagOpen_1",
+    "Gripper",
+    "Domingo",
+    "Cheesy Cut"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2288788756,
+   "path": "m_References.pReferences.[0].nId",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "nIdStartpoint+ 0",
+    "nIdStartpoint+ 1",
+    "nIdStartpoint+ 2",
+    "nIdStartpoint+ 3",
+    "nIdStartpoint+ 4",
+    "nIdStartpoint+ 5"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2307052257,
+   "path": "m_References.pReferences.[0].bReset",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "Axis1.bReset",
+    "Axis2.bReset",
+    "Axis3.bReset",
+    "Axis4.bReset",
+    "GVL_HMI.bReset",
+    "RS485_COM_PRG.fbRS485SendCmdFiFo.I_bReset"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2429759797,
+   "path": "m_Bar.xBarOptimumSize",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "bool": 10
+   },
+   "samples": [
+    "True",
+    "False"
+   ],
+   "element_types": [
+    "VisuFbElemBarDisplayImage"
+   ]
+  },
+  {
+   "id": 2538667438,
+   "path": "Tabs.Tabs.[4].pstTabTitle",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "Axis_vacuun_1",
+    "Y",
+    "Sexta",
+    "Device 4"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2609865539,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "VisuFbComboBoxInteger",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 3010426782,
+   "path": "m_References.pReferences.[8].editable",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "editableConfig.axialSupport",
+    "editable.temperatures.rem",
+    "editable.other3",
+    "editable.ele",
+    "editable.position8",
+    "editable.instrument8"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3156165363,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbComboBoxInteger",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 3189024764,
+   "path": "Tabs.Tabs.[5].sTextId",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "299",
+    "661",
+    "25",
+    "743"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3396501993,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable",
+    "VisuFbComboBoxArray"
+   ]
+  },
+  {
+   "id": 3451908126,
+   "path": "m_References.pReferences.[9].active",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "activeConfig.inclinometerVoltage",
+    "active.temperatures.rpm",
+    "active.other4",
+    "active.roc",
+    "active.position9",
+    "active.instrument9"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3670336605,
+   "path": "m_References.pReferences.[8].active",
+   "evidence": "DECODED",
+   "uses": 10,
+   "kinds": {
+    "string": 10
+   },
+   "samples": [
+    "activeConfig.axialSupport",
+    "active.temperatures.rem",
+    "active.other3",
+    "active.ele",
+    "active.position8",
+    "active.instrument8"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 197630738,
+   "path": "m_References.pReferences.[0].color",
+   "evidence": "DECODED",
+   "uses": 9,
+   "kinds": {
+    "string": 9
+   },
+   "samples": [
+    "widget.actualStatus.color",
+    "m3Widget.actualStatus.color"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3476816116,
+   "path": "m_References.pReferences.[0].panel",
+   "evidence": "DECODED",
+   "uses": 9,
+   "kinds": {
+    "string": 9
+   },
+   "samples": [
+    "cover.parts.top.parts.p1",
+    "cover.parts.bottom.parts.p1",
+    "cover.parts.top.parts.p2",
+    "cover.parts.bottom.parts.p2",
+    "cover.parts.bottom.parts.p4",
+    "cover.parts.top.parts.p4"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3759364074,
+   "path": "m_References.pReferences.[0].stPis",
+   "evidence": "DECODED",
+   "uses": 9,
+   "kinds": {
+    "string": 9
+   },
+   "samples": [
+    "stPis[iPis_sel]",
+    "fb.stPis_Outlet",
+    "fb.stPis_Line",
+    "fb.stPis_TriBlender",
+    "fb.stPis_Drain",
+    "fb.stPis_CIP"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 196242257,
+   "path": "m_References.pReferences.[0].fAbsolutePositon",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "stAxis1.NcToPlc.ActPos",
+    "stAxis2.NcToPlc.ActPos",
+    "stAxis3.NcToPlc.ActPos",
+    "stAxis4.NcToPlc.ActPos"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 383236773,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 510268564,
+   "path": "m_References.pReferences.[0].fModuloPositon",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "stAxis1.NcToPlc.ModuloActPos",
+    "stAxis2.NcToPlc.ModuloActPos",
+    "stAxis3.NcToPlc.ModuloActPos",
+    "stAxis4.NcToPlc.ModuloActPos"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 701045219,
+   "path": "m_References.pReferences.[2].editableConfig",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "ref.editableConfig",
+    "editableConfig.bottom"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1072817615,
+   "path": "m_References.pReferences.[0].bReferenceCam",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "bStepperReferenceCam",
+    "bAxis2ReferenceCamEL7",
+    "AxisGeneral.bAxis3ReferenceCam",
+    "AxisGeneral.bAxis4ReferenceCam"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1305620611,
+   "role": "shape (rectangle / round rectangle / circle / line ...)",
+   "evidence": "INFERRED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "VISU_ST_RECTANGLE"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 1312371967,
+   "path": "m_References.pReferences.[0].KeyPressed",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "aKeyPressed",
+    "GVL.aKeyPressed"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1359142747,
+   "path": "m_References.pReferences.[0].status",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "widget.actualStatus",
+    "coverWidget.actualStatus",
+    "m3Widget.actualStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1655344002,
+   "path": "m_References.pReferences.[0].sAxisDescription",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "Axis1.sAxisDescription",
+    "Axis2.sAxisDescription",
+    "Axis3.sAxisDescription",
+    "Axis4.sAxisDescription"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2227360221,
+   "path": "m_References.pReferences.[0].bError",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "Axis1.bAxisErr",
+    "Axis2.bAxisErr",
+    "Axis3.bAxisErr",
+    "Axis4.bAxisErr"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2319947701,
+   "path": "m_References.pReferences.[0].bPowerStatus",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "Axis1.fbAxis.bPowerStatus",
+    "Axis2.fbAxis.bPowerStatus",
+    "Axis3.fbAxis.bPowerStatus",
+    "Axis4.fbAxis.bPowerStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2458384153,
+   "path": "m_References.pReferences.[0].i_sText",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "'Stop'",
+    "'Start'",
+    "'Reset'",
+    "'Open'",
+    "'Close'",
+    "'Production'"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2476463590,
+   "path": "m_References.pReferences.[0].m_Instance",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "MAIN.Motor1",
+    "MAIN.Lamp1",
+    "MAIN.Shutter1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2498238109,
+   "path": "m_StaticPosition.pPoints.[12].iY",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "number": 8
+   },
+   "samples": [
+    "153",
+    "167",
+    "135",
+    "155",
+    "157",
+    "30"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon"
+   ]
+  },
+  {
+   "id": 2690442461,
+   "path": "m_References.pReferences.[2].activeConfig",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "ref.config",
+    "activeConfig.bottom"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2888598789,
+   "path": "m_References.pReferences.[0].button_initialize",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "widget.button_initialize",
+    "coverWidget.button_initialize",
+    "m3Widget.button_initialize"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3055362386,
+   "path": "m_References.pReferences.[0].iq_stButton",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "GVL_Modules.g_fbHmiMachCtrlsManager.s_fbBtnReqStart.s_stHmi",
+    "GVL_Modules.g_fbHmiMachCtrlsManager.s_fbBtnReqStop.s_stHmi",
+    "GVL_Modules.g_fbHmiMachCtrlsManager.s_fbBtnReqReset.s_stHmi",
+    "GVL_Modules.g_emInfeedConveyor.s_cmDoor.s_stHmi.btnOpenDoor.",
+    "GVL_Modules.g_emInfeedConveyor.s_cmDoor.s_stHmi.btnCloseDoor",
+    "GVL_Modules.g_emInfeedConveyor.s_cmDoor.s_stHmi.btnStopDoor."
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3092286319,
+   "path": "m_References.pReferences.[0].nErrorId",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "Axis1.nAxisErrId",
+    "Axis2.nAxisErrId",
+    "Axis3.nAxisErrId",
+    "Axis4.nAxisErrId"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3274744456,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 3278138311,
+   "path": "m_References.pReferences.[0].button_locking",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "widget.button_locking",
+    "coverWidget.button_locking",
+    "m3Widget.button_locking"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3439003436,
+   "path": "m_References.pReferences.[3].ref",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "ref",
+    "ref.parts.ron",
+    "ref.parts.model3",
+    "ref.parts.io",
+    "m3.parts.io",
+    "mtcs.parts.m1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3511920240,
+   "path": "m_References.pReferences.[0].Caption",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "aCaption",
+    "GVL.aCaption"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3824100875,
+   "path": "m_StaticPosition.pPoints.[12].iX",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "number": 8
+   },
+   "samples": [
+    "90",
+    "94",
+    "95",
+    "93",
+    "29"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon"
+   ]
+  },
+  {
+   "id": 3849118168,
+   "path": "m_References.pReferences.[5].widget",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "widget",
+    "widget.physicalAxis",
+    "widget.moveAbsolute",
+    "widget.model5",
+    "mtcsWidget.services",
+    "widget.io"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3925815819,
+   "path": "m_References.pReferences.[0].button_operating",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "widget.button_operating",
+    "coverWidget.button_operating",
+    "m3Widget.button_operating"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4061656475,
+   "path": "m_References.pReferences.[4].widget",
+   "evidence": "DECODED",
+   "uses": 8,
+   "kinds": {
+    "string": 8
+   },
+   "samples": [
+    "widget.physicalAxis",
+    "widget.tpoint",
+    "widget.virtualAxis",
+    "widget.offsets",
+    "widget.model4",
+    "mtcsWidget.m2"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 108505110,
+   "path": "m_References.pReferences.[11]",
+   "evidence": "DECODED",
+   "uses": 7,
+   "kinds": {
+    "node": 7
+   },
+   "samples": [
+    "[11]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 446882865,
+   "path": "m_References.pReferences.[5].ref",
+   "evidence": "DECODED",
+   "uses": 7,
+   "kinds": {
+    "string": 7
+   },
+   "samples": [
+    "ref",
+    "ref.parts.model5",
+    "mtcs.parts.services",
+    "ref.parts.io"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 760937429,
+   "path": "m_References.pReferences.[12]",
+   "evidence": "DECODED",
+   "uses": 7,
+   "kinds": {
+    "node": 7
+   },
+   "samples": [
+    "[12]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 876726932,
+   "path": "m_References.pReferences.[13]",
+   "evidence": "DECODED",
+   "uses": 7,
+   "kinds": {
+    "node": 7
+   },
+   "samples": [
+    "[13]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1106660424,
+   "path": "m_References.pReferences.[0].Data",
+   "evidence": "DECODED",
+   "uses": 7,
+   "kinds": {
+    "string": 7
+   },
+   "samples": [
+    "GVL_APPLICATION.VisuPoolData"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1527935698,
+   "path": "m_Scale.dwColor",
+   "evidence": "DICTIONARY",
+   "uses": 7,
+   "kinds": {
+    "unsigned": 7
+   },
+   "samples": [
+    "4290822336",
+    "12632256"
+   ],
+   "element_types": [
+    "VisuFbHistogram"
+   ]
+  },
+  {
+   "id": 1645964562,
+   "path": "m_References.pReferences.[15]",
+   "evidence": "DECODED",
+   "uses": 7,
+   "kinds": {
+    "node": 7
+   },
+   "samples": [
+    "[15]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2063621203,
+   "path": "m_References.pReferences.[14]",
+   "evidence": "DECODED",
+   "uses": 7,
+   "kinds": {
+    "node": 7
+   },
+   "samples": [
+    "[14]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3523098516,
+   "path": "m_References.pReferences.[4].ref",
+   "evidence": "DECODED",
+   "uses": 7,
+   "kinds": {
+    "string": 7
+   },
+   "samples": [
+    "ref",
+    "ref.parts.tpoint",
+    "ref.parts.model4",
+    "mtcs.parts.m2",
+    "ref.parts.motionBlocking"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1228291793,
+   "path": "m_References.pReferences.[16]",
+   "evidence": "DECODED",
+   "uses": 6,
+   "kinds": {
+    "node": 6
+   },
+   "samples": [
+    "[16]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1345130384,
+   "path": "m_References.pReferences.[17]",
+   "evidence": "DECODED",
+   "uses": 6,
+   "kinds": {
+    "node": 6
+   },
+   "samples": [
+    "[17]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1888587049,
+   "path": "m_References.pReferences.[10].active",
+   "evidence": "DECODED",
+   "uses": 6,
+   "kinds": {
+    "string": 6
+   },
+   "samples": [
+    "active.temperatures.hermesTelescopeAdapter",
+    "active.position9",
+    "active.roc",
+    "active.position10"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2426204941,
+   "path": "m_References.pReferences.[0].stAxisVisu_1",
+   "evidence": "DECODED",
+   "uses": 6,
+   "kinds": {
+    "string": 6
+   },
+   "samples": [
+    "stAxisX",
+    "stAxisY",
+    "stAxisZ"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2856229343,
+   "path": "m_References.pReferences.[0].sAxisName_1",
+   "evidence": "DECODED",
+   "uses": 6,
+   "kinds": {
+    "string": 6
+   },
+   "samples": [
+    "sAxisXName",
+    "sAxisYName",
+    "sAxisZName"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3618968415,
+   "path": "m_References.pReferences.[18]",
+   "evidence": "DECODED",
+   "uses": 6,
+   "kinds": {
+    "node": 6
+   },
+   "samples": [
+    "[18]"
+   ],
+   "element_types": [
+    "VisuFbFrame",
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 4167273632,
+   "path": "m_References.pReferences.[0].ref_safety",
+   "evidence": "DECODED",
+   "uses": 6,
+   "kinds": {
+    "string": 6
+   },
+   "samples": [
+    "ref_safety",
+    "ref_safetyHydraulics"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 306653136,
+   "path": "m_References.pReferences.[0].contactNO",
+   "evidence": "DECODED",
+   "uses": 5,
+   "kinds": {
+    "string": 5
+   },
+   "samples": [
+    "ref.dome1NO",
+    "ref.firstFloorNO",
+    "ref.controlRoomNO",
+    "ref.dome2NO",
+    "ref.domeAccessNO"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 468806651,
+   "path": "m_References.pReferences.[0].contactNC",
+   "evidence": "DECODED",
+   "uses": 5,
+   "kinds": {
+    "string": 5
+   },
+   "samples": [
+    "ref.dome1NC",
+    "ref.firstFloorNC",
+    "ref.controlRoomNC",
+    "ref.dome2NC",
+    "ref.domeAccessNC"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 942769723,
+   "path": "m_References.pReferences.[2].mgr",
+   "evidence": "DECODED",
+   "uses": 5,
+   "kinds": {
+    "string": 5
+   },
+   "samples": [
+    "ref.parts.configManager"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1305650314,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 5,
+   "kinds": {
+    "string": 5
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 1312310153,
+   "path": "m_References.pReferences.[0].AxisRef",
+   "evidence": "DECODED",
+   "uses": 5,
+   "kinds": {
+    "string": 5
+   },
+   "samples": [
+    "MAIN.AxisRef[1]",
+    "MAIN.AxisRef[2]",
+    "MAIN.AxisRef[3]",
+    "MAIN.AxisRef[4]",
+    "MAIN.AxisRef[5]"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1466582330,
+   "path": "m_References.pReferences.[7].ref",
+   "evidence": "DECODED",
+   "uses": 5,
+   "kinds": {
+    "string": 5
+   },
+   "samples": [
+    "ref",
+    "ref.parts.model7",
+    "mtcs.parts.hydraulics"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1747047298,
+   "path": "m_References.pReferences.[0].PackML_HMI",
+   "evidence": "DECODED",
+   "uses": 5,
+   "kinds": {
+    "string": 5
+   },
+   "samples": [
+    "MAIN.Machine.Machine_HMI.Statemachine_HMI",
+    "MAIN.VFFS.VFFS_HMI.Statemachine_HMI",
+    "MAIN.VFFS._PullWheels.Statemachine_HMI.Statemachine_HMI",
+    "MAIN.VFFS._Sealer.Statemachine_HMI.Statemachine_HMI",
+    "MAIN.VFFS._Unwind.Statemachine_HMI.Statemachine_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2191929391,
+   "path": "m_References.pReferences.[4].activeConfig",
+   "evidence": "DECODED",
+   "uses": 5,
+   "kinds": {
+    "string": 5
+   },
+   "samples": [
+    "ref.config",
+    "activeConfig.top.p2",
+    "m3.config"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2398990059,
+   "path": "m_References.pReferences.[4].editableConfig",
+   "evidence": "DECODED",
+   "uses": 5,
+   "kinds": {
+    "string": 5
+   },
+   "samples": [
+    "ref.editableConfig",
+    "editableConfig.top.p2",
+    "m3.editableConfig"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2844278573,
+   "path": "m_StaticPosition.pPoints.[13].iY",
+   "evidence": "DECODED",
+   "uses": 5,
+   "kinds": {
+    "number": 5
+   },
+   "samples": [
+    "145",
+    "162",
+    "33"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon"
+   ]
+  },
+  {
+   "id": 2963374678,
+   "path": "m_References.pReferences.[2].mgrWidget",
+   "evidence": "DECODED",
+   "uses": 5,
+   "kinds": {
+    "string": 5
+   },
+   "samples": [
+    "widget.configManager"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3415918942,
+   "path": "m_References.pReferences.[7].widget",
+   "evidence": "DECODED",
+   "uses": 5,
+   "kinds": {
+    "string": 5
+   },
+   "samples": [
+    "widget",
+    "widget.model7",
+    "mtcsWidget.hydraulics"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3733917627,
+   "path": "m_StaticPosition.pPoints.[13].iX",
+   "evidence": "DECODED",
+   "uses": 5,
+   "kinds": {
+    "number": 5
+   },
+   "samples": [
+    "90",
+    "30"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon"
+   ]
+  },
+  {
+   "id": 4107784757,
+   "path": "m_iLineWidth",
+   "evidence": "DICTIONARY",
+   "uses": 5,
+   "kinds": {
+    "number": 5
+   },
+   "samples": [
+    "1",
+    "5",
+    "3"
+   ],
+   "element_types": [
+    "VisuFbHistogram"
+   ]
+  },
+  {
+   "id": 21357963,
+   "path": "m_References.pReferences.[0].fRevSeqTargetVelo2",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.fbAxis.fRevSeqTargetVelo2",
+    "Axis2.fbAxis.fRevSeqTargetVelo2",
+    "Axis3.fbAxis.fRevSeqTargetVelo2",
+    "Axis4.fbAxis.fRevSeqTargetVelo2"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 232548101,
+   "path": "m_References.pReferences.[11].editable",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "editable.temperatures.topAir",
+    "editable.ron",
+    "editable.position11"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 313517735,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 351330528,
+   "path": "m_References.pReferences.[17].active",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "active.accelerometers.tube.x",
+    "active.position17"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 763223077,
+   "path": "m_References.pReferences.[14].active",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "active.relativeHumidities.insideTube",
+    "active.position14"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 786441543,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 973523046,
+   "path": "m_References.pReferences.[15].active",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "active.dewpoints.topAir",
+    "active.position15"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1024224438,
+   "path": "m_References.pReferences.[0].reset",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "ref.processes.reset"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1137232937,
+   "path": "m_References.pReferences.[0].bStopDone",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.bStopAxisDone",
+    "Axis2.bStopAxisDone",
+    "Axis3.bStopAxisDone",
+    "Axis4.bStopAxisDone"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1149128943,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 1197729812,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 1225495112,
+   "path": "m_References.pReferences.[0].bRevSeqDone",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.fbAxis.bRevSeqDone",
+    "Axis2.fbAxis.bRevSeqDone",
+    "Axis3.fbAxis.bRevSeqDone",
+    "Axis4.fbAxis.bRevSeqDone"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1226617324,
+   "path": "m_References.pReferences.[13].active",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "active.relativeHumidities.topAir",
+    "active.position13"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1270013449,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 1306105578,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 1437654724,
+   "path": "m_References.pReferences.[13].editable",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "editable.relativeHumidities.topAir",
+    "editable.position13"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1556026260,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "LEFT"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 1583850927,
+   "path": "m_References.pReferences.[12].active",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "active.temperatures.insideTube",
+    "active.ron",
+    "active.position12"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1597498072,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 1604069302,
+   "path": "m_References.pReferences.[4].mgrWidget",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "widget.configManager",
+    "m3Widget.configManager"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1635910792,
+   "path": "m_References.pReferences.[0].fRevSeqTargetPos2",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.fbAxis.fRevSeqTargetPos2",
+    "Axis2.fbAxis.fRevSeqTargetPos2",
+    "Axis3.fbAxis.fRevSeqTargetPos2",
+    "Axis4.fbAxis.fRevSeqTargetPos2"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1636144200,
+   "path": "m_References.pReferences.[0].fMoveAbsVelocity",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.fMoveAbsVelocity",
+    "Axis2.fMoveAbsVelocity",
+    "Axis3.fMoveAbsVelocity",
+    "Axis4.fMoveAbsVelocity"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1743427946,
+   "path": "m_References.pReferences.[11].active",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "active.temperatures.topAir",
+    "active.ron",
+    "active.position11"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1788250511,
+   "path": "m_References.pReferences.[0].bStartMoveAbs",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.bStartMoveAbs",
+    "Axis2.bStartMoveAbs",
+    "Axis3.bStartMoveAbs",
+    "Axis4.bStartMoveAbs"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1812806545,
+   "path": "m_References.pReferences.[0].bTestChangeTargetPosAxis",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.bTestChangeTargetPos",
+    "Axis2.bTestChangeTargetPos",
+    "Axis3.bTestChangeTargetPos",
+    "Axis4.bTestChangeTargetPos"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1833980449,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 1885431391,
+   "path": "m_References.pReferences.[0].bStop",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.bStop\t",
+    "Axis2.bStop\t",
+    "Axis3.bStop\t",
+    "Axis4.bStop\t"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1989237120,
+   "path": "m_References.pReferences.[18].editable",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "editable.accelerometers.tube.y",
+    "editable.position18"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2009201716,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "LEFT",
+    "HCENTER"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 2089536327,
+   "path": "m_References.pReferences.[14].editable",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "editable.relativeHumidities.insideTube",
+    "editable.position14"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2093615092,
+   "role": "shape (rectangle / round rectangle / circle / line ...)",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "VISU_ST_RECTANGLE"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 2093617886,
+   "path": "m_References.pReferences.[0].Green",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "MAIN.IntersectionHMI.TrafficLight2.Statuses.GreenLightIsActi",
+    "MAIN.IntersectionHMI.TrafficLight4.Statuses.GreenLightIsActi",
+    "MAIN.IntersectionHMI.TrafficLight3.Statuses.GreenLightIsActi",
+    "MAIN.IntersectionHMI.TrafficLight1.Statuses.GreenLightIsActi"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2174143204,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 2306432200,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "LEFT",
+    "HCENTER"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 2356704826,
+   "path": "m_References.pReferences.[0].positionSymbol",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "widget.positionSymbol"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2379653700,
+   "path": "m_References.pReferences.[0].bAxisCoupled",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.bAxisCoupled",
+    "Axis2.bAxisCoupled",
+    "Axis3.bAxisCoupled",
+    "Axis4.bAxisCoupled"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2392791583,
+   "path": "m_References.pReferences.[0].stConnectionDiag",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "TwinSAFE.fbSafeConnectionEL1904_2_Group1",
+    "TwinSAFE.fbSafeConnectionEL2904_1_Group1",
+    "TwinSAFE.fbSafeConnectionEL1904_1_Group1",
+    "TwinSAFE.fbSafeConnectionAX5805_1_Group1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2480658861,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "HCENTER",
+    "RIGHT"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 2487091460,
+   "path": "m_References.pReferences.[12].editable",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "editable.temperatures.insideTube",
+    "editable.ron",
+    "editable.position12"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2528959329,
+   "path": "m_References.pReferences.[0].bRevSeqBusy",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.fbAxis.bRevSeqBusy",
+    "Axis2.fbAxis.bRevSeqBusy",
+    "Axis3.fbAxis.bRevSeqBusy",
+    "Axis4.fbAxis.bRevSeqBusy"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2555163697,
+   "path": "m_References.pReferences.[0].fRevSeqTargetVelo1",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.fbAxis.fRevSeqTargetVelo1",
+    "Axis2.fbAxis.fRevSeqTargetVelo1",
+    "Axis3.fbAxis.fRevSeqTargetVelo1",
+    "Axis4.fbAxis.fRevSeqTargetVelo1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2566730370,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 2574362132,
+   "path": "m_References.pReferences.[0].fMoveAbsPosition",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.fMoveAbsPosition",
+    "Axis2.fMoveAbsPosition",
+    "Axis3.fMoveAbsPosition",
+    "Axis4.fMoveAbsPosition"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2620150350,
+   "path": "m_References.pReferences.[0].Red",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "MAIN.IntersectionHMI.TrafficLight2.Statuses.RedLightIsActive",
+    "MAIN.IntersectionHMI.TrafficLight4.Statuses.RedLightIsActive",
+    "MAIN.IntersectionHMI.TrafficLight3.Statuses.RedLightIsActive",
+    "MAIN.IntersectionHMI.TrafficLight1.Statuses.RedLightIsActive"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2620823199,
+   "path": "m_References.pReferences.[6].ref",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "ref",
+    "ref.parts.model6"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2651256520,
+   "path": "m_References.pReferences.[0].velocitySymbol",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "widget.velocitySymbol"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2723445095,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 2787360831,
+   "path": "m_References.pReferences.[0].bRevSeqStart",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.bRevSeqStart",
+    "Axis2.bRevSeqStart",
+    "Axis3.bRevSeqStart",
+    "Axis4.bRevSeqStart"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2866473152,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "LEFT",
+    "HCENTER"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 3146472477,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "LEFT",
+    "HCENTER"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 3171226759,
+   "path": "m_References.pReferences.[15].editable",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "editable.dewpoints.topAir",
+    "editable.position15"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3236460964,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 3275277232,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 3333345467,
+   "path": "m_References.pReferences.[0].bMoveAbsDone",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.bMoveAbsDone",
+    "Axis2.bMoveAbsDone",
+    "Axis3.bMoveAbsDone",
+    "Axis4.bMoveAbsDone"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3396973449,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 3398742237,
+   "path": "m_References.pReferences.[0].sName",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "'CIP'",
+    "'T1 Marinade'",
+    "'Tank Target Interface'"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3410571057,
+   "path": "m_References.pReferences.[18].active",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "active.accelerometers.tube.y",
+    "active.position18"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3427973317,
+   "path": "m_References.pReferences.[10].editable",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "editable.temperatures.hermesTelescopeAdapter",
+    "editable.roc",
+    "editable.position10"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3462431204,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 3486024964,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "LEFT"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 3579300066,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 3705789725,
+   "path": "m_References.pReferences.[6].widget",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "widget",
+    "widget.ablAxis",
+    "widget.model6"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3765462101,
+   "path": "m_References.pReferences.[0].bRevSeqStop",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.fbAxis.bRevSeqStop",
+    "Axis2.fbAxis.bRevSeqStop",
+    "Axis3.fbAxis.bRevSeqStop",
+    "Axis4.fbAxis.bRevSeqStop"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3820029819,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 3820631323,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemTable"
+   ]
+  },
+  {
+   "id": 3848908102,
+   "path": "m_References.pReferences.[17].editable",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "editable.accelerometers.tube.x",
+    "editable.position17"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3999819046,
+   "path": "m_References.pReferences.[4].mgr",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "ref.parts.configManager",
+    "m3.parts.configManager"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4041755003,
+   "path": "m_References.pReferences.[0].m3",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "m3",
+    "m3Ref",
+    "mtcs.parts.m3"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4136703306,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 4169880882,
+   "path": "m_References.pReferences.[0].fRevSeqTargetPos1",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "Axis1.fbAxis.fRevSeqTargetPos1",
+    "Axis2.fbAxis.fRevSeqTargetPos1",
+    "Axis3.fbAxis.fRevSeqTargetPos1",
+    "Axis4.fbAxis.fRevSeqTargetPos1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4183893435,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 4204172757,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "LEFT",
+    "HCENTER"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 4254273380,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "FB_EventTable"
+   ]
+  },
+  {
+   "id": 4255798254,
+   "path": "m_References.pReferences.[0].Yellow",
+   "evidence": "DECODED",
+   "uses": 4,
+   "kinds": {
+    "string": 4
+   },
+   "samples": [
+    "MAIN.IntersectionHMI.TrafficLight2.Statuses.YellowLightIsAct",
+    "MAIN.IntersectionHMI.TrafficLight4.Statuses.YellowLightIsAct",
+    "MAIN.IntersectionHMI.TrafficLight3.Statuses.YellowLightIsAct",
+    "MAIN.IntersectionHMI.TrafficLight1.Statuses.YellowLightIsAct"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 148526412,
+   "path": "m_References.pReferences.[0].activeConfig",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "activeConfig",
+    "GLOBAL.mtcs.config",
+    "activeConfig.timing"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 172576194,
+   "path": "m_References.pReferences.[0].stfbDiag",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "TwinSAFE.fbSafeFB_1_Group1",
+    "TwinSAFE.fbSafeFB_2_Group1",
+    "TwinSAFE.fbSafeFB_3_Group1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 248845046,
+   "path": "m_References.pReferences.[0].moveAbsolute",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "ref.processes.moveAbsolute"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 382906889,
+   "path": "m_References.pReferences.[0].moveVelocity",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "ref.processes.moveVelocity"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 398161753,
+   "path": "m_References.pReferences.[0].TestRunner",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "MAIN.testRunner",
+    "Tests.testRunner"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 590889417,
+   "path": "m_References.pReferences.[0].bJogBwd",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "MAIN.fbOOPConveyor.bJogBwd"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 607250709,
+   "path": "m_References.pReferences.[0].bJogFwd",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "MAIN.fbOOPConveyor.bJogFwd"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 628900622,
+   "path": "m_References.pReferences.[0].coverWidget",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "coverWidget",
+    "widget",
+    "mtcsWidget.cover"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 701957724,
+   "path": "m_References.pReferences.[0].moveOutOfLimitSwitchStatus",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "widget.processes_moveOutOfLimitSwitchStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 721735225,
+   "path": "m_References.pReferences.[3].mgrWidget",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "widget.configManager"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 956669018,
+   "path": "m_References.pReferences.[0].bits",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "safetyDiag.el1904Bits",
+    "safetyDiag.el2904Bits",
+    "safetyDiag.eStopDiagBits"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1249096773,
+   "path": "m_References.pReferences.[0].powerOff",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "ref.processes.powerOff"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1302909260,
+   "path": "m_References.pReferences.[0].fSpeed",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "MAIN.fbOOPConveyor.AxisRef[1].NcToPlc.ActVelo",
+    "MAIN.fbOOPConveyor.iAnalogValue",
+    "MAIN.fbOOPConveyor.AxisRef[2].NcToPlc.ActVelo"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1375453578,
+   "path": "m_References.pReferences.[2].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1436087477,
+   "path": "m_References.pReferences.[0].fActualSpeed",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "MAIN.fbOOPConveyor.AxisRef[1].NcToPlc.ActVelo",
+    "MAIN.fbOOPConveyor.fbConveyor2.fCurrentSpeed",
+    "MAIN.fbOOPConveyor.fbConveyor3.fCurrentSpeed"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1499518202,
+   "path": "m_References.pReferences.[0].bRunConveyor",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "MAIN.fbOOPConveyor.bRunConveyor"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1559353239,
+   "path": "m_References.pReferences.[0].stopStatus",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "widget.processes_stopStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1880832185,
+   "path": "m_References.pReferences.[0].mtcs",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "mtcs",
+    "GLOBAL.mtcs"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2325267317,
+   "path": "m_References.pReferences.[0].resetStatus",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "widget.processes_resetStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2339723371,
+   "path": "m_References.pReferences.[1].ref_driveChannel",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "ref_driveChannel",
+    "ref.parts.io.parts.eleDrive.parts.channelA"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2363213077,
+   "path": "m_References.pReferences.[4].activeTab",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "widget.activeConfigTab"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2589119353,
+   "path": "m_References.pReferences.[0].fCmdSpeed",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "MAIN.fbOOPConveyor.fConveyorCmdSpeed"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2773664838,
+   "path": "m_References.pReferences.[0].moveVelocityStatus",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "widget.processes_moveVelocityStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2791993064,
+   "path": "m_References.pReferences.[0].moveOutOfLimitSwitch",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "ref.processes.moveOutOfLimitSwitch"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2913008662,
+   "path": "m_References.pReferences.[0].powerOn",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "ref.processes.powerOn"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3089951686,
+   "path": "m_References.pReferences.[0].powerOnStatus",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "widget.processes_powerOnStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3193125485,
+   "path": "m_References.pReferences.[0].moveAbsoluteStatus",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "widget.processes_moveAbsoluteStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3271119429,
+   "path": "m_References.pReferences.[0].powerOffStatus",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "widget.processes_powerOffStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3327218553,
+   "path": "m_References.pReferences.[0].moveRelative",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "ref.processes.moveRelative"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3382774541,
+   "path": "m_References.pReferences.[0].moveRelativeStatus",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "widget.processes_moveRelativeStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3400448598,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "TOP"
+   ],
+   "element_types": [
+    "VisuFbElemRotarySwitch"
+   ]
+  },
+  {
+   "id": 3637978940,
+   "path": "m_References.pReferences.[2].HMI",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3768145214,
+   "path": "m_References.pReferences.[0].cover",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "cover",
+    "ref",
+    "mtcs.parts.cover"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3789703381,
+   "path": "m_References.pReferences.[0].hideDetails",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "m3Widget.NO",
+    "mtcsWidget.hideDetails"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4084028830,
+   "path": "m_References.pReferences.[3].mgr",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "ref.parts.configManager"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4116776611,
+   "path": "m_References.pReferences.[0].stop",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "ref.processes.stop"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4127561890,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "Courier New"
+   ],
+   "element_types": [
+    "VisuFbElemTextEditor"
+   ]
+  },
+  {
+   "id": 4174417010,
+   "path": "m_References.pReferences.[3].axis",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "ref.parts.virtualAxis"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4213397150,
+   "path": "m_References.pReferences.[0].sTime",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "MAIN.HMS_LocalTime"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4247261906,
+   "path": "m_References.pReferences.[0].mtcsWidget",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "mtcsWidget",
+    "GLOBAL.gui"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4260727076,
+   "path": "m_References.pReferences.[0].editableConfig",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "editableConfig",
+    "GLOBAL.mtcs.editableConfig",
+    "editableConfig.timing"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4283937956,
+   "path": "m_References.pReferences.[0].fbConveyor",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "MAIN.fbOOPConveyor.fbConveyor2",
+    "MAIN.fbOOPConveyor.fbInfeedConveyor",
+    "MAIN.fbOOPConveyor.fbConveyor3"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4285860315,
+   "path": "m_References.pReferences.[3].dIO_ReM",
+   "evidence": "DECODED",
+   "uses": 3,
+   "kinds": {
+    "string": 3
+   },
+   "samples": [
+    "GVL.rem[G_HMI.iReM]",
+    "GVL.pm[G_HMI.iModule]"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 56103628,
+   "path": "m_References.pReferences.[9].widget",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "widget.model9",
+    "mtcsWidget.axes"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 93070964,
+   "path": "m_References.pReferences.[0].drive",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "drive"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 274515675,
+   "path": "m_References.pReferences.[0].m3Widget",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "m3Widget"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 303328787,
+   "path": "m_References.pReferences.[0].name",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "widget.image.rocName",
+    "widget.image.ronName"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 319442705,
+   "role": "text vertical alignment",
+   "evidence": "INFERRED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "VCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemSimple"
+   ]
+  },
+  {
+   "id": 329771364,
+   "path": "m_References.pReferences.[0].fbStation",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "MAIN.fbStation01",
+    "fbStation"
+   ],
+   "element_types": [
+    "VisuFbTabControl",
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 337839759,
+   "path": "m_References.pReferences.[8].widget",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "widget.model8",
+    "mtcsWidget.safety"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 429737037,
+   "path": "m_References.pReferences.[0].connName",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "'EL 1904'",
+    "'EL 2904'"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 430391093,
+   "path": "m_References.pReferences.[3].activeConfig",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "activeConfig.top.p1",
+    "ref.config"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 646967328,
+   "path": "m_References.pReferences.[0].xError",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "GVL.pm[G_HMI.iPM].buffer[0].mcAxis.xError",
+    "GVL.rem[G_HMI.iReM].lift[0].mcAxis.xError"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 739299117,
+   "path": "m_References.pReferences.[0].iFrameNumber",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "GVL_HMI.iFrameNumber"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 822211055,
+   "path": "m_References.pReferences.[0].diag",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "safetyDiag.diagEL1904",
+    "safetyDiag.diagEL2904"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 838132835,
+   "path": "m_References.pReferences.[1].xError",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "GVL.pm[G_HMI.iPM].buffer[1].mcAxis.xError",
+    "GVL.rem[G_HMI.iReM].lift[1].mcAxis.xError"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1000182994,
+   "path": "m_References.pReferences.[0].stMcAxisOnline",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "stMcAxisOnline"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1318427025,
+   "path": "m_iLine",
+   "evidence": "DICTIONARY",
+   "uses": 2,
+   "kinds": {
+    "number": 2
+   },
+   "samples": [
+    "2"
+   ],
+   "element_types": [
+    "VisuFbWaitingFlower"
+   ]
+  },
+  {
+   "id": 1553603785,
+   "path": "m_References.pReferences.[0].mgrWidget",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "mgrWidget",
+    "GLOBAL.gui.configManager"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1580677006,
+   "path": "m_References.pReferences.[0].stAxisHMI",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "GVL.pm[G_HMI.iPM].buffer[0].st_mcAxis",
+    "GVL.rem[G_HMI.iReM].lift[0].st_mcAxis"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1581471122,
+   "path": "m_References.pReferences.[1].HMI",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1643188695,
+   "path": "Tabs.Tabs.[6].sImageId",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    ""
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1797300466,
+   "path": "m_References.pReferences.[0].stBusTaster6F_Cnt",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "fbTasterHB6F[GVL_ServiceVisu.iDeviceTasterVisu].Q_stCnt",
+    "fbCYDHB6F[GVL_ServiceVisu.iDeviceCYDVisu].Q_stCnt"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1797857678,
+   "path": "m_References.pReferences.[0].doHomingStatus",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "widget.processes_doHomingStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1835017290,
+   "path": "m_References.pReferences.[9].ref",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "ref.parts.model9",
+    "mtcs.parts.axes"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2084442062,
+   "path": "m_References.pReferences.[3].Machine_HMI",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "MAIN.Seedra.Machine_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2256200008,
+   "path": "m_References.pReferences.[0].doHoming",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "ref.processes.doHoming"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2303236885,
+   "path": "m_References.pReferences.[2].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2341284175,
+   "path": "m_References.pReferences.[0].setBrake",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "ref_aziDriveChannel.processes.setBrake",
+    "ref_driveChannel.processes.setBrake"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2376213420,
+   "path": "m_References.pReferences.[0].DataIn",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "MAIN_APP.stMainVis"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2387528314,
+   "role": "text horizontal alignment",
+   "evidence": "INFERRED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "HCENTER"
+   ],
+   "element_types": [
+    "VisuFbElemSimple"
+   ]
+  },
+  {
+   "id": 2582601064,
+   "path": "m_References.pReferences.[0].m_Inst_Fb",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "mInst.pEpsitronsInst[mInst.nEpsitronViewSel]^",
+    "m_Inst.fbPositionMaster"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2770322859,
+   "path": "m_References.pReferences.[0].unlockBrake",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "ref.processes.unlockBrake"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2789013487,
+   "path": "m_References.pReferences.[8].ref",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "ref.parts.model8",
+    "mtcs.parts.safety"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2926564000,
+   "path": "m_References.pReferences.[3].editableConfig",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "editableConfig.top.p1",
+    "ref.editableConfig"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3156217697,
+   "path": "m_References.pReferences.[0].setBrakeStatus",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "widget.aziDriveChannel.processes_setBrakeStatus",
+    "widget.driveChannel.processes_setBrakeStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3221102364,
+   "role": "fill attributes",
+   "evidence": "INFERRED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "BS_SOLID"
+   ],
+   "element_types": [
+    "VisuFbElemSimple",
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 3314711521,
+   "path": "m_References.pReferences.[1].stAxisHMI",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "GVL.pm[G_HMI.iPM].buffer[1].st_mcAxis",
+    "GVL.rem[G_HMI.iReM].lift[1].st_mcAxis"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3429235417,
+   "path": "m_dwFillColor",
+   "evidence": "DICTIONARY",
+   "uses": 2,
+   "kinds": {
+    "unsigned": 2
+   },
+   "samples": [
+    "4210752"
+   ],
+   "element_types": [
+    "VisuFbWaitingFlower"
+   ]
+  },
+  {
+   "id": 3579931413,
+   "path": "m_References.pReferences.[0].autoStore",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "GVL.fb_autoStore1",
+    "GVL.fb_autoStore2"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3795511398,
+   "path": "m_References.pReferences.[1].mcAxis",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "GVL.pm[G_HMI.iPM].buffer[1].mcAxis",
+    "GVL.rem[G_HMI.iReM].lift[1].mcAxis"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3910413918,
+   "path": "m_References.pReferences.[0].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3911302060,
+   "path": "m_References.pReferences.[0].stChangeIntoProduction",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "GVL.stChangeIntoProduction"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3977657437,
+   "path": "m_References.pReferences.[0].fbMeasurand",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "fbMeasurand",
+    "fbStation.arrMeasurands[1]"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3981169864,
+   "path": "m_References.pReferences.[0].stBusTaster6F_Output",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "fbTasterHB6F[GVL_ServiceVisu.iDeviceTasterVisu].Q_stOutput",
+    "fbCYDHB6F[GVL_ServiceVisu.iDeviceCYDVisu].Q_stOutput"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4053072137,
+   "path": "m_References.pReferences.[1].mInst",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "mInst"
+   ],
+   "element_types": [
+    "VisuFbTabControl",
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4114742309,
+   "path": "m_References.pReferences.[0].mcAxis",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "GVL.pm[G_HMI.iPM].buffer[0].mcAxis",
+    "GVL.rem[G_HMI.iReM].lift[0].mcAxis"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 4126412317,
+   "path": "m_References.pReferences.[0].rotAngle",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "widget.image.roc",
+    "widget.image.ron"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4147945568,
+   "path": "m_References.pReferences.[0].DataOut",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "MAIN_APP.stVisMain"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4162025430,
+   "path": "Tabs.Tabs.[5].sImageId",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    ""
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 4179415523,
+   "path": "m_References.pReferences.[0].stBusTaster6F_Input",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "GVL_ServiceVisu.stTasterService[GVL_ServiceVisu.iDeviceTaste",
+    "GVL_ServiceVisu.stCYDService[GVL_ServiceVisu.iDeviceCYDVisu]"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4182458094,
+   "path": "m_References.pReferences.[0].unlockBrakeStatus",
+   "evidence": "DECODED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "widget.processes_unlockBrakeStatus"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4260324051,
+   "role": "shape (rectangle / round rectangle / circle / line ...)",
+   "evidence": "INFERRED",
+   "uses": 2,
+   "kinds": {
+    "string": 2
+   },
+   "samples": [
+    "VISU_ST_RECTANGLE"
+   ],
+   "element_types": [
+    "VisuFbElemSimple"
+   ]
+  },
+  {
+   "id": 15375390,
+   "path": "m_References.pReferences.[0].Definition",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "'R_Open1'"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 21676794,
+   "path": "m_References.pReferences.[3].panelConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "config.p4"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 59503779,
+   "path": "m_References.pReferences.[16].active",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "active.position16"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 60162154,
+   "path": "m_References.pReferences.[1].panel",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "set.parts.p2"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 67568353,
+   "path": "m_References.pReferences.[0].wDayOfWeek",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.ciMonday"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 91594988,
+   "path": "m_References.pReferences.[4].ref_hydraulics",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref.parts.hydraulics"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 141857947,
+   "path": "m_References.pReferences.[7].ref_safetyHydraulics",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "mtcs.parts.safety.parts.hydraulics"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 156984744,
+   "path": "m_References.pReferences.[5].editableConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "editableConfig.top.p3"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 157851048,
+   "path": "m_References.pReferences.[1].stHMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "PRG_TEST_FB_MANUALCONTROLLER.fbManualController.stHMI"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 177374495,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "VisuFbElemSimple"
+   ]
+  },
+  {
+   "id": 183087098,
+   "path": "m_References.pReferences.[0].Lable",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "'EMO#1'"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 186706487,
+   "path": "m_References.pReferences.[9].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 211293453,
+   "path": "m_References.pReferences.[0].stMode",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "stModeMain"
+   ],
+   "element_types": [
+    "VISUFBFRAME"
+   ]
+  },
+  {
+   "id": 260913865,
+   "path": "m_References.pReferences.[1].HMIAxeX",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.AxisX.AxisBase_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 279121815,
+   "path": "m_References.pReferences.[0].bMain1",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_HMI.bMain1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 280453861,
+   "path": "m_References.pReferences.[2].dIO_ReM",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL.rem[G_HMI.iReM]"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 327939225,
+   "path": "m_References.pReferences.[3].HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 376406219,
+   "path": "m_StaticPosition.pPoints.[16].iX",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "number": 1
+   },
+   "samples": [
+    "17"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon"
+   ]
+  },
+  {
+   "id": 385428134,
+   "path": "m_References.pReferences.[0].m_row_start",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "mInst.nGridRowStart"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 394654568,
+   "path": "m_References.pReferences.[1].ref_aziDriveChannel",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref_aziDriveChannel"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 421869207,
+   "path": "m_References.pReferences.[2].strTwinCATBuild",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strTwinCATBuild"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 422097394,
+   "path": "m_References.pReferences.[5].wDayOfWeek",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.ciSaturday"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 455024825,
+   "path": "m_References.pReferences.[0].stKeypadVirtual",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "IO.FirstFloor.Entrance.fbAlarmPanel.stVirtual"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 464053053,
+   "path": "m_StaticPosition.pPoints.[14].iY",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "number": 1
+   },
+   "samples": [
+    "35"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon"
+   ]
+  },
+  {
+   "id": 466430596,
+   "path": "m_References.pReferences.[0].ele",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "widget.image.ele"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 468043450,
+   "path": "m_References.pReferences.[8].editableConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "editableConfig.bottom.p2"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 517791868,
+   "path": "m_References.pReferences.[2].strImageOsName",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strImageOsName"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 557495078,
+   "path": "m_References.pReferences.[14].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 616199708,
+   "path": "m_References.pReferences.[2].strImageOsVersion",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strImageOsVersion"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 619147910,
+   "path": "m_References.pReferences.[16].editable",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "editable.position16"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 636835109,
+   "path": "m_References.pReferences.[1].ref_safety",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref_safetyHydraulics"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 648479785,
+   "path": "m_References.pReferences.[2].strTwinCATRevision",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strTwinCATRevision"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 650693261,
+   "path": "m_StaticPosition.pPoints.[15].iY",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "number": 1
+   },
+   "samples": [
+    "35"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon"
+   ]
+  },
+  {
+   "id": 706773438,
+   "path": "m_References.pReferences.[6].activeConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "activeConfig.top.p4"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 732044444,
+   "path": "m_References.pReferences.[7].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 775867449,
+   "path": "m_References.pReferences.[14].HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 786474199,
+   "path": "m_References.pReferences.[2].strHardwareCPU",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strHardwareCPU"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 809788310,
+   "path": "m_References.pReferences.[2].strHardwareModel",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strHardwareModel"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 836367082,
+   "role": "fill attributes",
+   "evidence": "INFERRED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "BS_SOLID"
+   ],
+   "element_types": [
+    "VisuFbElemSimple"
+   ]
+  },
+  {
+   "id": 849808857,
+   "role": "line style",
+   "evidence": "INFERRED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "PS_SOLID"
+   ],
+   "element_types": [
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 859569281,
+   "path": "m_References.pReferences.[13].HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 880998363,
+   "path": "m_References.pReferences.[1].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 962262410,
+   "path": "m_References.pReferences.[2].autoStore",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "autoStore"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 983811321,
+   "path": "m_References.pReferences.[0].sTitle",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "sCurrentTitle"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 988329408,
+   "path": "m_References.pReferences.[15].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 996010951,
+   "path": "m_References.pReferences.[5].activeConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "activeConfig.top.p3"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1008009269,
+   "path": "m_References.pReferences.[11].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1031254780,
+   "path": "m_References.pReferences.[4].axis",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref.parts.virtualAxis"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1047464031,
+   "path": "m_References.pReferences.[2].strTwinCATLevel",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strTwinCATLevel"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1052040933,
+   "path": "m_References.pReferences.[2].strImageDevice",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strImageDevice"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1085368534,
+   "path": "m_References.pReferences.[10].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1102251799,
+   "path": "m_References.pReferences.[3].panel",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "set.parts.p4"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1128686890,
+   "path": "m_References.pReferences.[6].HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1159861221,
+   "path": "m_References.pReferences.[0].sMessageTxt",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "sCurrentMessage"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1238100617,
+   "path": "m_References.pReferences.[0].ST_BusRelais16F_Cnt",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "fbRelaisHB16F[GVL_ServiceVisu.iDeviceRelaisVisu].Q_stCnt"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1240592771,
+   "path": "m_References.pReferences.[6].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1258638997,
+   "path": "m_References.pReferences.[10].editableConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "editableConfig.bottom.p4"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1269895762,
+   "path": "m_References.pReferences.[0].stAlarm",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.fbHome.fbAlarmManager.stHMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1372584475,
+   "path": "m_StaticPosition.pPoints.[15].iX",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "number": 1
+   },
+   "samples": [
+    "25"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon"
+   ]
+  },
+  {
+   "id": 1423155422,
+   "path": "m_References.pReferences.[0].PLC_IN",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "PLC_IN"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1423852176,
+   "path": "m_References.pReferences.[3].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1460223529,
+   "path": "m_References.pReferences.[7].ref_safetyIO",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "mtcs.parts.safety.parts.io"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1493277957,
+   "path": "m_References.pReferences.[0].bKillProcess",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_CloseTcHmiExe.bKillProcess"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1522613804,
+   "path": "m_References.pReferences.[6].editableConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "editableConfig.top.p4"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1524044631,
+   "path": "m_References.pReferences.[0].stRS48StartupState",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "RS485_COM_PRG.fbRS485Startup.Q_stStates"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1548334462,
+   "path": "m_References.pReferences.[13].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1624562308,
+   "path": "m_References.pReferences.[0].ref_procedure",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref.parts.moveStepsProcedure"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1634250845,
+   "path": "m_StaticPosition.pPoints.[16].iY",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "number": 1
+   },
+   "samples": [
+    "27"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon"
+   ]
+  },
+  {
+   "id": 1659969243,
+   "path": "m_References.pReferences.[1].fbTaskInfo",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_TaskInfo.fbTaskInfo"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1673861105,
+   "path": "m_References.pReferences.[0].uiIndex",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.uiIndexToCheck"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1676042485,
+   "path": "m_References.pReferences.[2].activeTab",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "widget.configActiveTab"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1683732394,
+   "path": "m_References.pReferences.[2].wDayOfWeek",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.ciWednesday"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1699475579,
+   "path": "m_References.pReferences.[2].strImageVersion",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strImageVersion"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1701346591,
+   "path": "m_References.pReferences.[0].stPB",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "bES_PB[1]"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1710294409,
+   "path": "m_References.pReferences.[2].dIO_PM",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL.pm[G_HMI.iPM]"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1731250124,
+   "path": "m_References.pReferences.[2].uiIndex",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.uiIndexToCheck"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1764118924,
+   "path": "m_References.pReferences.[2].arrDevIdent",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.arrDevIdent"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1764379013,
+   "path": "m_References.pReferences.[1].fbManualController",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "PRG_TEST_FB_MANUALCONTROLLER.fbManualController"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1768578370,
+   "path": "m_References.pReferences.[2].strAmsNetId",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strAmsNetId"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1769593892,
+   "path": "m_References.pReferences.[13].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1781446539,
+   "path": "m_References.pReferences.[4].uiIndex",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.uiIndexToCheck"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1784974209,
+   "path": "m_References.pReferences.[0].maxValue",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "200"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1823462315,
+   "path": "m_StaticPosition.pPoints.[14].iX",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "number": 1
+   },
+   "samples": [
+    "28"
+   ],
+   "element_types": [
+    "VisuFbElemPolygon"
+   ]
+  },
+  {
+   "id": 1853957302,
+   "path": "m_References.pReferences.[9].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1859872694,
+   "path": "m_References.pReferences.[6].uiIndex",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.uiIndexToCheck"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 1880341335,
+   "path": "m_References.pReferences.[0].stGroupDiag",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "TwinSAFE.fbSafeGroup1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1934146904,
+   "path": "m_References.pReferences.[1].set",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref.parts.top"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 1992950801,
+   "role": "fill attributes",
+   "evidence": "INFERRED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "BS_SOLID"
+   ],
+   "element_types": [
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 2002927998,
+   "path": "m_References.pReferences.[0].stConnector",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "fbStation._stVisu.aConnector[1]"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2016638328,
+   "path": "m_References.pReferences.[1].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2022312543,
+   "path": "m_References.pReferences.[1].HMIAxeY",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.AxisY.AxisBase_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2035024986,
+   "path": "m_References.pReferences.[8].HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2052276839,
+   "path": "m_References.pReferences.[1].editableConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "editableConfig.top"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2075423714,
+   "path": "m_References.pReferences.[4].ref_emergencyStops",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref.parts.emergencyStops"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2100029217,
+   "path": "m_References.pReferences.[0].panelConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "config.p1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2124956195,
+   "path": "m_References.pReferences.[9].activeConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "activeConfig.bottom.p3"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2129878410,
+   "path": "m_References.pReferences.[11].HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2144956902,
+   "path": "m_References.pReferences.[2].strTwinCATVersion",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strTwinCATVersion"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2178903291,
+   "path": "m_References.pReferences.[12].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2199580018,
+   "path": "m_References.pReferences.[2].strTargetType",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strTargetType"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2205167718,
+   "path": "m_References.pReferences.[0].xFaultResetPB",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "HMI.xFaultResetPB"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2216405815,
+   "path": "m_References.pReferences.[0].udiFOntColor1",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_HMI.udiFOntColor1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2244644109,
+   "path": "m_References.pReferences.[6].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2246892725,
+   "path": "m_References.pReferences.[5].uiIndex",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.uiIndexToCheck"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2251085196,
+   "path": "m_References.pReferences.[0].bBusBelastungstest",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "RS485_COM_PRG.fbRS485SendCmdFiFo.I_bBusBelastungstest"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2281874699,
+   "path": "m_References.pReferences.[1].fbStation",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.fbStation02"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2283452047,
+   "path": "m_References.pReferences.[7].HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2292305700,
+   "path": "m_References.pReferences.[0].ST_BusRelais16F_Output",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "fbRelaisHB16F[GVL_ServiceVisu.iDeviceRelaisVisu].Q_stOutput"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2297605362,
+   "path": "m_References.pReferences.[3].uiIndex",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.uiIndexToCheck"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2309643821,
+   "path": "m_References.pReferences.[0].bMain2",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_HMI.bMain2"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2328373674,
+   "role": "font name",
+   "evidence": "INFERRED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "Arial"
+   ],
+   "element_types": [
+    "VisuFbElemSimple"
+   ]
+  },
+  {
+   "id": 2347003395,
+   "path": "m_References.pReferences.[0].stKeypad",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "IO.FirstFloor.Entrance.fbAlarmPanel.stHMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2349081696,
+   "path": "m_References.pReferences.[0].minValue",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "0"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2349300943,
+   "path": "m_References.pReferences.[1].uiIndex",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.uiIndexToCheck"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2362404127,
+   "path": "m_References.pReferences.[0].HMI_Loader",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.HMI_Loader"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2367227785,
+   "path": "m_References.pReferences.[2].panel",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "set.parts.p3"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2465611180,
+   "path": "m_References.pReferences.[7].arrHistogram",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_Table.arrHistogram"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2480626262,
+   "path": "m_References.pReferences.[7].activeConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "activeConfig.bottom.p1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2489788422,
+   "path": "m_References.pReferences.[7].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2491425873,
+   "path": "m_References.pReferences.[14].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2600515912,
+   "path": "m_References.pReferences.[5].axis",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref.parts.physicalAxis"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2621640185,
+   "path": "m_References.pReferences.[9].editableConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "editableConfig.bottom.p3"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2621776780,
+   "path": "m_References.pReferences.[2].panelConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "config.p3"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2639317859,
+   "path": "m_References.pReferences.[1].Machine_HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.Machine_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2682484782,
+   "path": "m_References.pReferences.[0].udiFontColor2",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_HMI.udiFOntColor2"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2693117273,
+   "path": "m_References.pReferences.[4].m3Widget",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "m3Widget"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2708828056,
+   "path": "m_References.pReferences.[0].sImageOsName",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strImageOsName"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2710316559,
+   "path": "m_References.pReferences.[0].stFiFoMasterState",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "RS485_COM_PRG.fbRS485SendCmdFiFo.Q_stStates"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2722973482,
+   "path": "m_References.pReferences.[2].strHardwareVersion",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strHardwareVersion"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2725354970,
+   "path": "m_References.pReferences.[0].currPosPercent",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.offSet"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2749299643,
+   "path": "m_References.pReferences.[0].ST_BusRelais16F_Input",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_ServiceVisu.stRelaisService[GVL_ServiceVisu.iDeviceRelai"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2766331196,
+   "path": "m_References.pReferences.[6].wDayOfWeek",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.ciSunday"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 2772990886,
+   "path": "m_References.pReferences.[8].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2845637769,
+   "path": "m_References.pReferences.[6].iLine",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_Table.iLine"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2885827071,
+   "path": "m_References.pReferences.[5].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2909958531,
+   "path": "m_References.pReferences.[0].currentPosition",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "widget.configInstrumentsActiveTab"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2918404973,
+   "path": "m_References.pReferences.[6].iColumn",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_Table.iColumn"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2921094455,
+   "path": "m_References.pReferences.[1].activePosition",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "axesWidget.activeConfigPosition"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2955924531,
+   "role": "line style",
+   "evidence": "INFERRED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "PS_SOLID"
+   ],
+   "element_types": [
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 2971766436,
+   "path": "m_References.pReferences.[1].activeConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "activeConfig.top"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2972165323,
+   "path": "m_References.pReferences.[0].Value",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "nIdStartpoint"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2985945968,
+   "path": "m_References.pReferences.[3].io",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref.parts.io"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 2987448319,
+   "path": "m_References.pReferences.[9].HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3004693811,
+   "path": "m_References.pReferences.[8].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3048181295,
+   "path": "m_References.pReferences.[10].HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3069868455,
+   "path": "m_References.pReferences.[0].ref_process",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref.processes.moveSteps"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3072296512,
+   "path": "m_References.pReferences.[19].editable",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "editable.position19"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3117248047,
+   "path": "m_References.pReferences.[3].wDayOfWeek",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.ciThursday"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3197403029,
+   "path": "m_References.pReferences.[6].bSet",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_Table.bSetNewValue"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3247141738,
+   "path": "m_References.pReferences.[4].ref_io",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "mtcs.parts.m1.parts.io"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3250497365,
+   "path": "m_References.pReferences.[0].stSensor",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "IO.FirstFloor.Entrance.fbAlarmSensor.stHMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3282206580,
+   "path": "m_References.pReferences.[2].strHardwareDate",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strHardwareDate"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3300812919,
+   "path": "m_References.pReferences.[4].wDayOfWeek",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.ciFriday"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3318880132,
+   "path": "m_References.pReferences.[5].HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3339799989,
+   "path": "m_References.pReferences.[12].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3344144843,
+   "path": "m_References.pReferences.[8].activeConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "activeConfig.bottom.p2"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3365647520,
+   "path": "m_References.pReferences.[0].m_col_start",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "mInst.nGridColStart"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3381470922,
+   "path": "m_References.pReferences.[6].arrTable",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_Table.arrTable"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3461848213,
+   "role": "line style",
+   "evidence": "INFERRED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "PS_SOLID"
+   ],
+   "element_types": [
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 3467518494,
+   "path": "m_References.pReferences.[19]",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "node": 1
+   },
+   "samples": [
+    "[19]"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3497967037,
+   "path": "m_References.pReferences.[2].config",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref.config.bottom"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3571683876,
+   "path": "m_References.pReferences.[0].mark10Degrees",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "widget.image.mark10Degrees"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3596346601,
+   "path": "m_References.pReferences.[0].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3650214756,
+   "path": "m_References.pReferences.[1].wDayOfWeek",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_TimeSch.ciTuesday"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3652802552,
+   "path": "m_References.pReferences.[2].strImageLevel",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strImageLevel"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3684252432,
+   "path": "m_References.pReferences.[0].stepWidth",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3694279538,
+   "path": "m_References.pReferences.[19].active",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "active.position19"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3714577775,
+   "path": "m_References.pReferences.[7].editableConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "editableConfig.bottom.p1"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3719675089,
+   "path": "m_References.pReferences.[6].iValue",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_Table.iValue"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3744260908,
+   "path": "m_References.pReferences.[0].arrEventVisu",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "GVL_EHS.arrEventVisu"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3758129742,
+   "path": "m_References.pReferences.[0].sensorFwd",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.sensorFwd"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3760457303,
+   "path": "m_References.pReferences.[1].panelConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "config.p2"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3783482341,
+   "path": "m_References.pReferences.[1].HMIAxeZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.AxisZ.AxisBase_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3783514544,
+   "path": "m_References.pReferences.[10].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3833570551,
+   "role": "line style",
+   "evidence": "INFERRED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "PS_SOLID"
+   ],
+   "element_types": [
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 3836079751,
+   "path": "m_References.pReferences.[0].stSiren",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "IO.FirstFloor.Entrance.fbAlarmSiren.stHMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3838846086,
+   "path": "m_References.pReferences.[2].strHardwareSerialNo",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_ControllerInfo.stDevIdent.strHardwareSerialNo"
+   ],
+   "element_types": [
+    "VisuFbTabControl"
+   ]
+  },
+  {
+   "id": 3848413084,
+   "path": "m_References.pReferences.[15].HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3876137618,
+   "path": "m_References.pReferences.[0].sensorBwd",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.sensorBwd"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3925049720,
+   "path": "m_References.pReferences.[1].config",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref.config.top"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3933052936,
+   "path": "m_References.pReferences.[1].stConnector",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "fbStation._stVisu.aConnector[2]"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 3959350278,
+   "path": "m_References.pReferences.[10].activeConfig",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "activeConfig.bottom.p4"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4007262535,
+   "path": "m_References.pReferences.[11].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4050338548,
+   "path": "m_References.pReferences.[0].stSafeDiag",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_Sample.stSafeDiag"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4059865329,
+   "path": "m_References.pReferences.[7].bShow",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_Table.bRotate"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4093993565,
+   "path": "m_References.pReferences.[6].iSetValue",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "P_Table.iSetValue"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4097547597,
+   "path": "m_References.pReferences.[5].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4124889078,
+   "path": "m_References.pReferences.[2].set",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "ref.parts.bottom"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4142346055,
+   "role": "fill attributes",
+   "evidence": "INFERRED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "BS_SOLID"
+   ],
+   "element_types": [
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 4157209552,
+   "path": "m_References.pReferences.[0].eType",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "VisuDialogs.MessageBoxDialog_Types.OK_CANCEL"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4167511844,
+   "path": "m_References.pReferences.[12].HMI",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.PackMLBaseModule_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4176341479,
+   "role": "fill attributes",
+   "evidence": "INFERRED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "BS_SOLID"
+   ],
+   "element_types": [
+    "VISUFBELEMSIMPLE"
+   ]
+  },
+  {
+   "id": 4180384937,
+   "path": "m_References.pReferences.[17].HMI_Loader",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.HMI_Loader"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4239157923,
+   "path": "m_References.pReferences.[15].HMI_Recipe",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.RecipeConfig_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  },
+  {
+   "id": 4287844379,
+   "path": "m_References.pReferences.[3].HMI_GantryXYZ",
+   "evidence": "DECODED",
+   "uses": 1,
+   "kinds": {
+    "string": 1
+   },
+   "samples": [
+    "MAIN.Seedra.GantryXYZ.GantryXYZ_HMI"
+   ],
+   "element_types": [
+    "VisuFbFrame"
+   ]
+  }
+ ],
+ "stats": {
+  "member_ids": 1472,
+  "uses": 676250,
+  "decoded": 645,
+  "dictionary_hits": 31,
+  "dictionary_accepted": 21,
+  "dictionary_candidates": 1712172,
+  "chance_hits_expected": 0.59,
+  "inferred": 112,
+  "uses_covered": 0.4924
+ },
+ "note": "Built by tools/tf1800_build_map.py from public .TcVIS files. Member id = CRC-32 of the property path. See tf1800/members.py for the evidence levels.",
+ "built": "2026-12-05",
+ "files": 1603
+}

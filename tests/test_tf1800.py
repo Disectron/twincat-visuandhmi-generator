@@ -162,3 +162,13 @@ def test_diff_reports_added_and_removed_members():
 @pytest.mark.parametrize("n,text", [(0xFF000000, "#FF000000"), (0xFFFFFFFF, "#FFFFFFFF"), (0x80FF8000, "#80FF8000"), (255, "#000000FF")])
 def test_argb(n, text):
     assert tcvis.argb(n) == text
+
+
+
+def test_structured_member_values():
+    node = '<o><v n="Id">5L</v><o n="Value" t="VisualizationNode"><v n="TypeNodeName">"m_References"</v><v n="TypeNodeIdLong">5L</v></o></o>'
+    style = '<o><v n="Id">6L</v><o n="Value" t="NamedStyleColor"><v n="CanonicalName">"Element-Fill-Color"</v></o></o>'
+    other = '<o><v n="Id">7L</v><o n="Value" t="SomethingElse"><v n="X">1</v></o></o>'
+    m = tcvis.parse_text(visu([element("GenElemInst_1", "T", "N", [node, style, other])]))["elements"][0]["members"]
+    assert [(x["id"], x["kind"], x["raw"], x["type"]) for x in m] == [(5, "node", "m_References", "VisualizationNode"),
+                                                                      (6, "style_colour", "Element-Fill-Color", "NamedStyleColor"), (7, "object", "", "SomethingElse")]

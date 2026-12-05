@@ -1,0 +1,607 @@
+"""More TE2000 file formats for the engine: localisation, code-behind, themes, framework-control skeletons.
+
+Each format is taken from Beckhoff's own 1.14 projects (TE2000_Client_Samples, Zero-Clause BSD):
+
+  .localization   {"$schema": ".../LocalizationDescription.Schema.json", "locale": "en", "localizedText": {key: text}}
+                  listed in Properties/tchmiconfig.json under "languages": {"en": "Localization/en.localization"}
+  code-behind     an ES module, TypeScript (X.ts, compiled by the project build to X.js) or JavaScript (X.js)
+                  .hmiproj:      <Content Include="X.ts"><SubType>Content</SubType><IncludeAs>JavascriptModule</IncludeAs></Content>
+                  tchmiconfig:   "dependencyFiles": [{"name": "X.js", "description": "", "type": "EsModule"}]
+                  Older projects load classic scripts (type "JavaScript", 329 of 354 entries in the public 1.14
+                  projects); new files follow Beckhoff's 1.14 samples, which use ES modules.
+  .theme          {"$schema": ".../ThemeDescription.Schema.json", "controlClassValues": {class: {"attributes":
+                  {PropertyName: value}, "themedResources": {}}}} plus a theme style sheet; listed in tchmiconfig
+                  under "themes": {name: {"resources": [...], "replacesThemeForControls": [], ...}}. A control
+                  takes the values of a class through its class-names attribute. Keys are PROPERTY names
+                  ("BackgroundColor"), not attribute names.
+  framework control   Description.json, Template.html, Style.css, <Name>.js, Schema/Types.Schema.json,
+                  Icons/16x16.png in a folder of a TwinCAT HMI framework (package) project, plus a "Control" entry
+                  in its Manifest.json "modules". The script is a plain JavaScript ES module using the global
+                  TcHmi object, as in Beckhoff's sample ModuleImportsJs: no TypeScript build needed.
+
+What is checked, and what is not
+  localisation    keys, texts, conflicts with existing texts, every %l%KEY%/l% of the bundle's pages
+  code-behind     the events it registers (control id and event name against the schema). The code inside a
+                  handler is NOT checked: there is no TypeScript compiler here. Brackets must balance.
+  theme           every property name exists on some ingested control, and its value fits that property's type
+  control         base control, attribute value types and names against the schema. Not yet built in TcXaeShell:
+                  the skeleton follows Beckhoff's sample and Scene3d, which has not been built either.
+
+Version history
+  1.0  2026-12-05  First version.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import struct
+import zlib
+from pathlib import Path
+from typing import Any, Optional
+
+from .schema import FRAMEWORK_PREFIX, GENERAL_PREFIX, GENERAL_TYPES, SchemaDB
+
+SCHEMA_DIR = "runtimes/native1.12-tchmi/Schema/"
+LOCALE = re.compile(r"^[a-z]{2,3}(-[A-Z]{2})?$")
+KEY = re.compile(r"^[A-Za-z0-9_.\-]{1,120}$")
+LOC_EXPR = re.compile(r"%l%\s*([^%|]+?)\s*(?:\|[^%]*)?%/l%")
+IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+PROPERTY = re.compile(r"^[A-Z][A-Za-z0-9]*$")
+NAMESPACE = re.compile(r"^TcHmi\.Controls\.[A-Z][A-Za-z0-9]*$")
+THEME_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9\-]{0,40}$")
+CLASS_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_\-]{0,60}$")
+CODE_FILE = re.compile(r"^[A-Za-z][A-Za-z0-9_\-]*\.(ts|js)$")
+FRAMEWORK_EVENTS = {"onInitialized", "onLocaleChanged", "onThemeChanged", "onUserChanged", "onConnectionLost", "onConnectionRestored"}
+FRAMEWORK_API = ("Controls", "EventProvider", "Symbol", "Log", "Errors", "Server", "Functions", "Locale", "Theme", "ValueConverter", "Environment", "Engineering")
+
+
+def schema_ref(relative_dir: str, framework_version: Optional[str], schema_file: str) -> Optional[str]:
+    """'./../Packages/Beckhoff.TwinCAT.HMI.Framework.<v>/runtimes/native1.12-tchmi/Schema/<file>' for a file stored
+    `relative_dir` below the project folder; None when the Framework version is unknown.
+
+    The path goes up exactly as many folders as the file is deep, so it reaches <project>/Packages. Beckhoff's
+    own files disagree among themselves: most .localization and .theme files in the public 1.14 projects go up
+    one folder MORE (Localization/en.localization -> "./../../Packages", 38 of 38; Themes/Base/Base.theme ->
+    "./../../../Packages", 336 of 376), the same projects' .usercontrol.json files mostly not. The reference is
+    only used by the editor for completion and checking; it has no effect at runtime. Unverified which form
+    TcXaeShell resolves: check on Ryan's PC that the editor offers completion in a generated file."""
+    if not framework_version:
+        return None
+    parts = framework_version.split(".")
+    while len(parts) > 3 and parts[-1] == "0":
+        parts.pop()
+    depth = len([x for x in relative_dir.replace("\\", "/").split("/") if x not in ("", ".")])
+    return "./" + "../" * depth + f"Packages/Beckhoff.TwinCAT.HMI.Framework.{'.'.join(parts)}/" + SCHEMA_DIR + schema_file
+
+
+def dumps(obj: Any) -> str:
+    """JSON the way TE2000 writes its own project files: two-space indent, no trailing newline."""
+    return json.dumps(obj, indent=2, ensure_ascii=False)
+
+
+# ------------------------------------------------------------------------------------------- localisation
+
+def check_localization(section: Any) -> tuple[dict[str, dict[str, str]], list[str]]:
+    """{"en": {"KEY": "text"}, ...} -> (clean section, problems)."""
+    problems: list[str] = []
+    out: dict[str, dict[str, str]] = {}
+    if section is None:
+        return out, problems
+    if not isinstance(section, dict) or not section:
+        return out, ["localization must be an object: {\"en\": {\"KEY\": \"text\"}, ...}"]
+    for locale, texts in section.items():
+        if not isinstance(locale, str) or not LOCALE.match(locale):
+            problems.append(f"localization: '{locale}' is not a locale like 'en', 'de' or 'en-US'")
+            continue
+        if not isinstance(texts, dict) or not texts:
+            problems.append(f"localization.{locale} must be a non-empty object of key -> text")
+            continue
+        clean: dict[str, str] = {}
+        for k, v in texts.items():
+            if not isinstance(k, str) or not KEY.match(k):
+                problems.append(f"localization.{locale}: key {k!r} may hold only letters, digits, '_', '-' and '.' (1-120)")
+            elif not isinstance(v, str):
+                problems.append(f"localization.{locale}.{k}: the text must be a string")
+            else:
+                clean[k] = v
+        out[locale] = clean
+    return out, problems
+
+
+def localization_text(locale: str, texts: dict[str, str], schema: Optional[str]) -> str:
+    doc: dict[str, Any] = {}
+    if schema:
+        doc["$schema"] = schema
+    doc["locale"] = locale
+    doc["localizedText"] = dict(texts)
+    return dumps(doc)
+
+
+def read_localization(path: Path) -> Optional[dict[str, Any]]:
+    try:
+        d = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    return d if isinstance(d, dict) and isinstance(d.get("localizedText", {}), dict) else None
+
+
+def merge_localization(existing: dict[str, Any], texts: dict[str, str]) -> tuple[dict[str, Any], list[str], list[str]]:
+    """Add keys to an existing language file. Returns (new document, added keys, conflicts). A key that exists with
+    another text is a conflict and is left as it is: changing a text Ryan wrote is not the engine's business."""
+    doc = json.loads(json.dumps(existing))
+    have = doc.setdefault("localizedText", {})
+    added, conflicts = [], []
+    for k, v in texts.items():
+        if k not in have:
+            have[k] = v
+            added.append(k)
+        elif have[k] != v:
+            conflicts.append(f"{k}: the file says {have[k]!r}, the bundle {v!r}")
+    return doc, added, conflicts
+
+
+def used_keys(text: str) -> set[str]:
+    return {m.strip() for m in LOC_EXPR.findall(text)}
+
+
+# -------------------------------------------------------------------------------------------- code-behind
+
+def check_code_behind(items: Any) -> tuple[list[dict[str, Any]], list[str]]:
+    problems: list[str] = []
+    out: list[dict[str, Any]] = []
+    if items is None:
+        return out, problems
+    if not isinstance(items, list):
+        return out, ["code_behind must be a list"]
+    names: set[str] = set()
+    for i, c in enumerate(items):
+        where = f"code_behind[{i}]"
+        if not isinstance(c, dict):
+            problems.append(f"{where} must be an object")
+            continue
+        unknown = set(c) - {"file_name", "dir", "description", "handlers"}
+        if unknown:
+            problems.append(f"{where}: unknown key(s) {sorted(unknown)} (allowed: dir, file_name, description, handlers)")
+        fn = c.get("file_name")
+        if not isinstance(fn, str) or not CODE_FILE.match(fn):
+            problems.append(f"{where}: file_name must look like CodeBehindValves.ts or CodeBehindValves.js")
+            continue
+        if fn.rsplit(".", 1)[0].lower() in names:
+            problems.append(f"{where}: {fn} is given twice")
+            continue
+        names.add(fn.rsplit(".", 1)[0].lower())
+        handlers = c.get("handlers")
+        if not isinstance(handlers, list) or not handlers:
+            problems.append(f"{where}: handlers must be a non-empty list of {{event, body}}")
+            continue
+        clean = []
+        for j, h in enumerate(handlers):
+            if not isinstance(h, dict) or not isinstance(h.get("event"), str) or not isinstance(h.get("body", ""), str):
+                problems.append(f"{where}.handlers[{j}] must be {{\"event\": \"Id.onPressed\" or \"onInitialized\", \"body\": \"code\"}}")
+                continue
+            body = h.get("body", "")
+            if "</script" in body.lower():
+                problems.append(f"{where}.handlers[{j}]: the body must not contain '</script'")
+                continue
+            if not balanced(body):
+                problems.append(f"{where}.handlers[{j}]: brackets in the body do not balance")
+                continue
+            clean.append({"event": h["event"].strip(), "body": body, "once": bool(h.get("once", h["event"].strip() == "onInitialized"))})
+        out.append({"file_name": fn, "dir": str(c.get("dir") or ""), "description": str(c.get("description") or ""), "handlers": clean})
+    return out, problems
+
+
+def balanced(code: str) -> bool:
+    """Brackets balance outside strings and comments. A coarse check: it catches a cut-off body, nothing more."""
+    pairs = {")": "(", "]": "[", "}": "{"}
+    stack: list[str] = []
+    i, n = 0, len(code)
+    while i < n:
+        ch = code[i]
+        if code.startswith("//", i):
+            j = code.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if code.startswith("/*", i):
+            j = code.find("*/", i + 2)
+            if j < 0:
+                return False
+            i = j + 2
+            continue
+        if ch in "'\"`":
+            j = i + 1
+            while j < n and code[j] != ch:
+                j += 2 if code[j] == "\\" else 1
+            if j >= n:
+                return False
+            i = j + 1
+            continue
+        if ch in "([{":
+            stack.append(ch)
+        elif ch in ")]}":
+            if not stack or stack.pop() != pairs[ch]:
+                return False
+        i += 1
+    return not stack
+
+
+def split_event(event: str) -> tuple[Optional[str], str]:
+    """'vlv_One.onAttached' -> ('vlv_One', '.onAttached'); 'onInitialized' -> (None, 'onInitialized')."""
+    if event in FRAMEWORK_EVENTS:
+        return None, event
+    m = re.match(r"^([A-Za-z_][\w\-]*)(\.on[A-Za-z0-9]+)$", event)
+    return (m.group(1), m.group(2)) if m else (None, event)
+
+
+def code_behind_text(item: dict[str, Any], bundle: str) -> str:
+    """The module text: one EventProvider.register call per handler, in the order given. A handler marked "once"
+    (default for onInitialized) destroys its own registration on the first call. Nothing else is unregistered:
+    Beckhoff's samples keep destroy functions and call them in an onDetached handler; write that into the bodies
+    when a page is detached and attached again."""
+    ts = item["file_name"].endswith(".ts")
+    used = sorted({"EventProvider"} | {w for w in FRAMEWORK_API for h in item["handlers"] if re.search(rf"\b{w}\.", h["body"])})
+    lines = [f"// {item['file_name']}: code-behind generated by the twincat-visu-mcp engine from bundle '{bundle}'.",
+             "// It is loaded as an ES module (\"dependencyFiles\" in Properties/tchmiconfig.json, type EsModule).",
+             "// \"Beckhoff.TwinCAT.HMI.Framework/*\" is mapped to the package folder at runtime (import map) and in tsconfig.json (paths).",
+             "// The handler bodies were written by hand or by Claude and have NOT been compiled or checked by the engine."]
+    if item["description"]:
+        lines.append("// " + item["description"].replace("\n", " "))
+    lines += ["//", "// Version history", "//   1.0  generated", "",
+              f"import {{ {', '.join(used)} }} from 'Beckhoff.TwinCAT.HMI.Framework/index.esm.js';", ""]
+    for h in item["handlers"]:
+        name = h["event"]
+        # Beckhoff's samples leave the parameters untyped; a structural type keeps TypeScript's strict mode content
+        # without relying on the name of the framework's event type.
+        args = "(e, data)" if not ts else "(e: { destroy: () => void }, data?: unknown)"
+        body = "\n".join("    " + ln if ln.strip() else "" for ln in h["body"].strip("\n").splitlines())
+        lines.append(f"// {name}")
+        lines.append(f"EventProvider.register('{name}', {args} => {{")
+        if h["once"]:
+            lines.append("    e.destroy();   // run once")
+        if body:
+            lines.append(body)
+        lines.append("});")
+        lines.append("")
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+# ------------------------------------------------------------------------------------------------- theme
+
+def find_property(db: SchemaDB, prop: str) -> Optional[tuple[str, dict[str, Any]]]:
+    """(control, attribute definition) of the first ingested control that has this property name."""
+    for full in sorted(db.controls):
+        for name, a in db.attributes(full).items():
+            if a.get("propertyName") == prop:
+                return full, a
+    return None
+
+
+def check_theme(section: Any, db: Optional[SchemaDB]) -> tuple[Optional[dict[str, Any]], list[str]]:
+    """{"name": "Transflo-Dark", "classes": {"tf-card": {"BackgroundColor": {...}}}, "css": "..."}"""
+    if section is None:
+        return None, []
+    problems: list[str] = []
+    if not isinstance(section, dict):
+        return None, ["theme must be an object with name and classes"]
+    unknown = set(section) - {"name", "classes", "css", "activate"}
+    if unknown:
+        problems.append(f"theme: unknown key(s) {sorted(unknown)} (allowed: activate, classes, css, name)")
+    name = section.get("name")
+    if not isinstance(name, str) or not THEME_NAME.match(name):
+        problems.append("theme.name must be 1-41 letters, digits or '-', starting with a letter (e.g. 'Transflo-Dark')")
+    classes = section.get("classes")
+    if not isinstance(classes, dict) or not classes:
+        problems.append("theme.classes must be a non-empty object: class name -> {PropertyName: value}")
+        classes = {}
+    clean: dict[str, dict[str, Any]] = {}
+    for cls, props in classes.items():
+        if not isinstance(cls, str) or not CLASS_NAME.match(cls):
+            problems.append(f"theme: class name {cls!r} must start with a letter and hold letters, digits, '_' or '-'")
+            continue
+        if not isinstance(props, dict) or not props:
+            problems.append(f"theme.classes.{cls} must be a non-empty object of PropertyName -> value")
+            continue
+        for prop, value in props.items():
+            if not isinstance(prop, str) or not PROPERTY.match(prop):
+                problems.append(f"theme.classes.{cls}: '{prop}' must be a property name like BackgroundColor (not data-tchmi-...)")
+                continue
+            if db is not None:
+                hit = find_property(db, prop)
+                if hit is None:
+                    problems.append(f"theme.classes.{cls}: no ingested control has a property '{prop}'")
+                    continue
+                schema, known = db.type_schema(hit[1]["type"])
+                errs = db.validate(value, schema) if known and schema else []
+                if errs:
+                    problems.append(f"theme.classes.{cls}.{prop}: value does not fit {hit[1]['type'].rsplit('/', 1)[-1]}: {errs[0]}")
+                    continue
+        clean[cls] = dict(props)
+    css = section.get("css", "")
+    if not isinstance(css, str):
+        problems.append("theme.css must be a string")
+        css = ""
+    if problems:
+        return None, problems
+    return {"name": name, "classes": clean, "css": css, "activate": bool(section.get("activate", False))}, []
+
+
+def theme_text(theme: dict[str, Any], schema: Optional[str]) -> str:
+    doc: dict[str, Any] = {}
+    if schema:
+        doc["$schema"] = schema
+    doc["controlClassValues"] = {cls: {"attributes": props, "themedResources": {}} for cls, props in theme["classes"].items()}
+    return dumps(doc)
+
+
+def theme_css_text(theme: dict[str, Any], bundle: str) -> str:
+    head = (f"/* Theme {theme['name']}: style sheet generated by the twincat-visu-mcp engine from bundle '{bundle}'.\n"
+            f"   Control values per class are in {theme['name']}.theme; this file is for CSS the attributes cannot express.\n"
+            "   Version history\n     1.0  generated */\n")
+    return head + ("\n" + theme["css"].strip() + "\n" if theme["css"].strip() else "")
+
+
+def house_theme(house: dict[str, Any], name: str = "Transflo-Dark") -> dict[str, Any]:
+    """A theme section built from the house palette (house.json): classes a page can give its controls through
+    class-names. Our own convention, not Beckhoff's."""
+    p = house["palette"]
+    col = lambda k: {"color": p[k]}
+    radius = {"topLeft": 8, "topLeftUnit": "px", "topRight": 8, "topRightUnit": "px", "bottomLeft": 8, "bottomLeftUnit": "px", "bottomRight": 8, "bottomRightUnit": "px"}
+    shadow = [{"color": {"color": "rgba(0, 0, 0, 0.35)"}, "offsetX": 0, "offsetXUnit": "px", "offsetY": 2, "offsetYUnit": "px", "blur": 8, "blurUnit": "px",
+               "spread": 0, "spreadUnit": "px", "inset": False}]
+    return {"name": name, "activate": False, "css": "", "classes": {
+        "tf-page": {"BackgroundColor": col("page")},
+        "tf-card": {"BackgroundColor": col("card"), "BorderRadius": radius, "BoxShadow": shadow},
+        "tf-title": {"TextColor": col("title"), "TextFontSize": 20, "TextFontWeight": "Bold"},
+        "tf-text": {"TextColor": col("text"), "TextFontSize": 16},
+        "tf-muted": {"TextColor": col("muted"), "TextFontSize": 14},
+        "tf-button": {"BackgroundColor": col("btn"), "TextColor": col("text"), "TextFontSize": 16, "BorderRadius": radius},
+        "tf-accent": {"BackgroundColor": col("accent"), "TextColor": col("white"), "TextFontSize": 16, "BorderRadius": radius},
+    }}
+
+
+# ---------------------------------------------------------------------------------------- framework control
+
+ATTR_KEYS = {"name", "type", "default", "description", "category", "bindable"}
+CONTROL_KEYS = {"dir", "name", "namespace", "base", "description", "display_name", "width", "height", "attributes", "events", "functions"}
+
+
+def property_attribute(prop: str) -> str:
+    """'MaxFps' -> 'data-tchmi-max-fps' (the rule Beckhoff's controls follow)."""
+    return "data-tchmi-" + re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", prop).lower()
+
+
+def check_control(spec: Any, db: Optional[SchemaDB]) -> tuple[Optional[dict[str, Any]], list[str]]:
+    if not isinstance(spec, dict):
+        return None, ["a control spec must be an object"]
+    problems: list[str] = []
+    unknown = set(spec) - CONTROL_KEYS
+    if unknown:
+        problems.append(f"control: unknown key(s) {sorted(unknown)} (allowed: {sorted(CONTROL_KEYS)})")
+    name, ns = spec.get("name"), spec.get("namespace", "TcHmi.Controls.Transflo")
+    label = f"control {name!r}"
+    if not isinstance(name, str) or not re.match(r"^[A-Z][A-Za-z0-9]{1,60}$", name):
+        problems.append(f"{label}: name must start with a capital letter and hold letters and digits")
+    if not isinstance(ns, str) or not NAMESPACE.match(ns):
+        problems.append(f"{label}: namespace must look like TcHmi.Controls.Transflo")
+    base = spec.get("base") or "TcHmi.Controls.System.TcHmiControl"
+    base_full = base
+    base_attrs: dict[str, Any] = {}
+    if db is not None:
+        try:
+            base_full = db.resolve_control(base)
+            base_attrs = db.attributes(base_full)
+        except ValueError as e:
+            problems.append(f"{label}: base {e}")
+    attrs_out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for i, a in enumerate(spec.get("attributes") or []):
+        where = f"{label}.attributes[{i}]"
+        if not isinstance(a, dict) or not isinstance(a.get("name"), str) or not PROPERTY.match(a["name"]):
+            problems.append(f"{where}: name must be a property name like Value or MaxFps")
+            continue
+        if set(a) - ATTR_KEYS:
+            problems.append(f"{where}: unknown key(s) {sorted(set(a) - ATTR_KEYS)}")
+        attr = property_attribute(a["name"])
+        if attr in seen or attr in base_attrs:
+            problems.append(f"{where}: {attr} is {'given twice' if attr in seen else 'already an attribute of the base control'}")
+            continue
+        seen.add(attr)
+        ref = _type_ref(str(a.get("type") or ""), db)
+        if ref is None:
+            problems.append(f"{where}: type {a.get('type')!r} is not a general type (BOOL, REAL, String, Number, Object ...) or a framework type of the ingested schema")
+            continue
+        if db is not None and a.get("default") is not None:
+            schema, known = db.type_schema(ref)
+            errs = db.validate(a["default"], schema, strict=True) if known and schema else []
+            if errs:
+                problems.append(f"{where}: default does not fit {ref.rsplit('/', 1)[-1]}: {errs[0]}")
+                continue
+        attrs_out.append({"property": a["name"], "attribute": attr, "type": ref, "default": a.get("default"),
+                          "description": str(a.get("description") or ""), "category": str(a.get("category") or "Common"), "bindable": a.get("bindable", True) is not False})
+    events: list[dict[str, str]] = []
+    for i, e in enumerate(spec.get("events") or []):
+        ename = e.get("name") if isinstance(e, dict) else e
+        if not isinstance(ename, str) or not re.match(r"^\.?on[A-Z][A-Za-z0-9]*$", ename):
+            problems.append(f"{label}.events[{i}]: an event name looks like onValueChanged")
+            continue
+        events.append({"name": "." + ename.lstrip("."), "description": str(e.get("description", "")) if isinstance(e, dict) else ""})
+    functions: list[dict[str, str]] = []
+    for i, f in enumerate(spec.get("functions") or []):
+        fname = f.get("name") if isinstance(f, dict) else f
+        if not isinstance(fname, str) or not re.match(r"^[a-z][A-Za-z0-9]*$", fname):
+            problems.append(f"{label}.functions[{i}]: a function name looks like resetCamera (no parameters in this version)")
+            continue
+        functions.append({"name": fname, "description": str(f.get("description", "")) if isinstance(f, dict) else ""})
+    for k in ("width", "height"):
+        if spec.get(k) is not None and (not isinstance(spec[k], int) or not 1 <= spec[k] <= 4000):
+            problems.append(f"{label}: {k} must be a whole number of pixels, 1 to 4000")
+    if problems:
+        return None, problems
+    return {"name": name, "namespace": ns, "base": base_full, "description": str(spec.get("description") or ""),
+            "display_name": str(spec.get("display_name") or name), "width": spec.get("width") or 150, "height": spec.get("height") or 100,
+            "attributes": attrs_out, "events": events, "functions": functions, "dir": str(spec.get("dir") or name)}, []
+
+
+def _type_ref(t: str, db: Optional[SchemaDB]) -> Optional[str]:
+    t = t.strip()
+    if t.startswith("tchmi:"):
+        return t
+    for k in GENERAL_TYPES:
+        if k.lower() == t.lower():
+            return GENERAL_PREFIX + k
+    if db is not None:
+        for k in db.types:
+            if k.lower() == t.lower():
+                return FRAMEWORK_PREFIX + k
+    return None
+
+
+def _css(c: dict[str, Any]) -> str:
+    return "TcHmi_Controls_" + c["namespace"].split(".")[-1] + "_" + c["name"]
+
+
+def control_files(c: dict[str, Any], bundle: str) -> dict[str, str | bytes]:
+    """Relative path inside the control folder -> content."""
+    css = _css(c)
+    desc = {"$schema": "../.hmiframework/Schema/ControlDescription.Schema.json", "apiVersion": 1, "name": c["name"], "namespace": c["namespace"],
+            "displayName": c["display_name"], "version": {"full": "1.0.0.0", "major": 1, "minor": 0, "revision": 0, "build": 0},
+            "visible": True, "themeable": "Standard", "base": c["base"], "description": c["description"],
+            "properties": {"containerControl": False, "geometry": {"width": c["width"], "height": c["height"]}},
+            "icons": [{"name": "Icons/16x16.png", "width": 16, "height": 16}], "template": "Template.html",
+            "dependencyFiles": [{"name": f"{c['name']}.js", "type": "EsModule", "description": "Contains all the main logic."},
+                                {"name": "Style.css", "type": "Stylesheet", "description": "Theme independent style"}],
+            "themes": {},
+            "attributes": [{"name": a["attribute"], "propertyName": a["property"], "propertySetterName": "set" + a["property"],
+                            "propertyGetterName": "get" + a["property"], "displayName": a["property"], "visible": True, "themeable": "Standard",
+                            "displayPriority": 10 + 10 * i, "type": a["type"], "category": a["category"], "description": a["description"],
+                            "readOnly": False, "bindable": a["bindable"], "heritable": True, "defaultValue": None, "defaultValueInternal": a["default"]}
+                           for i, a in enumerate(c["attributes"])],
+            "attributeCategories": [],
+            "functions": [{"name": f["name"], "displayName": f["name"], "description": f["description"], "type": None, "category": "Common",
+                           "heritable": True, "params": [], "visible": True} for f in c["functions"]],
+            "events": [{"name": e["name"], "displayName": e["name"], "visible": True, "displayPriority": 10, "category": "Control",
+                        "description": e["description"], "heritable": True, "arguments": []} for e in c["events"]],
+            "dataTypes": [{"schema": "Schema/Types.Schema.json"}]}
+    types = {"$schema": "http://json-schema.org/draft-04/schema", "definitions": {f"{c['namespace']}.{c['name']}": {
+        "type": "object", "frameworkInstanceOf": c["base"], "frameworkControlType": c["name"], "frameworkControlNamespace": c["namespace"]}}}
+    template = f'<div class="{css}-Template tchmi-box">\n</div>\n'
+    style = (f"/* {c['name']}: theme independent style. Generated by the twincat-visu-mcp engine from bundle '{bundle}'.\n"
+             "   Version history\n     1.0  generated */\n\n"
+             f".{css} {{\n    overflow: hidden;\n}}\n\n.{css}-Template {{\n    width: 100%;\n    height: 100%;\n}}\n")
+    return {"Description.json": dumps(desc) + "\n", "Schema/Types.Schema.json": dumps(types) + "\n", "Template.html": template,
+            "Style.css": style, f"{c['name']}.js": control_script(c, bundle), "Icons/16x16.png": icon_png()}
+
+
+def _converter(type_ref: str) -> str:
+    t = type_ref.rsplit("/", 1)[-1]
+    if t in ("Boolean", "BOOL"):
+        return "TcHmi.ValueConverter.toBoolean(valueNew, {d})"
+    if t in GENERAL_TYPES and GENERAL_TYPES[t].get("type") == "number":
+        return "TcHmi.ValueConverter.toNumber(valueNew, {d})"
+    if t in GENERAL_TYPES and GENERAL_TYPES[t].get("type") == "string":
+        return "TcHmi.ValueConverter.toString(valueNew, {d})"
+    return "(valueNew === null || valueNew === undefined ? {d} : valueNew)"
+
+
+def control_script(c: dict[str, Any], bundle: str) -> str:
+    css = _css(c)
+    L = [f"// {c['name']}.js - TwinCAT HMI framework control {c['namespace']}.{c['name']}.",
+         f"// Generated by the twincat-visu-mcp engine from bundle '{bundle}'. Plain JavaScript ES module with the global",
+         "// TcHmi object, after Beckhoff's sample ModuleImportsJs (TE2000_Client_Samples/ExampleControls).",
+         "// Status: NOT built or loaded in TwinCAT HMI Engineering by the engine. Fill in __process* with what the control draws.",
+         "//", "// Version history", "//   1.0  generated", "",
+         f"export class {c['name']} extends {c['base']} {{", "",
+         "    /**", "     * Constructor of the control",
+         "     * @param {JQuery} element Element from HTML (internal, do not use)",
+         "     * @param {JQuery} pcElement precompiled Element (internal, do not use)",
+         "     * @param {TcHmi.Controls.ControlAttributeList} attrs Attributes defined in HTML in a special format (internal, do not use)", "     */",
+         "    constructor(element, pcElement, attrs) {", "        super(element, pcElement, attrs);"]
+    L += [f"        /** Value of the attribute {a['attribute']}; undefined until the framework has called the setter. */\n        this.__{a['property'][0].lower() + a['property'][1:]} = undefined;" for a in c["attributes"]]
+    L += ["    }", "",
+          "    /** Raised after the control was added to the control cache and the constructors of all base classes were called. */",
+          "    __previnit() {", f"        this.__elementTemplateRoot = this.__element.find('.{css}-Template');",
+          "        if (this.__elementTemplateRoot.length === 0) {", "            throw new Error('Invalid Template.html');", "        }",
+          "        super.__previnit();", "    }", "",
+          "    /** Is called during control initialization after the attribute setters have been called. */",
+          "    __init() {", "        super.__init();", "    }", "",
+          "    /** Is called by the system after the control instance is inserted into the active DOM. */",
+          "    __attach() {", "        super.__attach();", "    }", "",
+          "    /** Is called by the system when the control instance is no longer part of the active DOM. */",
+          "    __detach() {", "        super.__detach();", "    }", "",
+          "    /** Destroy the current control instance. Will be called automatically if the framework destroys the control instance! */",
+          "    destroy() {", "        if (this.__keepAlive) {", "            return;", "        }", "        super.destroy();", "    }"]
+    for a in c["attributes"]:
+        field = "__" + a["property"][0].lower() + a["property"][1:]
+        default = json.dumps(a["default"])
+        L += ["", f"    /**", f"     * Setter function for '{a['attribute']}' attribute.", "     * @param {any} valueNew the new value or null", "     */",
+              f"    set{a['property']}(valueNew) {{", f"        const converted = {_converter(a['type']).format(d=default)};",
+              f"        if (converted === this.{field}) {{", "            return;", "        }", f"        this.{field} = converted;",
+              f"        TcHmi.EventProvider.raise(this.__id + '.onPropertyChanged', {{ propertyName: '{a['property']}' }});",
+              f"        this.__process{a['property']}();", "    }", "",
+              f"    /** Getter function for '{a['attribute']}' attribute. */", f"    get{a['property']}() {{", f"        return this.{field};", "    }", "",
+              f"    /** Processor function for '{a['attribute']}' attribute: update what the control shows. */",
+              f"    __process{a['property']}() {{", "    }"]
+    for f in c["functions"]:
+        L += ["", f"    /** Function of the control. {f['description']} */", f"    {f['name']}() {{", "    }"]
+    L += ["}", "", "/*", " * Register Control class object for control", " */",
+          f"TcHmi.Controls.registerEx('{c['name']}', '{c['namespace']}', {c['name']});", ""]
+    return "\n".join(L)
+
+
+def icon_png() -> bytes:
+    """A 16 x 16 icon (a square in the house accent colour), so the control shows in the toolbox."""
+    w = 16
+    rows = []
+    for y in range(w):
+        row = b"\x00"
+        for x in range(w):
+            inside = 2 <= x <= 13 and 2 <= y <= 13
+            row += bytes((60, 130, 200, 255)) if inside else bytes((0, 0, 0, 0))
+        rows.append(row)
+
+    def chunk(t: bytes, d: bytes) -> bytes:
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, w, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
+
+
+# ----------------------------------------------------------------------------------------- config edits
+
+def add_language(config: dict[str, Any], locale: str, rel_path: str) -> bool:
+    langs = config.setdefault("languages", {})
+    if locale in langs:
+        return False
+    langs[locale] = rel_path
+    return True
+
+
+def add_dependency(config: dict[str, Any], js_name: str) -> bool:
+    deps = config.setdefault("dependencyFiles", [])
+    if any(isinstance(d, dict) and d.get("name", "").lower() == js_name.lower() for d in deps):
+        return False
+    deps.append({"name": js_name, "description": "", "type": "EsModule"})
+    return True
+
+
+def add_theme(config: dict[str, Any], name: str, theme_rel: str, css_rel: str, activate: bool) -> bool:
+    themes = config.setdefault("themes", {})
+    changed = False
+    if name not in themes:
+        themes[name] = {"resources": [{"name": theme_rel, "description": "", "type": "ThemedValues"},
+                                      {"name": css_rel, "description": "", "type": "Stylesheet"}],
+                        "replacesThemeForControls": [], "replacesThemeForPackageComponents": []}
+        changed = True
+    if activate and config.get("activeTheme") != name:
+        config["activeTheme"] = name
+        changed = True
+    return changed
+
+
+def add_manifest_control(manifest: dict[str, Any], folder: str) -> bool:
+    mods = manifest.setdefault("modules", [])
+    base = "./" + folder.replace("\\", "/").strip("./")
+    if any(isinstance(m, dict) and m.get("type") == "Control" and m.get("basePath", "").rstrip("/").lower() == base.lower() for m in mods):
+        return False
+    mods.append({"type": "Control", "basePath": base, "descriptionFile": "Description.json", "toolboxCategory": ""})
+    return True

@@ -1,0 +1,52 @@
+{
+  "name": "twincat-visu",
+  "displayName": "TwinCAT HMI (twincat-visu)",
+  "version": "0.4.0",
+  "description": "MCP server for TwinCAT 3 HMI files: TE2000 1.14 pages, user controls, localisation, code-behind, themes and framework controls through one bundle engine; Beckhoff example search; design checks; TF1800 .TcVIS member map and probes.",
+  "author": {
+    "name": "Ryan Harris (Transflo Pumps)",
+    "url": "https://github.com/Disectron"
+  },
+  "homepage": "https://github.com/Disectron/twincat-visuandhmi-generator",
+  "repository": "https://github.com/Disectron/twincat-visuandhmi-generator",
+  "keywords": ["twincat", "beckhoff", "te2000", "tf1800", "hmi", "mcp"],
+  "mcpServers": {
+    "twincat-visu": {
+      "command": "${user_config.python}",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/plugin/launch.py"],
+      "env": {
+        "TWINCAT_VISU_DATA": "${user_config.data_dir}",
+        "TWINCAT_VISU_ROOTS": "${user_config.project_roots}",
+        "TWINCAT_VISU_EXAMPLES": "${user_config.examples_dir}",
+        "TWINCAT_VISU_DEPS": "${CLAUDE_PLUGIN_DATA}"
+      }
+    }
+  },
+  "userConfig": {
+    "python": {
+      "type": "string",
+      "title": "Python command",
+      "description": "Python 3.10 or newer that starts the server: 'python' when it is on PATH, otherwise the full path to python.exe (e.g. C:\\easytime\\Python\\python.exe).",
+      "default": "python",
+      "required": true
+    },
+    "project_roots": {
+      "type": "string",
+      "title": "Allowed HMI project folders",
+      "description": "Folder(s) the server may read and write, separated by ';' on Windows (e.g. C:\\Users\\you\\Documents\\TcXaeShell). Nothing outside them is touched.",
+      "required": true
+    },
+    "data_dir": {
+      "type": "directory",
+      "title": "Data folder",
+      "description": "Where the ingested control schema, lessons, saved bundles and the TF1800 user member map are kept (e.g. D:\\twincat-HMIgeneration-server\\_data).",
+      "required": true
+    },
+    "examples_dir": {
+      "type": "string",
+      "title": "Example repositories folder (optional)",
+      "description": "Folder(s) filled by 'examples-fetch', separated by ';'. Leave empty to search only the Beckhoff samples shipped with the server.",
+      "default": ""
+    }
+  }
+}

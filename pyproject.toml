@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "twincat-visu-mcp"
-version = "0.3.1"
+version = "0.4.0"
 description = "MCP server for generating, linting and learning TwinCAT visualisation files (TE2000 HMI now, TF1800 Visualization later)"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["mcp>=1.2.0", "pydantic>=2"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "pytest-cov"]
 
 [project.scripts]
 twincat-visu-mcp = "twincat_visu_mcp.cli:main"
@@ -21,6 +21,16 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "twincat_visu_mcp.te2000" = ["data/*.json", "data/*.md", "data/examples/**/*"]
+"twincat_visu_mcp.tf1800" = ["data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["twincat_visu_mcp", "plugin"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+exclude_also = ["if __name__ == .__main__.:"]
+skip_covered = false

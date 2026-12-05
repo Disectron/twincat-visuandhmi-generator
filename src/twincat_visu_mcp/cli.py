@@ -11,6 +11,8 @@
   examples                   list the example sources
   examples-fetch <folder>    download the HMI files of the listed public repositories for the example search
   patterns / pattern-verify <name> / pattern-unverify <name>
+  tf1800-map                 what the TF1800 member map knows
+  tf1800-probe <file> --sheet <name> [--identifier X] [--save]   read a probe file; --save stores the found ids
   lessons / lesson-promote <id> / lesson-reject <id>
 
 Version history
@@ -18,6 +20,7 @@ Version history
   0.2  2026-12-05  schema-ingest / schema-status / check added; corpus-* and registry-* removed with the
                    modules they belonged to.
   0.3  2026-12-05  apply (engine), design, examples, examples-fetch, patterns, pattern-verify added.
+  0.4  2026-12-05  tf1800-map, tf1800-probe added.
 """
 
 from __future__ import annotations
@@ -68,6 +71,12 @@ def main(argv: list[str] | None = None) -> int:
     for n in ("pattern-verify", "pattern-unverify"):
         s_ = sub.add_parser(n, help="mark a user pattern as loaded / not loaded in the Designer")
         s_.add_argument("name")
+    sub.add_parser("tf1800-map", help="what the TF1800 member map knows")
+    tp = sub.add_parser("tf1800-probe", help="read a probe .TcVIS saved in TcXaeShell")
+    tp.add_argument("file")
+    tp.add_argument("--sheet", required=True)
+    tp.add_argument("--identifier", default="")
+    tp.add_argument("--save", action="store_true", help="store the found member ids in the map on this PC (evidence PROBE)")
     a = sub.add_parser("lessons", help="list lessons")
     a.add_argument("--status")
     for n in ("lesson-promote", "lesson-reject"):
@@ -155,6 +164,8 @@ def main(argv: list[str] | None = None) -> int:
         if not pl["ok"]:
             print("[3/4] not clean: nothing is written. Fix the bundle and run again.")
             return 1
+        for c in pl["registration"].get("config", []):
+            print(f"      config  {c['path']} (needs --register): " + "; ".join(c["changes"]))
         if not args.write:
             print(f"[3/4] plan only (no --write): nothing written. Not yet in the project file: {', '.join(missing) or 'nothing'}")
             return 0
@@ -202,6 +213,38 @@ def main(argv: list[str] | None = None) -> int:
             print(f"FAILED: {e}", file=sys.stderr)
             return 1
         print(f"{x['name']} -> designer_verified = {x['designer_verified']}")
+    elif cmd == "tf1800-map":
+        from .tf1800 import members
+        m = members.MemberMap.load()
+        st = members.packaged_map().get("stats", {})
+        print("entries by evidence: " + ", ".join(f"{k} {v}" for k, v in m.counts().items()))
+        print(f"corpus: {st.get('member_ids')} member ids, {round(100 * st.get('uses_covered', 0), 1)} % of uses named or given a role")
+        print(f"learned on this PC: {members.user_map_path()}")
+    elif cmd == "tf1800-probe":
+        from .server import _probe_element
+        from .tf1800 import members, tcvis
+        sheets = members.probe_sheets()["sheets"]
+        sh = sheets.get(args.sheet.lower())
+        if sh is None:
+            print(f"FAILED: no sheet '{args.sheet}'. Sheets: {', '.join(sheets)}", file=sys.stderr)
+            return 1
+        try:
+            print(f"[1/3] reading {args.file} ...", flush=True)
+            v = tcvis.parse_file(Path(args.file))
+            el = _probe_element(v, sh["element_type"], args.identifier)
+        except (ValueError, OSError) as e:
+            print(f"FAILED: {e}", file=sys.stderr)
+            return 1
+        print(f"[2/3] matching {len(sh['properties'])} typed values in {el['identifier']} ({el['type']}) ...", flush=True)
+        res = members.match_probe(el, sh["properties"])
+        for r in res:
+            print(f"      {r['status']:9} {r['property']}" + (f" -> {r['ids']}" if r["ids"] else ""))
+        found = sum(r["status"] == "found" for r in res)
+        if args.save:
+            stored = members.learn(res, el["type"], f"{Path(args.file).name} ({args.sheet})")
+            print(f"[3/3] DONE: {len(stored)} member id(s) stored as PROBE in {members.user_map_path()}")
+        else:
+            print(f"[3/3] DONE: {found} found, nothing stored (add --save to store them)")
     elif cmd == "lessons":
         for x in ls.list_lessons(None, args.status):
             print(f"{x['id']:5} {x['status']:9} {x['evidence']:8} {x['title']}")

@@ -1,0 +1,194 @@
+"""The Claude Code marketplace and plugin files, and plugin/launch.py.
+
+Version history
+  1.0  2026-12-05  First version.
+"""
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+import twincat_visu_mcp
+
+REPO = Path(__file__).resolve().parent.parent
+MARKET = json.loads((REPO / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+PLUGIN = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+_TOML = (REPO / "pyproject.toml").read_text(encoding="utf-8")
+# tomllib needs Python 3.11; the package supports 3.10, so the three values are read with patterns.
+PYPROJECT = {"project": {"version": re.search(r'(?m)^version = "([^"]+)"', _TOML).group(1),
+                         "requires-python": re.search(r'(?m)^requires-python = "([^"]+)"', _TOML).group(1),
+                         "dependencies": json.loads(re.search(r"(?m)^dependencies = (\[.*\])$", _TOML).group(1))}}
+ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+@pytest.fixture
+def launch(monkeypatch):
+    spec = importlib.util.spec_from_file_location("twincat_visu_launch", REPO / "plugin" / "launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    return mod
+
+
+# ------------------------------------------------------------------------------------------- marketplace
+
+def test_marketplace_required_fields():
+    assert ID.match(MARKET["name"]) and ".." not in MARKET["name"]
+    assert MARKET["owner"]["name"] and MARKET["description"] and isinstance(MARKET["plugins"], list)
+
+
+def test_marketplace_name_not_reserved():
+    n = MARKET["name"].lower()
+    assert "claude" not in n and "anthropic" not in n and not n.startswith("claudeai-")
+    assert n not in {"inline", "builtin", "skills-dir", "synced", "claude-plugin-test"}
+
+
+def test_marketplace_entry_points_at_repo_root():
+    [entry] = MARKET["plugins"]
+    assert entry["name"] == PLUGIN["name"] and ID.match(entry["name"])
+    assert entry["source"] == "./"
+    assert "version" not in entry          # plugin.json wins anyway; a second copy only drifts
+
+
+# ---------------------------------------------------------------------------------------------- plugin.json
+
+def test_plugin_version_matches_package_and_pyproject():
+    assert PLUGIN["version"] == twincat_visu_mcp.__version__ == PYPROJECT["project"]["version"]
+
+
+def test_plugin_name_rules():
+    n = PLUGIN["name"]
+    assert ID.match(n) and n == n.lower() and " " not in n
+    assert not re.match(r"^(claude|anthropic|anthropics|cc-plugin)-", n)
+
+
+def test_plugin_mcp_server_starts_the_launcher():
+    [(name, srv)] = PLUGIN["mcpServers"].items()
+    assert name == "twincat-visu"
+    assert srv["command"] == "${user_config.python}"
+    assert srv["args"] == ["${CLAUDE_PLUGIN_ROOT}/plugin/launch.py"]
+    assert set(srv["env"]) == {"TWINCAT_VISU_DATA", "TWINCAT_VISU_ROOTS", "TWINCAT_VISU_EXAMPLES", "TWINCAT_VISU_DEPS"}
+    assert (REPO / "plugin" / "launch.py").is_file()
+
+
+def test_every_user_config_reference_is_declared_and_used():
+    text = json.dumps(PLUGIN["mcpServers"])
+    used = set(re.findall(r"\$\{user_config\.([A-Za-z_][A-Za-z0-9_]*)\}", text))
+    assert used == set(PLUGIN["userConfig"])
+
+
+def test_user_config_options_are_strict_and_complete():
+    allowed = {"type", "title", "description", "required", "default", "options", "multiple", "sensitive", "min", "max"}
+    for key, opt in PLUGIN["userConfig"].items():
+        assert re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", key)
+        assert set(opt) <= allowed, key
+        assert opt["type"] in {"string", "number", "boolean", "directory", "file"}
+        assert opt["title"] and opt["description"]
+
+
+def test_env_names_match_config_module():
+    from twincat_visu_mcp import config
+    from twincat_visu_mcp.te2000 import examples
+    env = PLUGIN["mcpServers"]["twincat-visu"]["env"]
+    assert config.ENV_DATA in env and config.ENV_ROOTS in env and examples.ENV_EXAMPLES in env
+
+
+def test_component_paths_exist_and_are_relative():
+    for key in ("skills", "commands", "agents", "hooks"):
+        for p in ([PLUGIN[key]] if isinstance(PLUGIN.get(key), str) else PLUGIN.get(key, [])):
+            assert p.startswith("./") and (REPO / p).exists()
+
+
+# -------------------------------------------------------------------------------------------- launch.py
+
+def test_launcher_requirements_match_pyproject(launch):
+    assert launch.REQUIREMENTS == PYPROJECT["project"]["dependencies"]
+
+
+def test_launcher_min_python_matches_pyproject(launch):
+    assert PYPROJECT["project"]["requires-python"] == ">=%d.%d" % launch.MIN_PYTHON
+
+
+def test_deps_folder_from_env_and_default(launch, tmp_path):
+    tag = f"deps-py{sys.version_info[0]}{sys.version_info[1]}"
+    assert launch.deps_folder({"TWINCAT_VISU_DEPS": str(tmp_path)}) == tmp_path / tag
+    assert launch.deps_folder({}) == REPO / ".deps-plugin" / tag
+    assert launch.deps_folder({"TWINCAT_VISU_DEPS": ""}) == REPO / ".deps-plugin" / tag
+
+
+def test_deps_folder_reads_os_environ(launch, tmp_path, monkeypatch):
+    monkeypatch.setenv("TWINCAT_VISU_DEPS", str(tmp_path))
+    assert launch.deps_folder().parent == tmp_path
+
+
+def test_have_dependencies_true_here(launch):
+    assert launch.have_dependencies() is True
+
+
+def test_have_dependencies_false_when_missing(launch, monkeypatch):
+    monkeypatch.setitem(sys.modules, "mcp", None)       # None in sys.modules makes the import raise ImportError
+    assert launch.have_dependencies() is False
+
+
+def test_install_runs_pip_into_target_with_output_on_stderr(launch, tmp_path, capsys):
+    calls = []
+
+    def fake_run(cmd, stdout, stderr):
+        calls.append((cmd, stdout, stderr))
+        return SimpleNamespace(returncode=0)
+    launch.install(tmp_path / "deps", fake_run)
+    [(cmd, out, err)] = calls
+    assert cmd[:4] == [sys.executable, "-m", "pip", "install"] and "--target" in cmd
+    assert cmd[cmd.index("--target") + 1] == str(tmp_path / "deps") and cmd[-2:] == launch.REQUIREMENTS
+    assert out is sys.stderr and err is sys.stderr and (tmp_path / "deps").is_dir()
+    captured = capsys.readouterr()
+    assert captured.out == "" and "first start" in captured.err and "installed" in captured.err
+
+
+def test_install_failure_stops_with_the_command(launch, tmp_path):
+    with pytest.raises(SystemExit, match="pip failed"):
+        launch.install(tmp_path, lambda *a, **k: SimpleNamespace(returncode=1))
+
+
+def test_prepare_puts_src_and_deps_first_without_installing(launch, tmp_path):
+    deps = launch.prepare({"TWINCAT_VISU_DEPS": str(tmp_path)}, run=lambda *a, **k: pytest.fail("must not install"))
+    assert sys.path[0] == str(REPO / "src") and sys.path[1] == str(deps)
+    launch.prepare({"TWINCAT_VISU_DEPS": str(tmp_path)}, run=lambda *a, **k: pytest.fail("must not install"))
+    assert sys.path.count(str(deps)) == 1 and sys.path.count(str(REPO / "src")) == 1
+
+
+def test_prepare_installs_when_missing(launch, tmp_path, monkeypatch):
+    state = {"n": 0}
+
+    def have():
+        state["n"] += 1
+        return state["n"] > 1
+    monkeypatch.setattr(launch, "have_dependencies", have)
+    ran = []
+    launch.prepare({"TWINCAT_VISU_DEPS": str(tmp_path)}, run=lambda cmd, **k: ran.append(cmd) or SimpleNamespace(returncode=0))
+    assert len(ran) == 1
+
+
+def test_prepare_fails_when_install_did_not_help(launch, tmp_path, monkeypatch):
+    monkeypatch.setattr(launch, "have_dependencies", lambda: False)
+    with pytest.raises(SystemExit, match="still cannot be imported"):
+        launch.prepare({"TWINCAT_VISU_DEPS": str(tmp_path)}, run=lambda *a, **k: SimpleNamespace(returncode=0))
+
+
+def test_prepare_refuses_old_python(launch, monkeypatch):
+    monkeypatch.setattr(launch, "MIN_PYTHON", (99, 0))
+    with pytest.raises(SystemExit, match="99.0 or newer"):
+        launch.prepare({})
+
+
+def test_main_runs_the_server_module_without_arguments(launch, monkeypatch, tmp_path):
+    seen = {}
+    monkeypatch.setattr(launch, "prepare", lambda: seen.setdefault("prepared", True))
+    monkeypatch.setattr(launch.runpy, "run_module", lambda name, run_name, alter_sys: seen.update(name=name, run_name=run_name, argv=list(sys.argv)))
+    monkeypatch.setattr(sys, "argv", ["launch.py", "--junk"])
+    launch.main()
+    assert seen == {"prepared": True, "name": "twincat_visu_mcp", "run_name": "__main__", "argv": ["twincat_visu_mcp"]}
