@@ -9,6 +9,10 @@ Version history
                    (found on the first scan of a real project, TcHmiProject6).
   2.2  2026-12-05  add_content_entries(): text of a project file with new <Content Include> entries added,
                    in the form the Designer writes them (used by the engine when registration is asked for).
+  2.3  2026-12-05  add_content_entries() takes an optional third item per entry: more child elements in the
+                   order given (<IncludeAs>JavascriptModule</IncludeAs> for code-behind modules, as in
+                   Beckhoff's 1.14 samples). find_framework_projects(): .hmiextproj files of framework
+                   (package) projects, where framework controls are listed.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ from .lint import SKIP_DIRS
 from .page import EXT, parse_file
 
 PROJECT_EXT = (".hmiproj", ".tchmiproj")
+FRAMEWORK_PROJECT_EXT = (".hmiextproj",)
 REGION = "TcHmi.Controls.System.TcHmiRegion"
 
 
@@ -32,6 +37,12 @@ def iter_files(root: Path) -> list[Path]:
 
 def find_project_files(root: Path) -> list[Path]:
     return [f for f in sorted(root.rglob("*")) if f.is_file() and f.suffix.lower() in PROJECT_EXT
+            and not (set(f.relative_to(root).parts[:-1]) & SKIP_DIRS)]
+
+
+def find_framework_projects(root: Path) -> list[Path]:
+    """.hmiextproj files: TwinCAT HMI framework (package) projects, which hold framework controls."""
+    return [f for f in sorted(root.rglob("*")) if f.is_file() and f.suffix.lower() in FRAMEWORK_PROJECT_EXT
             and not (set(f.relative_to(root).parts[:-1]) & SKIP_DIRS)]
 
 
@@ -162,11 +173,12 @@ def collect_ids(root: Path, exclude: Optional[Path] = None) -> set[str]:
 _CONTENT_BLOCK = re.compile(r"([ \t]*)<Content\s+Include=\"[^\"]+\"\s*(?:/>|>.*?</Content>)", re.S)
 
 
-def add_content_entries(text: str, entries: list[tuple[str, Optional[str]]]) -> tuple[str, list[str]]:
+def add_content_entries(text: str, entries: list[tuple]) -> tuple[str, list[str]]:
     """Add <Content Include="..."> entries to the text of a .hmiproj. Returns (new text, added paths).
 
-    entries  (path relative to the project file, path this file depends on or None). Forward or back
-             slashes; they are written with back slashes, as the Designer does.
+    entries  (path relative to the project file, path this file depends on or None[, {child tag: text}]).
+             Forward or back slashes; they are written with back slashes, as the Designer does. The optional
+             third item adds child elements after <SubType>, e.g. {"IncludeAs": "JavascriptModule"}.
     The form is the one found in Designer-written project files:
         <Content Include="Pages\\Alarms.content">
           <SubType>Content</SubType>
@@ -180,8 +192,8 @@ def add_content_entries(text: str, entries: list[tuple[str, Optional[str]]]) -> 
     <Content> entry and no </ItemGroup> to anchor on: the file is then not changed by guesswork."""
     listed = registered_files(text)
     nl = "\r\n" if "\r\n" in text else "\n"
-    todo = [(a.replace("/", "\\"), b.replace("/", "\\") if b else None) for a, b in entries
-            if a.replace("\\", "/").lower() not in listed]
+    todo = [(e[0].replace("/", "\\"), e[1].replace("/", "\\") if e[1] else None, dict(e[2]) if len(e) > 2 and e[2] else {})
+            for e in entries if e[0].replace("\\", "/").lower() not in listed]
     seen: set[str] = set()
     todo = [e for e in todo if not (e[0].lower() in seen or seen.add(e[0].lower()))]
     if not todo:
@@ -198,12 +210,13 @@ def add_content_entries(text: str, entries: list[tuple[str, Optional[str]]]) -> 
         indent, pos, lead = m.group(1) + "  ", m.start(), ""
     step = "  "
     out = []
-    for inc, dep in todo:
+    for inc, dep, extra in todo:
         lines = [f'{indent}<Content Include="{inc}">', f"{indent}{step}<SubType>Content</SubType>"]
+        lines += [f"{indent}{step}<{tag}>{val}</{tag}>" for tag, val in extra.items()]
         if dep:
             lines.append(f"{indent}{step}<DependentUpon>{dep}</DependentUpon>")
         lines.append(f"{indent}</Content>")
         out.append(nl.join(lines))
     block = nl.join(out)
     new = text[:pos] + lead + block + (nl if not blocks else "") + text[pos:]
-    return new, [a for a, _ in todo]
+    return new, [a for a, _, _ in todo]

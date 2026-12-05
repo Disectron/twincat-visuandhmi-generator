@@ -1,0 +1,156 @@
+# Unit tests on GitHub Actions, Windows runners only (TwinCAT runs on Windows; so do Ryan's PC and the paths the
+# engine writes). Each step shows in the Actions log as its own collapsible section.
+#
+# Coverage gate: te2000/formats.py (localisation, code-behind, theme, framework control) and plugin/launch.py
+# (the plugin's server launcher) must be covered 100 %, lines AND branches. The rest of the package is measured
+# and reported, not gated yet.
+#
+# Not run here: tests against Beckhoff's real packages (TWINCAT_VISU_PACKAGES; the packages are not public on
+# GitHub) - those stay on Ryan's PC through run-tests.cmd -Packages ...
+#
+# Version history
+#   1.0  2026-12-05  First version.
+#   1.1  2026-12-05  plugin/launch.py in the coverage gate; job "plugin" validates the marketplace and plugin
+#                    manifests with Claude Code's own validator.
+#   1.2  2026-12-06  Check-out by plain git instead of actions/checkout. The repository uses SHA-256 object ids;
+#                    actions/checkout first creates an empty SHA-1 repository and then fails to fetch
+#                    ("mismatched algorithms: client sha1; server sha256"). All five jobs of the first run failed
+#                    within 45 s, the JavaScript job included, which points at the shared first step. git clone
+#                    takes the object format from the server. core.autocrlf off: files are compared byte for byte.
+#   1.3  2026-12-06  Python 3.11 only, the version on Ryan's PC (was 3.10, 3.12, 3.13).
+#   1.4  2026-12-06  Gate patterns *formats.py, *launch.py: coverage records launch.py relative to its source
+#                    folder ("launch.py"), which "*plugin/launch.py" would not match.
+
+name: tests (windows)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: python ${{ matrix.python }} / windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11"]   # the Python on Ryan's PC (C:\easytime\Python)
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: "[1/6] check out (git clone - actions/checkout cannot read SHA-256 repositories)"
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = "Stop"
+          $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:TOKEN"))
+          git config --global http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
+          git config --global core.autocrlf false
+          git clone --no-checkout "https://github.com/${{ github.repository }}.git" .
+          git fetch --no-tags origin "${{ github.sha }}"
+          git checkout --detach "${{ github.sha }}"
+          git rev-parse --show-object-format
+          git log -1 --format="%H %s"
+
+      - name: "[2/6] set up Python ${{ matrix.python }}"
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - name: "[3/6] install the package and the test tools"
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          python -m pip list
+
+      - name: "[4/6] unit tests with coverage (lines + branches)"
+        run: |
+          python -m pytest -ra --cov --cov-report=term-missing --cov-report=xml:coverage.xml --junitxml=test-results.xml
+
+      - name: "[5/6] coverage gate: te2000/formats.py and plugin/launch.py must be 100 %"
+        run: |
+          python -m coverage report --include="*formats.py,*launch.py" --show-missing --fail-under=100
+
+      - name: "[6/6] keep the results"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-py${{ matrix.python }}
+          path: |
+            test-results.xml
+            coverage.xml
+          if-no-files-found: warn
+
+  scene3d:
+    name: 3D control (JavaScript) / windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: "[1/3] check out (git clone - actions/checkout cannot read SHA-256 repositories)"
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = "Stop"
+          $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:TOKEN"))
+          git config --global http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
+          git config --global core.autocrlf false
+          git clone --no-checkout "https://github.com/${{ github.repository }}.git" .
+          git fetch --no-tags origin "${{ github.sha }}"
+          git checkout --detach "${{ github.sha }}"
+          git rev-parse --show-object-format
+          git log -1 --format="%H %s"
+      - name: "[2/3] set up Node.js"
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: "[3/3] unit tests of the 3D control"
+        run: node controls/tests/run-node.mjs
+
+  plugin:
+    name: marketplace + plugin manifests / windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: "[1/3] check out (git clone - actions/checkout cannot read SHA-256 repositories)"
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = "Stop"
+          $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:TOKEN"))
+          git config --global http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
+          git config --global core.autocrlf false
+          git clone --no-checkout "https://github.com/${{ github.repository }}.git" .
+          git fetch --no-tags origin "${{ github.sha }}"
+          git checkout --detach "${{ github.sha }}"
+          git rev-parse --show-object-format
+          git log -1 --format="%H %s"
+      - name: "[2/3] set up Node.js"
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: "[3/3] install Claude Code (validator only, not signed in) and validate marketplace + plugin"
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude --version
+          claude plugin validate .claude-plugin/marketplace.json
+          claude plugin validate .

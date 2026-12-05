@@ -1,0 +1,720 @@
+"""formats.py and the engine's four extra sections: localisation, code-behind, theme, framework control.
+
+Version history
+  1.0  2026-12-05  First version.
+"""
+import json
+import struct
+import zlib
+
+import pytest
+
+from conftest import BTN
+from twincat_visu_mcp.common.registry import load_house
+from twincat_visu_mcp.te2000 import engine
+from twincat_visu_mcp.te2000 import formats as fm
+from twincat_visu_mcp.te2000.project import add_content_entries, registered_files
+
+HMIPROJ = ('<?xml version="1.0" encoding="utf-8"?>\r\n<Project ToolsVersion="12.0">\r\n  <ItemGroup>\r\n'
+           '    <Content Include="Desktop.view">\r\n      <SubType>Content</SubType>\r\n    </Content>\r\n'
+           '  </ItemGroup>\r\n</Project>\r\n')
+EXTPROJ = ('<Project>\n  <ItemGroup>\n    <Content Include="Manifest.json">\n      <SubType>Content</SubType>\n    </Content>\n'
+           '  </ItemGroup>\n</Project>\n')
+PACKAGES = '<packages>\n  <package id="Beckhoff.TwinCAT.HMI.Framework" version="14.7.23.0" />\n</packages>'
+CONFIG = {"languages": {"en": "Localization/en.localization"}, "dependencyFiles": [],
+          "themes": {"Base": {"resources": [], "replacesThemeForControls": [], "replacesThemeForPackageComponents": []}},
+          "activeTheme": "Base"}
+
+
+@pytest.fixture
+def hmi(env):
+    root = env["roots"] / "Hmi"
+    (root / "Properties").mkdir(parents=True)
+    (root / "Localization").mkdir()
+    (root / "Hmi.hmiproj").write_text(HMIPROJ, encoding="utf-8", newline="")
+    (root / "packages.config").write_text(PACKAGES, encoding="utf-8")
+    (root / "Properties" / "tchmiconfig.json").write_bytes(b"\xef\xbb\xbf" + json.dumps(CONFIG, indent=2).replace("\n", "\r\n").encode())
+    (root / "Localization" / "en.localization").write_text(json.dumps({"locale": "en", "localizedText": {"OLD": "Old", "OPEN": "Opened"}}), encoding="utf-8")
+    return root
+
+
+@pytest.fixture
+def ext(env):
+    root = env["roots"] / "Ext"
+    root.mkdir(parents=True)
+    (root / "Ext.hmiextproj").write_text(EXTPROJ, encoding="utf-8")
+    (root / "Manifest.json").write_text(json.dumps({"modules": [{"type": "Language", "locale": "en", "files": "./Localization/en.localization"}]}, indent=2), encoding="utf-8")
+    return root
+
+
+def page(*controls, name="P.content"):
+    return {"dir": "Pages", "spec": {"file_name": name, "root": {"props": {"width": 400, "height": 300}}, "controls": list(controls)}}
+
+
+def button(cid="btn_Reset", **props):
+    p = {"left": 1, "top": 1, "width": 100, "height": 40}
+    p.update(props)
+    return {"type": "TcHmiButton", "id": cid, "props": p}
+
+
+def bundle(files=(), **sections):
+    return {"name": "fmt", "files": list(files), **sections}
+
+
+# ---------------------------------------------------------------------------------------- schema_ref, dumps
+
+@pytest.mark.parametrize("directory,version,want", [
+    ("Localization", "14.7.23.0", "./../Packages/Beckhoff.TwinCAT.HMI.Framework.14.7.23/runtimes/native1.12-tchmi/Schema/X.json"),
+    ("Themes/Dark", "14.7.23", "./../../Packages/Beckhoff.TwinCAT.HMI.Framework.14.7.23/runtimes/native1.12-tchmi/Schema/X.json"),
+    ("", "14.3.500", "./Packages/Beckhoff.TwinCAT.HMI.Framework.14.3.500/runtimes/native1.12-tchmi/Schema/X.json"),
+    ("Themes\\Dark", "14.7.23.5", "./../../Packages/Beckhoff.TwinCAT.HMI.Framework.14.7.23.5/runtimes/native1.12-tchmi/Schema/X.json"),
+])
+def test_schema_ref(directory, version, want):
+    assert fm.schema_ref(directory, version, "X.json") == want
+
+
+def test_schema_ref_none_without_version():
+    assert fm.schema_ref("Localization", None, "X.json") is None
+
+
+def test_dumps_two_space_indent_no_ascii_escape():
+    assert fm.dumps({"a": {"b": "Ä"}}) == '{\n  "a": {\n    "b": "Ä"\n  }\n}'
+
+
+# ------------------------------------------------------------------------------------------- localisation
+
+def test_check_localization_accepts_locales_and_keys():
+    loc, problems = fm.check_localization({"en": {"VALVE.OPEN": "Open"}, "de-DE": {"VALVE_OPEN": "Offen"}})
+    assert problems == [] and loc == {"en": {"VALVE.OPEN": "Open"}, "de-DE": {"VALVE_OPEN": "Offen"}}
+
+
+def test_check_localization_none_is_empty():
+    assert fm.check_localization(None) == ({}, [])
+
+
+@pytest.mark.parametrize("section,fragment", [
+    ([], "must be an object"),
+    ({}, "must be an object"),
+    ({"english": {"A": "a"}}, "not a locale"),
+    ({"EN": {"A": "a"}}, "not a locale"),
+    ({"en": {}}, "non-empty object"),
+    ({"en": "text"}, "non-empty object"),
+    ({"en": {"A B": "a"}}, "may hold only"),
+    ({"en": {"A": 5}}, "must be a string"),
+])
+def test_check_localization_rejects(section, fragment):
+    _, problems = fm.check_localization(section)
+    assert problems and fragment in problems[0]
+
+
+def test_localization_text_with_and_without_schema():
+    d = json.loads(fm.localization_text("de", {"A": "a"}, "./../S.json"))
+    assert list(d) == ["$schema", "locale", "localizedText"] and d["locale"] == "de" and d["localizedText"] == {"A": "a"}
+    assert "$schema" not in json.loads(fm.localization_text("de", {"A": "a"}, None))
+
+
+def test_merge_localization_adds_and_keeps_conflicts():
+    doc, added, conflicts = fm.merge_localization({"locale": "en", "localizedText": {"A": "a", "B": "b"}}, {"A": "x", "C": "c", "B": "b"})
+    assert added == ["C"] and len(conflicts) == 1 and "A" in conflicts[0]
+    assert doc["localizedText"] == {"A": "a", "B": "b", "C": "c"}
+
+
+def test_merge_localization_does_not_change_input():
+    src = {"locale": "en", "localizedText": {"A": "a"}}
+    fm.merge_localization(src, {"B": "b"})
+    assert src == {"locale": "en", "localizedText": {"A": "a"}}
+
+
+def test_read_localization(tmp_path):
+    p = tmp_path / "x.localization"
+    p.write_bytes(b"\xef\xbb\xbf" + json.dumps({"locale": "en", "localizedText": {"A": "a"}}).encode())
+    assert fm.read_localization(p)["localizedText"] == {"A": "a"}
+    p.write_text("not json")
+    assert fm.read_localization(p) is None
+    p.write_text('{"localizedText": []}')
+    assert fm.read_localization(p) is None
+    assert fm.read_localization(tmp_path / "missing") is None
+
+
+def test_used_keys():
+    text = 'a %l%OPEN%/l% b %l% CLOSE %/l% c %l%FMT|1|2%/l% %s%PLC1.x%/s%'
+    assert fm.used_keys(text) == {"OPEN", "CLOSE", "FMT"}
+
+
+# -------------------------------------------------------------------------------------------- code-behind
+
+@pytest.mark.parametrize("code,ok", [
+    ("a(b[c]{d})", True),
+    ("if (x) { y(); }", True),
+    ("f(')')", True),
+    ('f("}")', True),
+    ("f(`${a}`)", True),
+    ("// )\nf()", True),
+    ("/* ( */ f()", True),
+    ("f(", False),
+    ("f())", False),
+    ("{ ]", False),
+    ("'open", False),
+    ("/* open", False),
+])
+def test_balanced(code, ok):
+    assert fm.balanced(code) is ok
+
+
+def test_split_event():
+    assert fm.split_event("btn_Reset.onPressed") == ("btn_Reset", ".onPressed")
+    assert fm.split_event("onInitialized") == (None, "onInitialized")
+    assert fm.split_event("nonsense") == (None, "nonsense")
+
+
+def test_check_code_behind_clean():
+    items, problems = fm.check_code_behind([{"file_name": "CodeBehindA.ts", "handlers": [{"event": "onInitialized", "body": "x();"},
+                                                                                       {"event": "b.onPressed", "body": ""}]}])
+    assert problems == []
+    assert items[0]["handlers"][0]["once"] is True and items[0]["handlers"][1]["once"] is False
+
+
+@pytest.mark.parametrize("items,fragment", [
+    ({}, "must be a list"),
+    (["x"], "must be an object"),
+    ([{"file_name": "A.cs", "handlers": [{"event": "onInitialized"}]}], "file_name must look like"),
+    ([{"file_name": "A.ts", "handlers": []}], "non-empty list"),
+    ([{"file_name": "A.ts", "handlers": [{"body": "x"}]}], "must be"),
+    ([{"file_name": "A.ts", "handlers": [{"event": "onInitialized", "body": "f("}]}], "do not balance"),
+    ([{"file_name": "A.ts", "handlers": [{"event": "onInitialized", "body": "'</script>'"}]}], "</script"),
+    ([{"file_name": "A.ts", "handlers": [{"event": "onInitialized"}], "colour": 1}], "unknown key"),
+])
+def test_check_code_behind_rejects(items, fragment):
+    _, problems = fm.check_code_behind(items)
+    assert problems and any(fragment in p for p in problems)
+
+
+def test_check_code_behind_rejects_same_module_twice():
+    h = [{"event": "onInitialized", "body": ""}]
+    _, problems = fm.check_code_behind([{"file_name": "A.ts", "handlers": h}, {"file_name": "a.js", "handlers": h}])
+    assert any("given twice" in p for p in problems)
+
+
+def test_code_behind_text_typescript():
+    items, _ = fm.check_code_behind([{"file_name": "CodeBehindA.ts", "description": "valves",
+                                      "handlers": [{"event": "btn.onPressed", "body": "Log.info('x');\nControls.get('a');"},
+                                                   {"event": "onInitialized", "body": ""}]}])
+    text = fm.code_behind_text(items[0], "b1")
+    assert "import { Controls, EventProvider, Log } from 'Beckhoff.TwinCAT.HMI.Framework/index.esm.js';" in text
+    assert "EventProvider.register('btn.onPressed', (e: { destroy: () => void }, data?: unknown) => {" in text
+    assert "    Log.info('x');\n    Controls.get('a');" in text
+    assert "e.destroy();   // run once" in text and "NOT been compiled" in text and "// valves" in text
+    assert "Version history" in text and text.endswith("\n") and fm.balanced(text)
+
+
+def test_code_behind_text_javascript_has_no_types():
+    items, _ = fm.check_code_behind([{"file_name": "A.js", "handlers": [{"event": "b.onPressed", "body": "x();"}]}])
+    text = fm.code_behind_text(items[0], "b1")
+    assert "(e, data) =>" in text and "import { EventProvider }" in text
+
+
+# ------------------------------------------------------------------------------------------------- theme
+
+def test_find_property(db):
+    full, a = fm.find_property(db, "BackgroundColor")
+    assert a["propertyName"] == "BackgroundColor" and a["type"].endswith("/Color") and full in db.controls
+    assert fm.find_property(db, "NoSuchProperty") is None
+
+
+def test_check_theme_clean(db):
+    theme, problems = fm.check_theme({"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#1b1b1f"}}}}, db)
+    assert problems == [] and theme == {"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#1b1b1f"}}}, "css": "", "activate": False}
+
+
+def test_check_theme_none():
+    assert fm.check_theme(None, None) == (None, [])
+
+
+@pytest.mark.parametrize("section,fragment", [
+    ([], "must be an object"),
+    ({"name": "1Dark", "classes": {"a": {"BackgroundColor": {"color": "#000"}}}}, "theme.name"),
+    ({"name": "Dark", "classes": {}}, "non-empty object"),
+    ({"name": "Dark", "classes": {"-a": {"BackgroundColor": {"color": "#000"}}}}, "class name"),
+    ({"name": "Dark", "classes": {"a": {}}}, "non-empty object"),
+    ({"name": "Dark", "classes": {"a": {"data-tchmi-background-color": {"color": "#000"}}}}, "property name"),
+    ({"name": "Dark", "classes": {"a": {"NoSuchProperty": 1}}}, "no ingested control"),
+    ({"name": "Dark", "classes": {"a": {"BackgroundColor": {"color": "#000"}}}, "css": 5}, "theme.css"),
+    ({"name": "Dark", "classes": {"a": {"BackgroundColor": {"color": "#000"}}}, "font": 5}, "unknown key"),
+])
+def test_check_theme_rejects(db, section, fragment):
+    theme, problems = fm.check_theme(section, db)
+    assert theme is None and any(fragment in p for p in problems)
+
+
+def test_check_theme_checks_value_type(db):
+    _, problems = fm.check_theme({"name": "Dark", "classes": {"a": {"BackgroundColor": 5}}}, db)
+    assert problems and "does not fit Color" in problems[0]
+
+
+def test_theme_text_shape():
+    d = json.loads(fm.theme_text({"name": "D", "classes": {"a": {"TextColor": {"color": "#fff"}}}, "css": "", "activate": False}, "./S.json"))
+    assert d == {"$schema": "./S.json", "controlClassValues": {"a": {"attributes": {"TextColor": {"color": "#fff"}}, "themedResources": {}}}}
+
+
+def test_theme_css_text():
+    css = fm.theme_css_text({"name": "D", "classes": {}, "css": ".x { color: red; }", "activate": False}, "b1")
+    assert css.startswith("/* Theme D") and ".x { color: red; }" in css and "Version history" in css
+
+
+def test_house_theme_is_valid_against_schema_shape():
+    t = fm.house_theme(load_house("te2000"))
+    assert t["name"] == "Transflo-Dark" and {"tf-page", "tf-card", "tf-button", "tf-accent"} <= set(t["classes"])
+    _, problems = fm.check_theme(t, None)
+    assert problems == []
+
+
+# ---------------------------------------------------------------------------------------- framework control
+
+@pytest.mark.parametrize("prop,attr", [("Value", "data-tchmi-value"), ("MaxFps", "data-tchmi-max-fps"), ("Show3D", "data-tchmi-show3-d")])
+def test_property_attribute(prop, attr):
+    assert fm.property_attribute(prop) == attr
+
+
+def gauge(**kw):
+    spec = {"name": "DosingGauge", "attributes": [{"name": "Value", "type": "REAL", "default": 0}, {"name": "Label", "type": "String"}],
+            "events": ["onValueChanged"], "functions": ["resetView"]}
+    spec.update(kw)
+    return spec
+
+
+def test_check_control_clean(db):
+    c, problems = fm.check_control(gauge(), db)
+    assert problems == []
+    assert c["namespace"] == "TcHmi.Controls.Transflo" and c["base"] == "TcHmi.Controls.System.TcHmiControl"
+    assert [a["attribute"] for a in c["attributes"]] == ["data-tchmi-value", "data-tchmi-label"]
+    assert c["attributes"][0]["type"] == "tchmi:general#/definitions/REAL" and c["events"] == [{"name": ".onValueChanged", "description": ""}]
+    assert c["dir"] == "DosingGauge" and (c["width"], c["height"]) == (150, 100)
+
+
+@pytest.mark.parametrize("kw,fragment", [
+    ({"name": "dosingGauge"}, "capital letter"),
+    ({"namespace": "Transflo"}, "namespace"),
+    ({"base": "NoSuchControl"}, "base"),
+    ({"attributes": [{"name": "value", "type": "REAL"}]}, "property name"),
+    ({"attributes": [{"name": "Value", "type": "Banana"}]}, "not a general type"),
+    ({"attributes": [{"name": "Value", "type": "REAL", "default": "high"}]}, "default does not fit"),
+    ({"attributes": [{"name": "Value", "type": "REAL"}, {"name": "Value", "type": "REAL"}]}, "given twice"),
+    ({"attributes": [{"name": "BackgroundColor", "type": "String"}]}, "already an attribute of the base"),
+    ({"attributes": [{"name": "Value", "type": "REAL", "unit": "mm"}]}, "unknown key"),
+    ({"events": ["valueChanged"]}, "event name"),
+    ({"functions": ["Reset"]}, "function name"),
+    ({"width": 0}, "width"),
+    ({"colour": "red"}, "unknown key"),
+])
+def test_check_control_rejects(db, kw, fragment):
+    c, problems = fm.check_control(gauge(**kw), db)
+    assert c is None and any(fragment in p for p in problems), problems
+
+
+def test_control_files_set_and_contents(db):
+    c, _ = fm.check_control(gauge(), db)
+    files = fm.control_files(c, "b1")
+    assert set(files) == {"Description.json", "Schema/Types.Schema.json", "Template.html", "Style.css", "DosingGauge.js", "Icons/16x16.png"}
+    d = json.loads(files["Description.json"])
+    assert d["$schema"] == "../.hmiframework/Schema/ControlDescription.Schema.json" and d["apiVersion"] == 1
+    assert d["name"] == "DosingGauge" and d["namespace"] == "TcHmi.Controls.Transflo" and d["template"] == "Template.html"
+    assert d["dependencyFiles"][0] == {"name": "DosingGauge.js", "type": "EsModule", "description": "Contains all the main logic."}
+    a = d["attributes"][0]
+    assert (a["name"], a["propertyName"], a["propertySetterName"], a["propertyGetterName"]) == ("data-tchmi-value", "Value", "setValue", "getValue")
+    assert a["defaultValueInternal"] == 0 and d["events"][0]["name"] == ".onValueChanged" and d["functions"][0]["name"] == "resetView"
+    t = json.loads(files["Schema/Types.Schema.json"])
+    assert t["definitions"]["TcHmi.Controls.Transflo.DosingGauge"]["frameworkInstanceOf"] == "TcHmi.Controls.System.TcHmiControl"
+    assert 'class="TcHmi_Controls_Transflo_DosingGauge-Template tchmi-box"' in files["Template.html"]
+    assert ".TcHmi_Controls_Transflo_DosingGauge {" in files["Style.css"]
+
+
+def test_control_script(db):
+    c, _ = fm.check_control(gauge(), db)
+    js = fm.control_script(c, "b1")
+    assert "export class DosingGauge extends TcHmi.Controls.System.TcHmiControl {" in js
+    assert "TcHmi.Controls.registerEx('DosingGauge', 'TcHmi.Controls.Transflo', DosingGauge);" in js
+    assert "setValue(valueNew) {" in js and "TcHmi.ValueConverter.toNumber(valueNew, 0)" in js
+    assert "TcHmi.ValueConverter.toString(valueNew, null)" in js and "getLabel() {" in js
+    assert "propertyName: 'Value'" in js and "resetView() {" in js and "NOT built" in js
+    assert fm.balanced(js)
+
+
+def test_icon_png_is_valid():
+    png = fm.icon_png()
+    assert png.startswith(b"\x89PNG\r\n\x1a\n")
+    w, h = struct.unpack(">II", png[16:24])
+    assert (w, h) == (16, 16)
+    length = struct.unpack(">I", png[8:12])[0]
+    assert zlib.crc32(png[12:16 + length]) & 0xFFFFFFFF == struct.unpack(">I", png[16 + length:20 + length])[0]
+
+
+# ------------------------------------------------------------------------------------------- config edits
+
+def test_add_language():
+    cfg = {}
+    assert fm.add_language(cfg, "de", "Localization/de.localization") is True
+    assert fm.add_language(cfg, "de", "X") is False and cfg == {"languages": {"de": "Localization/de.localization"}}
+
+
+def test_add_dependency_once():
+    cfg = {"dependencyFiles": [{"name": "A.js", "type": "JavaScript"}]}
+    assert fm.add_dependency(cfg, "a.JS") is False
+    assert fm.add_dependency(cfg, "B.js") is True and cfg["dependencyFiles"][1] == {"name": "B.js", "description": "", "type": "EsModule"}
+
+
+def test_add_theme_and_activate():
+    cfg = {"activeTheme": "Base"}
+    assert fm.add_theme(cfg, "Dark", "Themes/Dark/Dark.theme", "Themes/Dark/DarkStyle.css", False) is True
+    assert cfg["themes"]["Dark"]["resources"][0] == {"name": "Themes/Dark/Dark.theme", "description": "", "type": "ThemedValues"}
+    assert cfg["themes"]["Dark"]["resources"][1]["type"] == "Stylesheet" and cfg["activeTheme"] == "Base"
+    assert fm.add_theme(cfg, "Dark", "x", "y", False) is False
+    assert fm.add_theme(cfg, "Dark", "x", "y", True) is True and cfg["activeTheme"] == "Dark"
+
+
+def test_add_manifest_control_once():
+    man = {"modules": [{"type": "Control", "basePath": "./Gauge/", "descriptionFile": "Description.json"}]}
+    assert fm.add_manifest_control(man, "gauge") is False
+    assert fm.add_manifest_control(man, "Other") is True
+    assert man["modules"][1] == {"type": "Control", "basePath": "./Other", "descriptionFile": "Description.json", "toolboxCategory": ""}
+
+
+# ------------------------------------------------------------------------------------ project file helper
+
+def test_add_content_entries_extra_child_elements():
+    new, added = add_content_entries(HMIPROJ, [("CodeBehindA.ts", None, {"IncludeAs": "JavascriptModule"})])
+    assert added == ["CodeBehindA.ts"]
+    assert ('    <Content Include="CodeBehindA.ts">\r\n      <SubType>Content</SubType>\r\n'
+            '      <IncludeAs>JavascriptModule</IncludeAs>\r\n    </Content>') in new
+
+
+def test_add_content_entries_two_and_three_item_entries_mix():
+    new, added = add_content_entries(HMIPROJ, [("A.content", None), ("B.ts", None, None), ("C.ts", None, {})])
+    assert added == ["A.content", "B.ts", "C.ts"] and "IncludeAs" not in new
+
+
+# ------------------------------------------------------------------------------------- engine: localisation
+
+def test_engine_bundle_without_pages_is_allowed(db, hmi):
+    pl = engine.plan(bundle(localization={"de": {"A": "a"}}), hmi, db)
+    assert pl["ok"] and [o.path for o in pl["outputs"]] == ["Localization/de.localization"]
+
+
+def test_engine_empty_bundle_rejected(db, hmi):
+    with pytest.raises(engine.BundleError, match="nothing to create"):
+        engine.plan(bundle(), hmi, db)
+
+
+def test_engine_section_problems_reject_the_bundle(db, hmi):
+    with pytest.raises(engine.BundleError) as e:
+        engine.plan(bundle(localization={"english": {"A": "a"}}, theme={"name": "Dark", "classes": {}}), hmi, db)
+    assert any("not a locale" in p for p in e.value.problems) and any("theme.classes" in p for p in e.value.problems)
+
+
+def test_engine_localization_create_and_update(db, hmi):
+    pl = engine.plan(bundle(localization={"en": {"OPEN": "Open", "CLOSE": "Close"}, "de": {"OPEN": "Offen"}}), hmi, db)
+    out = {o.path: o for o in pl["outputs"]}
+    assert out["Localization/en.localization"].action == "update" and out["Localization/de.localization"].action == "create"
+    en = json.loads(out["Localization/en.localization"].text)
+    assert en["localizedText"] == {"OLD": "Old", "OPEN": "Opened", "CLOSE": "Close"}
+    de = json.loads(out["Localization/de.localization"].text)
+    assert de["$schema"].startswith("./../Packages/Beckhoff.TwinCAT.HMI.Framework.14.7.23/") and de["locale"] == "de"
+    assert any(f.rule == "LOC" and "Opened" in f.message for f in pl["findings"])
+    assert pl["registration"]["config"] == [{"path": "Properties/tchmiconfig.json", "changes": ["languages: de -> Localization/de.localization"]}]
+
+
+def test_engine_localization_unchanged_when_nothing_new(db, hmi):
+    pl = engine.plan(bundle(localization={"en": {"OLD": "Old"}}), hmi, db)
+    assert pl["outputs"][0].action == "unchanged" and pl["registration"]["config"] == []
+
+
+def test_engine_update_needs_no_overwrite_and_keeps_bak(db, hmi):
+    pl = engine.plan(bundle(localization={"en": {"NEW": "New"}}), hmi, db)
+    res = engine.apply(pl)
+    assert res["written"] == ["Localization/en.localization"] and "Localization/en.localization.bak" in res["backups"]
+    assert json.loads((hmi / "Localization/en.localization").read_text(encoding="utf-8"))["localizedText"]["NEW"] == "New"
+
+
+def test_engine_loc_check_against_language_files(db, hmi):
+    pl = engine.plan(bundle([page(button(text="%l%OPEN%/l%"), button("btn_B", text="%l%MISSING%/l%"))]), hmi, db)
+    loc = [f for f in pl["findings"] if f.rule == "LOC"]
+    assert len(loc) == 1 and "MISSING" in loc[0].message and "en" in loc[0].message
+
+
+def test_engine_loc_check_without_any_language(db, hmi):
+    (hmi / "Properties/tchmiconfig.json").write_text(json.dumps({"languages": {}}), encoding="utf-8")
+    pl = engine.plan(bundle([page(button(text="%l%OPEN%/l%"))]), hmi, db)
+    assert any(f.rule == "LOC" and "no language file" in f.message for f in pl["findings"])
+
+
+def test_engine_loc_keys_from_bundle_count(db, hmi):
+    pl = engine.plan(bundle([page(button(text="%l%NEWKEY%/l%"))], localization={"en": {"NEWKEY": "x"}}), hmi, db)
+    assert not [f for f in pl["findings"] if f.rule == "LOC"]
+
+
+def test_engine_unreadable_language_file_is_a_problem(db, hmi):
+    (hmi / "Localization/en.localization").write_text("{broken", encoding="utf-8")
+    pl = engine.plan(bundle(localization={"en": {"A": "a"}}), hmi, db)
+    assert not pl["ok"] and "not a language file" in pl["problems"][0]
+
+
+# -------------------------------------------------------------------------------------- engine: code-behind
+
+def test_engine_code_behind_output_and_registration(db, hmi):
+    cb = [{"file_name": "CodeBehindA.ts", "handlers": [{"event": "btn_Reset.onPressed", "body": "x();"}]}]
+    pl = engine.plan(bundle([page(button())], code_behind=cb), hmi, db)
+    assert pl["ok"]
+    o = [o for o in pl["outputs"] if o.kind == "code-behind"][0]
+    assert o.path == "CodeBehindA.ts" and o.extra == {"IncludeAs": "JavascriptModule"}
+    assert {"path": "CodeBehindA.ts", "depends_on": None, "extra": {"IncludeAs": "JavascriptModule"}} in pl["registration"]["missing"]
+    assert pl["registration"]["config"][0]["changes"] == ["dependencyFiles: CodeBehindA.js (EsModule)"]
+
+
+def test_engine_code_behind_unknown_event_is_error(db, hmi):
+    cb = [{"file_name": "A.ts", "handlers": [{"event": "btn_Reset.onNope", "body": ""}]}]
+    pl = engine.plan(bundle([page(button())], code_behind=cb), hmi, db)
+    assert not pl["ok"] and any(f.rule == "CODE" and f.level == "ERROR" and ".onNope" in f.message for f in pl["findings"])
+
+
+def test_engine_code_behind_unknown_id_is_warning(db, hmi):
+    cb = [{"file_name": "A.ts", "handlers": [{"event": "nobody.onPressed", "body": ""}]}]
+    pl = engine.plan(bundle(code_behind=cb), hmi, db)
+    assert pl["ok"] and any(f.rule == "CODE" and f.level == "WARN" for f in pl["findings"])
+
+
+def test_engine_code_behind_bad_framework_event(db, hmi):
+    cb = [{"file_name": "A.ts", "handlers": [{"event": "onBoot", "body": ""}]}]
+    pl = engine.plan(bundle(code_behind=cb), hmi, db)
+    assert not pl["ok"]
+
+
+def test_engine_code_behind_id_in_project_page(db, hmi):
+    (hmi / "Desktop.view").write_text(
+        '<div id="Desktop" data-tchmi-type="TcHmi.Controls.System.TcHmiView">\n'
+        f'<div id="dsk_Btn" data-tchmi-type="{BTN}"></div>\n</div>', encoding="utf-8")
+    cb = [{"file_name": "A.js", "handlers": [{"event": "dsk_Btn.onStateChanged", "body": ""}]}]
+    pl = engine.plan(bundle(code_behind=cb), hmi, db)
+    assert pl["ok"] and not [f for f in pl["findings"] if f.rule == "CODE"]
+    assert pl["registration"]["config"][0]["changes"] == ["dependencyFiles: A.js (EsModule)"]
+
+
+def test_engine_code_behind_dir_must_stay_inside(db, hmi):
+    with pytest.raises(engine.BundleError, match="inside the HMI project"):
+        engine.plan(bundle(code_behind=[{"dir": "../x", "file_name": "A.ts", "handlers": [{"event": "onInitialized"}]}]), hmi, db)
+
+
+# ------------------------------------------------------------------------------------------- engine: theme
+
+def test_engine_theme_outputs_config_and_class_use(db, hmi):
+    theme = {"name": "Dark", "activate": True, "classes": {"tf-card": {"BackgroundColor": {"color": "#111111"}},
+                                                           "tf-unused": {"BackgroundColor": {"color": "#222222"}}}}
+    pl = engine.plan(bundle([page(button(**{"class-names": ["tf-card"]}))], theme=theme), hmi, db)
+    paths = {o.path: o.kind for o in pl["outputs"]}
+    assert paths["Themes/Dark/Dark.theme"] == "theme" and paths["Themes/Dark/DarkStyle.css"] == "theme-css"
+    assert pl["registration"]["config"][0]["changes"] == ["themes: Dark (active theme)"]
+    unused = [f for f in pl["findings"] if f.rule == "THEME"]
+    assert len(unused) == 1 and unused[0].control == "tf-unused"
+
+
+# -------------------------------------------------------------------------------------- engine: no config
+
+def test_engine_missing_config_is_a_warning(db, hmi):
+    (hmi / "Properties/tchmiconfig.json").unlink()
+    pl = engine.plan(bundle(localization={"de": {"A": "a"}}), hmi, db)
+    assert pl["ok"] and any(f.rule == "CONFIG" for f in pl["findings"]) and pl["registration"]["config"] == []
+
+
+# ------------------------------------------------------------------------------------------ engine: apply
+
+def test_engine_apply_register_writes_config_keeps_bom_and_crlf(db, hmi):
+    cb = [{"file_name": "A.ts", "handlers": [{"event": "onInitialized", "body": ""}]}]
+    pl = engine.plan(bundle(localization={"de": {"A": "a"}}, code_behind=cb), hmi, db)
+    lines = []
+    res = engine.apply(pl, register=True, progress=lines.append)
+    raw = (hmi / "Properties/tchmiconfig.json").read_bytes()
+    assert raw.startswith(b"\xef\xbb\xbf") and b"\r\n" in raw and b"\n" not in raw.replace(b"\r\n", b"")
+    cfg = json.loads(raw.decode("utf-8-sig"))
+    assert cfg["languages"]["de"] == "Localization/de.localization" and cfg["dependencyFiles"][-1]["name"] == "A.js"
+    assert "Properties/tchmiconfig.json.bak" in res["backups"] and res["config_changed"] == ["Properties/tchmiconfig.json"]
+    proj = (hmi / "Hmi.hmiproj").read_text(encoding="utf-8")
+    assert "<IncludeAs>JavascriptModule</IncludeAs>" in proj and "a.ts" in registered_files(proj)
+    assert any("config" in x for x in lines) and res["not_in_project_file"] == []
+
+
+def test_engine_apply_without_register_leaves_config(db, hmi):
+    before = (hmi / "Properties/tchmiconfig.json").read_bytes()
+    pl = engine.plan(bundle(localization={"de": {"A": "a"}}), hmi, db)
+    res = engine.apply(pl)
+    assert (hmi / "Properties/tchmiconfig.json").read_bytes() == before
+    assert res["config_changed"] == [] and res["config_not_changed"] == ["Properties/tchmiconfig.json"]
+
+
+# ---------------------------------------------------------------------------------------- engine: controls
+
+def test_engine_controls_need_framework_project(db, hmi):
+    pl = engine.plan(bundle(controls=[gauge()]), hmi, db)
+    assert not pl["ok"] and ".hmiextproj" in pl["problems"][0]
+
+
+def test_engine_controls_plan_and_apply(db, ext):
+    pl = engine.plan(bundle(controls=[gauge()]), ext, db)
+    assert pl["ok"]
+    assert sorted(o.path for o in pl["outputs"]) == sorted(f"DosingGauge/{x}" for x in
+           ("Description.json", "Schema/Types.Schema.json", "Template.html", "Style.css", "DosingGauge.js", "Icons/16x16.png"))
+    assert all(o.framework for o in pl["outputs"]) and pl["registration"]["missing"] == []
+    fw = pl["registration"]["framework"]
+    assert fw["project_file"] == "Ext.hmiextproj" and len(fw["missing"]) == 6
+    assert pl["registration"]["config"] == [{"path": "Manifest.json", "changes": ["modules: Control ./DosingGauge"]}]
+    icon = [o for o in pl["outputs"] if o.path.endswith(".png")][0]
+    assert icon.data == fm.icon_png() and "text" not in icon.public()
+    res = engine.apply(pl, register=True)
+    assert (ext / "DosingGauge/Icons/16x16.png").read_bytes() == fm.icon_png()
+    man = json.loads((ext / "Manifest.json").read_text(encoding="utf-8"))
+    assert man["modules"][0]["type"] == "Language" and man["modules"][1]["basePath"] == "./DosingGauge"
+    listed = registered_files((ext / "Ext.hmiextproj").read_text(encoding="utf-8"))
+    assert "dosinggauge/description.json" in listed and "dosinggauge/icons/16x16.png" in listed
+    assert res["not_in_project_file"] == []
+
+
+def test_engine_controls_second_plan_is_unchanged(db, ext):
+    engine.apply(engine.plan(bundle(controls=[gauge()]), ext, db), register=True)
+    pl = engine.plan(bundle(controls=[gauge()]), ext, db)
+    assert {o.action for o in pl["outputs"]} == {"unchanged"}
+    assert pl["registration"]["framework"]["missing"] == [] and pl["registration"]["config"] == []
+
+
+def test_engine_controls_twice_rejected(db, ext):
+    with pytest.raises(engine.BundleError, match="given twice"):
+        engine.plan(bundle(controls=[gauge(), gauge()]), ext, db)
+
+
+# ------------------------------------------------------------------------- branch coverage of formats.py
+# Every remaining branch of formats.py, so the CI gate (100 % lines and branches of formats.py) holds.
+
+def test_check_localization_non_string_locale_and_partial_clean():
+    loc, problems = fm.check_localization({5: {"A": "a"}, "en": {"A": "a", "B C": "x"}})
+    assert loc == {"en": {"A": "a"}} and len(problems) == 2 and "'5' is not a locale" in problems[0]
+
+
+def test_balanced_more_cases():
+    assert fm.balanced("f() // trailing comment without newline")
+    assert fm.balanced('f("a\\"b(")')
+    assert fm.balanced("")
+    assert not fm.balanced("(")
+
+
+def test_code_behind_text_keeps_blank_lines_without_indent():
+    items, _ = fm.check_code_behind([{"file_name": "A.js", "handlers": [{"event": "b.onPressed", "body": "\na();\n\nb();\n"}]}])
+    text = fm.code_behind_text(items[0], "b1")
+    assert "    a();\n\n    b();\n});" in text
+
+
+def test_code_behind_explicit_once_false_for_initialized():
+    items, _ = fm.check_code_behind([{"file_name": "A.js", "handlers": [{"event": " onInitialized ", "body": "", "once": False}]}])
+    assert items[0]["handlers"][0] == {"event": "onInitialized", "body": "", "once": False}
+    assert "e.destroy()" not in fm.code_behind_text(items[0], "b1")
+
+
+def test_code_behind_import_lists_only_used_api():
+    items, _ = fm.check_code_behind([{"file_name": "A.ts", "handlers": [{"event": "b.onPressed", "body": "Symbol.x; Server.y; Logger.z;"}]}])
+    assert "import { EventProvider, Server, Symbol }" in fm.code_behind_text(items[0], "b1")
+
+
+def test_check_theme_non_string_keys(db):
+    _, problems = fm.check_theme({"name": "Dark", "classes": {5: {"BackgroundColor": {"color": "#000"}}}}, db)
+    assert "class name 5" in problems[0]
+    _, problems = fm.check_theme({"name": "Dark", "classes": {"a": {5: 1}}}, db)
+    assert "'5' must be a property name" in problems[0]
+
+
+def test_check_theme_without_db_skips_property_check():
+    theme, problems = fm.check_theme({"name": "Dark", "classes": {"a": {"AnythingGoes": 1}}, "css": ".a{}", "activate": 1}, None)
+    assert problems == [] and theme["activate"] is True and theme["css"] == ".a{}"
+
+
+def test_check_theme_collects_several_problems(db):
+    theme, problems = fm.check_theme({"name": 5, "classes": "x", "css": 1, "extra": 0}, db)
+    assert theme is None and len(problems) == 4
+
+
+def test_theme_text_without_schema_and_css_without_body():
+    t = {"name": "D", "classes": {"a": {"TextColor": {"color": "#fff"}}}, "css": "   ", "activate": False}
+    assert "$schema" not in json.loads(fm.theme_text(t, None))
+    assert fm.theme_css_text(t, "b1").endswith("generated */\n")
+
+
+def test_check_control_not_an_object():
+    assert fm.check_control("Gauge", None) == (None, ["a control spec must be an object"])
+
+
+def test_check_control_without_db_keeps_base_as_given():
+    c, problems = fm.check_control(gauge(base="My.Base", attributes=[{"name": "Value", "type": "REAL", "default": "x"}]), None)
+    assert problems == [] and c["base"] == "My.Base" and c["attributes"][0]["default"] == "x"
+
+
+def test_check_control_full_options(db):
+    spec = gauge(namespace="TcHmi.Controls.Plant", description="d", display_name="Gauge", width=300, height=200, dir="GaugeDir",
+                 attributes=[{"name": "Open", "type": "BOOL", "default": True, "description": "x", "category": "State", "bindable": False},
+                             {"name": "Fill", "type": "Color"},
+                             {"name": "Raw", "type": "tchmi:general#/definitions/Any"}],
+                 events=[{"name": ".onOpened", "description": "opened"}], functions=[{"name": "reset", "description": "r"}])
+    c, problems = fm.check_control(spec, db)
+    assert problems == []
+    assert c["attributes"][0] == {"property": "Open", "attribute": "data-tchmi-open", "type": "tchmi:general#/definitions/BOOL", "default": True,
+                                  "description": "x", "category": "State", "bindable": False}
+    assert c["attributes"][1]["type"] == "tchmi:framework#/definitions/Color" and c["attributes"][1]["category"] == "Common"
+    assert c["attributes"][2]["type"] == "tchmi:general#/definitions/Any"
+    assert c["events"] == [{"name": ".onOpened", "description": "opened"}] and c["functions"] == [{"name": "reset", "description": "r"}]
+    assert (c["width"], c["height"], c["dir"], c["display_name"], c["description"]) == (300, 200, "GaugeDir", "Gauge", "d")
+
+
+@pytest.mark.parametrize("kw,fragment", [
+    ({"attributes": ["Value"]}, "property name"),
+    ({"attributes": [{"type": "REAL"}]}, "property name"),
+    ({"events": [{"description": "no name"}]}, "event name"),
+    ({"functions": [{"description": "no name"}]}, "function name"),
+    ({"height": 4001}, "height"),
+    ({"width": 2.5}, "width"),
+])
+def test_check_control_rejects_more(db, kw, fragment):
+    c, problems = fm.check_control(gauge(**kw), db)
+    assert c is None and any(fragment in p for p in problems), problems
+
+
+def test_type_ref_paths(db):
+    assert fm._type_ref(" tchmi:framework#/definitions/X ", None) == "tchmi:framework#/definitions/X"
+    assert fm._type_ref("real", None) == "tchmi:general#/definitions/REAL"
+    assert fm._type_ref("Color", None) is None
+    assert fm._type_ref("color", db) == "tchmi:framework#/definitions/Color"
+    assert fm._type_ref("NoSuchType", db) is None
+
+
+def test_control_script_converters_for_each_type_kind(db):
+    c, _ = fm.check_control(gauge(attributes=[{"name": "Open", "type": "Boolean", "default": False}, {"name": "Flag", "type": "BOOL"},
+                                              {"name": "Fill", "type": "Color"}, {"name": "Raw", "type": "Object", "default": {}}]), db)
+    js = fm.control_script(c, "b1")
+    assert "TcHmi.ValueConverter.toBoolean(valueNew, false)" in js and "TcHmi.ValueConverter.toBoolean(valueNew, null)" in js
+    assert "(valueNew === null || valueNew === undefined ? null : valueNew)" in js
+    assert "(valueNew === null || valueNew === undefined ? {} : valueNew)" in js
+
+
+def test_control_without_attributes_events_functions(db):
+    c, _ = fm.check_control({"name": "Plain"}, db)
+    files = fm.control_files(c, "b1")
+    d = json.loads(files["Description.json"])
+    assert d["attributes"] == [] and d["events"] == [] and d["functions"] == []
+    assert "export class Plain" in files["Plain.js"] and fm.balanced(files["Plain.js"])
+
+
+def test_add_theme_activate_when_already_active():
+    cfg = {"themes": {"Dark": {}}, "activeTheme": "Dark"}
+    assert fm.add_theme(cfg, "Dark", "x", "y", True) is False
+
+
+def test_add_manifest_control_skips_other_module_types():
+    man = {"modules": [{"type": "Language", "basePath": "./Gauge"}, "junk"]}
+    assert fm.add_manifest_control(man, "./Gauge/") is True and man["modules"][-1]["basePath"] == "./Gauge"
+
+
+def test_add_dependency_ignores_non_objects():
+    cfg = {"dependencyFiles": ["A.js"]}
+    assert fm.add_dependency(cfg, "A.js") is True

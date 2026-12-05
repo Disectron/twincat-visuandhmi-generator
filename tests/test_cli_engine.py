@@ -142,3 +142,24 @@ def test_examples_fetch_without_git(env, capsys, monkeypatch):
     monkeypatch.setattr(corpus.shutil, "which", lambda name: None)
     assert cli.main(["examples-fetch", str(env["tmp"] / "ex")]) == 1
     assert "git was not found" in capsys.readouterr().err
+
+
+
+def test_tf1800_map_and_probe_commands(env, capsys):
+    from test_tf1800 import element, member, visu
+    from twincat_visu_mcp.tf1800 import members
+    f = env["tmp"] / "Probe.TcVIS"
+    f.write_text(visu([element("GenElemInst_1", "VisuFbElemSimple", "Rectangle",
+                               [member(members.member_id("m_StaticPosition.iX"), "111"), member(9, '"PROBE_TEXT"')])]), encoding="utf-8")
+    assert cli.main(["tf1800-map"]) == 0
+    assert "PROBE 0" in capsys.readouterr().out
+    assert cli.main(["tf1800-probe", str(f), "--sheet", "rectangle"]) == 0
+    out = capsys.readouterr().out
+    assert "[1/3]" in out and "found     Position > X" in out and "nothing stored" in out and not members.user_map_path().exists()
+    assert cli.main(["tf1800-probe", str(f), "--sheet", "rectangle", "--save"]) == 0
+    assert "2 member id(s) stored as PROBE" in capsys.readouterr().out
+    assert cli.main(["tf1800-map"]) == 0
+    assert "PROBE 2" in capsys.readouterr().out
+    assert cli.main(["tf1800-probe", str(f), "--sheet", "nope"]) == 1
+    assert cli.main(["tf1800-probe", str(f), "--sheet", "button"]) == 1
+    assert "give identifier" in capsys.readouterr().err

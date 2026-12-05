@@ -6,8 +6,8 @@ of <o> objects, <v> values, <l> lists and <d> dictionaries. Every visual element
     VisualElementName       the element kind as the toolbox names it
     VisualElementIdentifier e.g. "GenElemInst_2"
     VisualElemMemberList    the element's properties as (Id, Value) pairs
-The property Id is a number, not a name. Which number means "X", "Width" or "Text" is not written in the file,
-and the ids are not a plain CRC32 / Adler32 / FNV-1a / MD5 of the obvious property names (tried). So:
+The property Id is a number, not a name: the CRC-32 of the property's path in the element's function block
+(found later, see members.py; the first attempt hashed the names shown in the editor, which are not those paths). So:
 
   * this module READS what is self-describing: element types, names, texts and variable expressions (string
     values), colours (unsigned 32-bit values), numbers, and the raw (Id, Value) pairs;
@@ -18,6 +18,9 @@ and the ids are not a plain CRC32 / Adler32 / FNV-1a / MD5 of the obvious proper
 
 Version history
   1.0  2026-12-05  First version: parse, find, diff. Replaces the "planned, on hold" placeholder.
+  1.1  2026-12-05  Members whose value is a structure are read too: kind "node" (a type-node tree), "style_colour"
+                   (a named colour of the visualisation style) or "object". The member id
+                   is the CRC-32 of the property path: see members.py.
 """
 
 from __future__ import annotations
@@ -76,6 +79,17 @@ def _members(o: ET.Element) -> list[dict[str, Any]]:
         for lst in ml.findall("l"):
             for m in lst.findall("o"):
                 mid, val = None, None
+                for o in m.findall("o"):
+                    if o.get("n") == "Value":
+                        # a structured value: a type-node tree (see members.decode_type_nodes), a named style colour
+                        # (a colour taken from the visualisation style), or another object
+                        texts = {x.get("n"): (x.text or "").strip().strip('"') for x in o.findall("v")}
+                        if "TypeNodeName" in texts:
+                            val = {"kind": "node", "value": texts["TypeNodeName"], "raw": texts["TypeNodeName"], "type": o.get("t", "")}
+                        elif o.get("t") == "NamedStyleColor":
+                            val = {"kind": "style_colour", "value": texts.get("CanonicalName", ""), "raw": texts.get("CanonicalName", ""), "type": "NamedStyleColor"}
+                        else:
+                            val = {"kind": "object", "value": "", "raw": "", "type": o.get("t", "")}
                 for v in m.findall("v"):
                     if v.get("n") == "Id":
                         mid = _value(v)["value"]

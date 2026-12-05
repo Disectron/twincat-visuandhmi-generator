@@ -4,7 +4,8 @@ MCP server for TwinCAT **visualisation** work.
 
 * **TE2000 / TF2000 HMI** (built for TE2000 1.14): builds and checks `.content`, `.view` and `.usercontrol`
   files, searches real pages for examples, keeps a pattern library, checks design rules.
-* **TF1800 PLC HMI** (`.TcVIS`): reads, searches and diffs. It does not write `.TcVIS` files (see Known limits).
+* **TF1800 PLC HMI** (`.TcVIS`): reads, searches and diffs, and names members through a member map
+  (member id = CRC-32 of the property path). It does not write `.TcVIS` files yet; `ROADMAP.md` has the plan.
 * **Scene3d**, a 3D framework control of our own, is in `controls/` (see `controls/README.md`).
 
 Python 3.10+, stdio transport, works with MCP Python SDK 1.x and 2.x.
@@ -29,16 +30,28 @@ every control and property against the catalogue and writes the file the way the
 
     { "name": "dosing-valves",
       "files": [ { "dir": "UserControls", "spec": { "file_name": "DosingValve.usercontrol", "parameters": [...], ... } },
-                 { "dir": "Pages",        "spec": { "file_name": "Valves.content", ... } } ] }
+                 { "dir": "Pages",        "spec": { "file_name": "Valves.content", ... } } ],
+      "localization": { "en": { "VALVE_OPEN": "Open" }, "de": { "VALVE_OPEN": "Offen" } },
+      "code_behind":  [ { "file_name": "CodeBehindValves.ts", "handlers": [ { "event": "btn_Reset.onPressed", "body": "..." } ] } ],
+      "theme":        { "name": "Transflo-Dark", "classes": { "tf-card": { "BackgroundColor": { "color": "#28282f" } } } },
+      "controls":     [ { "name": "DosingGauge", "attributes": [ { "name": "Value", "type": "REAL", "default": 0 } ] } ] }
+
+Every section is optional; the bundle must create something.
 
 It checks the whole bundle together (ids across files and the project, parameters set on a user-control host
-against the user control, targets of regions and hosts) and then writes all files or none:
+against the user control, targets of regions and hosts, `%l%KEY%/l%` against the language files, code-behind
+events against the schema and the control ids, theme properties against their types) and then writes all files
+or none:
 
 | Output | When |
 |---|---|
 | `X.content`, `X.view` | one per spec |
 | `X.usercontrol` **and** `X.usercontrol.json` | a user control is two files; the JSON holds its parameters |
-| entries in the `.hmiproj` | only with `register_in_project=true` / `--register` |
+| `Localization/<locale>.localization` | `localization`; keys are added to an existing file, a different existing text is kept and reported |
+| `<Name>.ts` / `.js` code-behind ES module | `code_behind`; the handler bodies are not compiled here |
+| `Themes/<Name>/<Name>.theme` + `<Name>Style.css` | `theme`; `te2000_house_theme` returns the house palette as a theme section |
+| `<Name>/Description.json`, `Template.html`, `Style.css`, `<Name>.js`, `Schema/Types.Schema.json`, `Icons/16x16.png` | `controls`; needs a framework project (`.hmiextproj`); not yet built in TcXaeShell |
+| entries in the `.hmiproj` / `.hmiextproj`, in `Properties/tchmiconfig.json` (languages, dependencyFiles, themes) and in `Manifest.json` (modules) | only with `register_in_project=true` / `--register` |
 
 Replaced files and a changed project file get a `.bak` copy. A second run with the same bundle changes nothing.
 The engine writes HMI files only; nothing on the PLC side. Its plan lists every PLC symbol the pages bind to.
@@ -46,6 +59,25 @@ The engine writes HMI files only; nothing on the PLC side. Its plan lists every 
 **Not yet tried on a Designer:** changing the `.hmiproj` from outside. The entry form is copied from
 Designer-written project files, the insertion is unit-tested, but TcXaeShell has not loaded such a file yet.
 It is off by default. Close the project (or reload it when asked) and keep the `.bak` until it has loaded once.
+
+## Install as a Claude Code plugin (marketplace)
+
+The repository is also a plugin marketplace (`.claude-plugin/marketplace.json`, marketplace name
+`disectron-hmi`) holding one plugin, `twincat-visu` (`.claude-plugin/plugin.json`):
+
+    claude plugin marketplace add Disectron/twincat-visuandhmi-generator
+    claude plugin install twincat-visu@disectron-hmi
+
+When the plugin is enabled, Claude Code asks for four settings (later: `/config`): the Python command, the allowed
+HMI project folders (`;`-separated), the data folder and, optionally, the example-repositories folder. The plugin
+starts `plugin/launch.py`, which installs the server's two dependencies (`mcp`, `pydantic`) once with
+`pip install --target` into the plugin's data folder: no virtual environment, nothing installed into the Python
+itself. The first start therefore needs internet and takes longer.
+
+A private repository works when git on the PC can clone it (Git Credential Manager or `gh auth login`).
+Remove a server registered earlier with `claude mcp add` first (`claude mcp remove twincat-visu --scope user`),
+or the tools appear twice. Updates: `claude plugin marketplace update disectron-hmi`; the plugin version is the
+`version` in `plugin.json`, kept equal to the package version by a unit test.
 
 ## Install from GitHub (Claude Code, Windows)
 
@@ -117,6 +149,7 @@ are Zero-Clause BSD and free to copy.
 | `te2000_lint_files` | no | schema-driven check of existing pages |
 | `te2000_build_page` | only with `write=true` | one spec -> one page (a user control also gets its parameter file) |
 | `te2000_apply_bundle` | only with `write=true` | the engine: one bundle -> every file, checked together, all or nothing |
+| `te2000_house_theme` | no | the house palette as a `theme` section for a bundle |
 | `te2000_binding_manifest` | no | every binding expression in the given pages |
 | `te2000_examples_status` | no | example sources: pages, controls, control types |
 | `te2000_find_examples` | no | controls by type, by attribute they set, by text in values / JSON; with licence |
@@ -124,7 +157,9 @@ are Zero-Clause BSD and free to copy.
 | `te2000_pattern_list` / `te2000_pattern_get` | no | named reusable pieces: Beckhoff pages, house patterns, your own |
 | `te2000_pattern_save` | data dir only | save a spec / bundle as a user pattern (unverified until a human marks it) |
 | `te2000_design_check` | no | house design rules in three profiles |
-| `tf1800_scan_files` / `tf1800_find_elements` / `tf1800_diff_files` | no | read, search and diff `.TcVIS` files |
+| `tf1800_scan_files` / `tf1800_find_elements` / `tf1800_diff_files` | no | read, search and diff `.TcVIS` files; known members are named |
+| `tf1800_member_map` | no | what is known about a member id or property path, with its evidence level |
+| `tf1800_probe_sheet` / `tf1800_probe_check` | no | the values to type in TcXaeShell, and which member holds each in the saved file |
 | `te2000_lessons_list` / `te2000_lessons_add_pending` | pending only | mistake log; never changes a rule |
 
 After a page is written without registration, add it to the project in the Solution Explorer
@@ -188,6 +223,8 @@ identical, 204 are blocked (controls from packages not ingested), 24 are rejecte
     twincat-visu-mcp examples                                   list the example sources
     twincat-visu-mcp examples-fetch <folder> [--category te2000|tf1800] [--version 1.14] [--limit N]
     twincat-visu-mcp patterns
+    twincat-visu-mcp tf1800-map                                 what the TF1800 member map knows
+    twincat-visu-mcp tf1800-probe <file.TcVIS> --sheet rectangle [--save]
     twincat-visu-mcp pattern-verify <name>                      after the pattern has loaded in the Designer
     twincat-visu-mcp lessons
     twincat-visu-mcp lesson-promote L12                         INFERRED evidence becomes 'suspected', never a rule
@@ -206,8 +243,14 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.3.x:** 1,334 Python tests and 462 JavaScript tests are written. None of them has
-been run on the reference PC yet. During development, single functions were called by hand to check expected
+**State of the tests in 0.4.0:** 1,589 Python tests and 462 JavaScript tests are written. None of them has
+been run on the reference PC yet.
+
+**GitHub Actions** (`.github/workflows/tests.yml`, Windows runners only): every push and pull request runs the
+Python tests on 3.11 (the version on the reference PC) with line and branch coverage, and the 3D control's JavaScript tests on
+Node.js 20. `te2000/formats.py` and `plugin/launch.py` must be covered 100 %, lines and branches; a third job checks the
+marketplace and plugin files with `claude plugin validate`; the rest of the package is reported,
+not gated. The tests against Beckhoff's real packages are skipped there (the packages are not on GitHub). During development, single functions were called by hand to check expected
 values, and that found and fixed several bugs; it is not a test run. Expect a few failing tests on the first run
 and send `test-results.txt` back.
 
@@ -218,20 +261,32 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 * **No page built by this server has been loaded in a TE2000 Designer yet.** Everything rests on
   Designer-written files and Beckhoff's package definitions, which is strong evidence and still not a proof.
-* **TF1800 is read-only.** A `.TcVIS` file stores each property as a numeric id and a value. Which id means
-  X, Width or Text is not in the file, and the ids are not a plain hash of the property names. To build the
-  map: save a visualisation, change ONE property of ONE element in TcXaeShell, save under another name, and
-  run `tf1800_diff_files` on the two. A handful of such pairs per element type is what writing needs.
+* **TF1800 is read-only.** A member id is the CRC-32 of the property's path (`m_StaticPosition.iX`), so ids
+  can be named by hashing candidate paths; X, Y, width, height and angle are named that way, most colours and
+  texts are not yet. Writing waits for probe files from TcXaeShell: `tf1800_probe_sheet` gives the values to
+  type, `python -m twincat_visu_mcp tf1800-probe <file> --sheet <name> --save` stores what they prove.
 * **The 3D control is not built or loaded in TwinCAT HMI Engineering**, and its speed on a CX9240 / CX8200 is
   unknown. Measure with `controls/webgl-probe.html` first.
 * Controls from packages you have not ingested (BaseTemplate, your own framework controls) are reported as
   `TYPE` warnings and cannot be built until their package folder is ingested.
 * Parameters of a hosted user control are checked for existence, not for their value type.
-* The engine does not create localisation keys, themes or server configuration.
+* Localisation files, code-behind, themes and framework controls are written from Beckhoff's 1.14 samples, but
+  none has been loaded in TcXaeShell yet. Code-behind bodies are not compiled. The engine writes no server
+  configuration.
 * There is no render check: nothing looks at the page as a browser would draw it.
 
 ## Version history
 
+* 0.4.0 (2026-12-05) TF1800 member ids decoded: an id is the CRC-32 of the property path, proven on the
+  type-node trees of 818 public files. Member map with evidence levels (DECODED, DICTIONARY, INFERRED from
+  the corpus; PROBE, DIFF, DESIGNER from TcXaeShell), built by `tools/tf1800_build_map.py`. Scan and diff
+  name known members. Probe sheets and `tf1800-probe` turn a visualisation saved with typed values into
+  PROBE evidence. `ROADMAP.md` added.
+  Four more TE2000 formats in the engine (`te2000/formats.py`): `.localization` (with the LOC check of
+  `%l%KEY%/l%`), code-behind ES modules (CODE check of events), themes (`te2000_house_theme`) and framework-control
+  skeletons, with their project-file, `tchmiconfig.json` and `Manifest.json` entries. GitHub Actions workflow on
+  Windows runners with a 100 % coverage gate on `formats.py` and `plugin/launch.py`. The repository is a Claude Code
+  plugin marketplace (`disectron-hmi`, plugin `twincat-visu`).
 * 0.3.1 (2026-12-05) `examples-fetch` failed for every repository on the first Windows run: `git checkout`
   of selected paths could not create folders ("cannot create directory at '...': Directory not empty").
   The cause inside Git for Windows was not established. The download no longer lets git write a working

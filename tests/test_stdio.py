@@ -15,7 +15,7 @@ EXPECTED = {"te2000_schema_status", "te2000_schema_get", "te2000_schema_search",
             "te2000_lint_files", "te2000_build_page", "te2000_binding_manifest", "te2000_lessons_list", "te2000_lessons_add_pending",
             "te2000_apply_bundle", "te2000_examples_status", "te2000_find_examples", "te2000_example_get", "te2000_pattern_list",
             "te2000_pattern_get", "te2000_pattern_save", "te2000_design_check", "tf1800_scan_files", "tf1800_find_elements",
-            "tf1800_diff_files"}
+            "tf1800_diff_files", "tf1800_member_map", "tf1800_probe_sheet", "tf1800_probe_check", "te2000_house_theme"}
 
 
 def failed(res) -> bool:
@@ -311,5 +311,63 @@ def test_tf1800_tools(env):
     assert json.loads(text(find))["total"] == 2
     assert failed(find_nowhere) and "TWINCAT_VISU_EXAMPLES" in text(find_nowhere)
     assert json.loads(text(diff))["changed"] == [{"identifier": "GenElemInst_1", "type": "VisuFbElemButton",
-                                                  "members": [{"member_id": 7, "before": "100", "after": "110"}]}]
+                                                  "members": [{"member_id": 7, "before": "100", "after": "110",
+                                                                   "name": None, "role": None, "evidence": None}]}]
     assert failed(outside) and "outside the allowed folders" in text(outside)
+
+
+
+def test_tf1800_member_map_and_probe_tools(env):
+    x = 1649127785   # crc32("m_StaticPosition.iX")
+    probe = VIS.replace('<v n="Id">7L</v><v n="Value" t="Int16">{x}</v>', f'<v n="Id">{x}L</v><v n="Value" t="Int16">111</v>').replace('"GVL.bStart"', '"PROBE_TEXT"')
+    probe = probe.replace('"VisuFbElemButton"', '"VisuFbElemSimple"')
+    (env["roots"] / "Probe.TcVIS").write_text(probe, encoding="utf-8")
+
+    async def body(s):
+        return (await call(s, "tf1800_member_map", path="m_StaticPosition.iX", response_format="json"),
+                await call(s, "tf1800_member_map", evidence="DECODED", limit=3, response_format="json"),
+                await call(s, "tf1800_probe_sheet"),
+                await call(s, "tf1800_probe_sheet", sheet="rectangle", response_format="json"),
+                await call(s, "tf1800_probe_sheet", sheet="nope"),
+                await call(s, "tf1800_probe_check", file=str(env["roots"] / "Probe.TcVIS"), sheet="rectangle", response_format="json"),
+                await call(s, "tf1800_scan_files", paths=[str(env["roots"])]),
+                await call(s, "tf1800_probe_check", file=str(env["roots"] / "Probe.TcVIS"), sheet="button"))
+    one, decoded, sheets, rect, nope, check, scan, wrong = run_with(env, {}, body)
+    o = json.loads(text(one))
+    assert o["member_id"] == x and o["entry"]["path"] == "m_StaticPosition.iX" and o["entry"]["evidence"] == "DICTIONARY"
+    d = json.loads(text(decoded))
+    assert len(d["entries"]) == 3 and all(e["evidence"] == "DECODED" for e in d["entries"]) and d["counts"]["PROBE"] == 0
+    assert "rectangle" in text(sheets) and json.loads(text(rect))["element_type"] == "VisuFbElemSimple"
+    assert failed(nope)
+    c = json.loads(text(check))
+    res = {r["property"]: r for r in c["results"]}
+    assert res["Position > X"]["status"] == "found" and res["Position > X"]["ids"] == [x] and res["Texts > Text"]["status"] == "found"
+    assert res["Position > X"]["map_before"] == {"label": "m_StaticPosition.iX", "evidence": "DICTIONARY"}
+    assert not (env["data"] / "tf1800.member_map.user.json").exists(), "checking a probe must not store anything"
+    assert "m_StaticPosition.iX=111 [DICTIONARY]" in text(scan)
+    assert failed(wrong) and "give identifier" in text(wrong)
+
+
+def test_house_theme_and_bundle_sections_over_stdio(env, mini_packages):
+    """te2000_house_theme, and te2000_apply_bundle with only a localization section (no pages)."""
+    schema.ingest([mini_packages])
+    root = env["roots"] / "Loc"
+    (root / "Properties").mkdir(parents=True)
+    (root / "Loc.hmiproj").write_text('<Project>\n  <ItemGroup>\n  </ItemGroup>\n</Project>\n', encoding="utf-8")
+    (root / "Properties" / "tchmiconfig.json").write_text('{"languages": {}}', encoding="utf-8")
+
+    async def body(s):
+        return (await call(s, "te2000_house_theme", response_format="json"),
+                await call(s, "te2000_house_theme", name="1bad", response_format="json"),
+                await call(s, "te2000_apply_bundle", project_root=str(root), bundle={"name": "loc", "localization": {"de": {"A": "a"}}}, response_format="json"),
+                await call(s, "te2000_apply_bundle", project_root=str(root), bundle={"name": "loc", "localization": {"de": {"A": "a"}}}, write=True,
+                           register_in_project=True))
+    theme, bad, plan, applied = run_with(env, {}, body)
+    t = json.loads(text(theme))
+    assert t["theme"]["name"] == "Transflo-Dark" and "tf-card" in t["theme"]["classes"]
+    assert json.loads(text(bad))["problems"]
+    p = json.loads(text(plan))
+    assert [o["path"] for o in p["outputs"]] == ["Localization/de.localization"] and p["applied"] is None
+    assert p["registration"]["config"] == [{"path": "Properties/tchmiconfig.json", "changes": ["languages: de -> Localization/de.localization"]}]
+    assert "Configuration changed: Properties/tchmiconfig.json" in text(applied)
+    assert json.loads((root / "Properties" / "tchmiconfig.json").read_text(encoding="utf-8"))["languages"] == {"de": "Localization/de.localization"}

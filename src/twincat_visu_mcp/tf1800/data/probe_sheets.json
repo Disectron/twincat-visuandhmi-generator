@@ -1,0 +1,479 @@
+{
+ "note": "Probe sheets. In TcXaeShell: add ONE element of the named kind to an empty visualisation, type each value into the property named (names follow the TwinCAT 3 property grid; if a property is missing or named differently, skip it or note it), save, then run: python -m twincat_visu_mcp tf1800-probe <file.TcVIS> --sheet <name>. Matching is by value, so every value is unique. Colours: enter the RGB numbers given.",
+ "sheets": {
+  "rectangle": {
+   "toolbox": "Basic > Rectangle",
+   "element_type": "VisuFbElemSimple",
+   "properties": [
+    {
+     "property": "Position > X",
+     "value": 111
+    },
+    {
+     "property": "Position > Y",
+     "value": 122
+    },
+    {
+     "property": "Position > Width",
+     "value": 233
+    },
+    {
+     "property": "Position > Height",
+     "value": 144
+    },
+    {
+     "property": "Position > Angle",
+     "value": 17
+    },
+    {
+     "property": "Texts > Text",
+     "value": "PROBE_TEXT"
+    },
+    {
+     "property": "Texts > Tooltip",
+     "value": "PROBE_TOOLTIP"
+    },
+    {
+     "property": "Text variables > Text variable",
+     "value": "PROBE.sTextVar"
+    },
+    {
+     "property": "Text variables > Tooltip variable",
+     "value": "PROBE.sTooltipVar"
+    },
+    {
+     "property": "Colors > Frame color",
+     "value": {
+      "r": 11,
+      "g": 12,
+      "b": 13
+     }
+    },
+    {
+     "property": "Colors > Fill color",
+     "value": {
+      "r": 21,
+      "g": 22,
+      "b": 23
+     }
+    },
+    {
+     "property": "Colors > Alarm frame color",
+     "value": {
+      "r": 31,
+      "g": 32,
+      "b": 33
+     }
+    },
+    {
+     "property": "Colors > Alarm fill color",
+     "value": {
+      "r": 41,
+      "g": 42,
+      "b": 43
+     }
+    },
+    {
+     "property": "Text properties > Font color",
+     "value": {
+      "r": 51,
+      "g": 52,
+      "b": 53
+     }
+    },
+    {
+     "property": "Color variables > Toggle color",
+     "value": "PROBE.bToggleColor"
+    },
+    {
+     "property": "Color variables > Normal state frame color",
+     "value": "PROBE.dwFrameColor"
+    },
+    {
+     "property": "Color variables > Normal state fill color",
+     "value": "PROBE.dwFillColor"
+    },
+    {
+     "property": "Appearance > Line width",
+     "value": 7
+    },
+    {
+     "property": "State variables > Invisible",
+     "value": "PROBE.bInvisible"
+    },
+    {
+     "property": "State variables > Deactivate inputs",
+     "value": "PROBE.bDeactivate"
+    },
+    {
+     "property": "Absolute movement > Movement > X",
+     "value": "PROBE.iMoveX"
+    },
+    {
+     "property": "Absolute movement > Movement > Y",
+     "value": "PROBE.iMoveY"
+    },
+    {
+     "property": "Absolute movement > Rotation",
+     "value": "PROBE.iRotation"
+    },
+    {
+     "property": "Absolute movement > Interior rotation",
+     "value": "PROBE.iInnerRotation"
+    },
+    {
+     "property": "Absolute movement > Scaling",
+     "value": "PROBE.iScaling"
+    }
+   ]
+  },
+  "button": {
+   "toolbox": "Common controls > Button",
+   "element_type": "VisuFbElemButton",
+   "properties": [
+    {
+     "property": "Position > X",
+     "value": 111
+    },
+    {
+     "property": "Position > Y",
+     "value": 122
+    },
+    {
+     "property": "Position > Width",
+     "value": 233
+    },
+    {
+     "property": "Position > Height",
+     "value": 144
+    },
+    {
+     "property": "Position > Angle",
+     "value": 17
+    },
+    {
+     "property": "Texts > Text",
+     "value": "PROBE_TEXT"
+    },
+    {
+     "property": "Texts > Tooltip",
+     "value": "PROBE_TOOLTIP"
+    },
+    {
+     "property": "Text variables > Text variable",
+     "value": "PROBE.sTextVar"
+    },
+    {
+     "property": "Text variables > Tooltip variable",
+     "value": "PROBE.sTooltipVar"
+    },
+    {
+     "property": "Colors > Frame color",
+     "value": {
+      "r": 11,
+      "g": 12,
+      "b": 13
+     }
+    },
+    {
+     "property": "Colors > Fill color",
+     "value": {
+      "r": 21,
+      "g": 22,
+      "b": 23
+     }
+    },
+    {
+     "property": "Colors > Alarm frame color",
+     "value": {
+      "r": 31,
+      "g": 32,
+      "b": 33
+     }
+    },
+    {
+     "property": "Colors > Alarm fill color",
+     "value": {
+      "r": 41,
+      "g": 42,
+      "b": 43
+     }
+    },
+    {
+     "property": "Text properties > Font color",
+     "value": {
+      "r": 51,
+      "g": 52,
+      "b": 53
+     }
+    },
+    {
+     "property": "Color variables > Toggle color",
+     "value": "PROBE.bToggleColor"
+    },
+    {
+     "property": "Color variables > Normal state frame color",
+     "value": "PROBE.dwFrameColor"
+    },
+    {
+     "property": "Color variables > Normal state fill color",
+     "value": "PROBE.dwFillColor"
+    },
+    {
+     "property": "Appearance > Line width",
+     "value": 7
+    },
+    {
+     "property": "State variables > Invisible",
+     "value": "PROBE.bInvisible"
+    },
+    {
+     "property": "State variables > Deactivate inputs",
+     "value": "PROBE.bDeactivate"
+    },
+    {
+     "property": "Absolute movement > Movement > X",
+     "value": "PROBE.iMoveX"
+    },
+    {
+     "property": "Absolute movement > Movement > Y",
+     "value": "PROBE.iMoveY"
+    },
+    {
+     "property": "Absolute movement > Rotation",
+     "value": "PROBE.iRotation"
+    },
+    {
+     "property": "Absolute movement > Interior rotation",
+     "value": "PROBE.iInnerRotation"
+    },
+    {
+     "property": "Absolute movement > Scaling",
+     "value": "PROBE.iScaling"
+    },
+    {
+     "property": "Inputs > Tap > Variable",
+     "value": "PROBE.bTap"
+    },
+    {
+     "property": "Inputs > Toggle > Variable",
+     "value": "PROBE.bToggle"
+    },
+    {
+     "property": "Image settings > Static ID",
+     "value": "PROBE_IMAGE"
+    }
+   ]
+  },
+  "textfield": {
+   "toolbox": "Common controls > Text field",
+   "element_type": "VisuFbElemTextfield",
+   "properties": [
+    {
+     "property": "Position > X",
+     "value": 111
+    },
+    {
+     "property": "Position > Y",
+     "value": 122
+    },
+    {
+     "property": "Position > Width",
+     "value": 233
+    },
+    {
+     "property": "Position > Height",
+     "value": 144
+    },
+    {
+     "property": "Position > Angle",
+     "value": 17
+    },
+    {
+     "property": "Texts > Text",
+     "value": "PROBE_TEXT"
+    },
+    {
+     "property": "Texts > Tooltip",
+     "value": "PROBE_TOOLTIP"
+    },
+    {
+     "property": "Text variables > Text variable",
+     "value": "PROBE.sTextVar"
+    },
+    {
+     "property": "Text variables > Tooltip variable",
+     "value": "PROBE.sTooltipVar"
+    },
+    {
+     "property": "Colors > Frame color",
+     "value": {
+      "r": 11,
+      "g": 12,
+      "b": 13
+     }
+    },
+    {
+     "property": "Colors > Fill color",
+     "value": {
+      "r": 21,
+      "g": 22,
+      "b": 23
+     }
+    },
+    {
+     "property": "Colors > Alarm frame color",
+     "value": {
+      "r": 31,
+      "g": 32,
+      "b": 33
+     }
+    },
+    {
+     "property": "Colors > Alarm fill color",
+     "value": {
+      "r": 41,
+      "g": 42,
+      "b": 43
+     }
+    },
+    {
+     "property": "Text properties > Font color",
+     "value": {
+      "r": 51,
+      "g": 52,
+      "b": 53
+     }
+    },
+    {
+     "property": "Color variables > Toggle color",
+     "value": "PROBE.bToggleColor"
+    },
+    {
+     "property": "Color variables > Normal state frame color",
+     "value": "PROBE.dwFrameColor"
+    },
+    {
+     "property": "Color variables > Normal state fill color",
+     "value": "PROBE.dwFillColor"
+    },
+    {
+     "property": "Appearance > Line width",
+     "value": 7
+    },
+    {
+     "property": "State variables > Invisible",
+     "value": "PROBE.bInvisible"
+    },
+    {
+     "property": "State variables > Deactivate inputs",
+     "value": "PROBE.bDeactivate"
+    },
+    {
+     "property": "Absolute movement > Movement > X",
+     "value": "PROBE.iMoveX"
+    },
+    {
+     "property": "Absolute movement > Movement > Y",
+     "value": "PROBE.iMoveY"
+    },
+    {
+     "property": "Absolute movement > Rotation",
+     "value": "PROBE.iRotation"
+    },
+    {
+     "property": "Absolute movement > Interior rotation",
+     "value": "PROBE.iInnerRotation"
+    },
+    {
+     "property": "Absolute movement > Scaling",
+     "value": "PROBE.iScaling"
+    }
+   ]
+  },
+  "lamp": {
+   "toolbox": "Lamps/Switches/Bitmaps > Lamp",
+   "element_type": "VisuFbElemLamp",
+   "properties": [
+    {
+     "property": "Position > X",
+     "value": 111
+    },
+    {
+     "property": "Position > Y",
+     "value": 122
+    },
+    {
+     "property": "Position > Width",
+     "value": 233
+    },
+    {
+     "property": "Position > Height",
+     "value": 144
+    },
+    {
+     "property": "Variable",
+     "value": "PROBE.bLamp"
+    },
+    {
+     "property": "Texts > Text",
+     "value": "PROBE_TEXT"
+    },
+    {
+     "property": "Texts > Tooltip",
+     "value": "PROBE_TOOLTIP"
+    },
+    {
+     "property": "State variables > Invisible",
+     "value": "PROBE.bInvisible"
+    }
+   ]
+  },
+  "image": {
+   "toolbox": "Basic > Image",
+   "element_type": "VisuFbElemImage",
+   "properties": [
+    {
+     "property": "Position > X",
+     "value": 111
+    },
+    {
+     "property": "Position > Y",
+     "value": 122
+    },
+    {
+     "property": "Position > Width",
+     "value": 233
+    },
+    {
+     "property": "Position > Height",
+     "value": 144
+    },
+    {
+     "property": "Static ID",
+     "value": "PROBE_IMAGE"
+    },
+    {
+     "property": "Bitmap ID variable",
+     "value": "PROBE.sImage"
+    },
+    {
+     "property": "Texts > Text",
+     "value": "PROBE_TEXT"
+    },
+    {
+     "property": "Colors > Frame color",
+     "value": {
+      "r": 11,
+      "g": 12,
+      "b": 13
+     }
+    },
+    {
+     "property": "State variables > Invisible",
+     "value": "PROBE.bInvisible"
+    }
+   ]
+  }
+ }
+}
