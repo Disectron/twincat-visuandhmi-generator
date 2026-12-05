@@ -1,7 +1,11 @@
 # twincat-visu-mcp
 
-MCP server for TwinCAT **visualisation** work. Backend `te2000` (TE2000 / TF2000 HMI, built for TE2000 1.14)
-is implemented; `tf1800` (PLC HMI / WebVisu) is a reserved placeholder.
+MCP server for TwinCAT **visualisation** work.
+
+* **TE2000 / TF2000 HMI** (built for TE2000 1.14): builds and checks `.content`, `.view` and `.usercontrol`
+  files, searches real pages for examples, keeps a pattern library, checks design rules.
+* **TF1800 PLC HMI** (`.TcVIS`): reads, searches and diffs. It does not write `.TcVIS` files (see Known limits).
+* **Scene3d**, a 3D framework control of our own, is in `controls/` (see `controls/README.md`).
 
 Python 3.10+, stdio transport, works with MCP Python SDK 1.x and 2.x.
 Documentation lookup (InfoSys) and PLC access are deliberately not here: use your other servers for those.
@@ -12,12 +16,36 @@ The server does not guess TE2000 markup. It takes its knowledge from three place
 
 1. **Pages you have loaded in the Designer** (and real Designer errors).
 2. **Designer-written pages**, above all Beckhoff's own samples: they decide how a file is written.
-   14 of them are in `tests/golden` as reference files.
+   66 of them are built in as the example source `beckhoff-te2000-client-samples` (Zero-Clause BSD).
 3. **Beckhoff's package definitions** on your PC (`Description.json` per control, `Types.Schema.json`):
    the catalogue of every control, attribute, value type, event and function. You ingest them once.
 
-Claude never writes page markup by hand. It writes a **spec** (controls + properties); `te2000_build_page`
-checks every control and property against the catalogue and writes the file the way the Designer does.
+Claude never writes page markup by hand. It writes a **spec** (controls + properties). The server checks
+every control and property against the catalogue and writes the file the way the Designer does.
+
+## The engine: one bundle in, every file out
+
+`te2000_apply_bundle` (command line: `twincat-visu-mcp apply bundle.json --project <folder>`) takes ONE bundle:
+
+    { "name": "dosing-valves",
+      "files": [ { "dir": "UserControls", "spec": { "file_name": "DosingValve.usercontrol", "parameters": [...], ... } },
+                 { "dir": "Pages",        "spec": { "file_name": "Valves.content", ... } } ] }
+
+It checks the whole bundle together (ids across files and the project, parameters set on a user-control host
+against the user control, targets of regions and hosts) and then writes all files or none:
+
+| Output | When |
+|---|---|
+| `X.content`, `X.view` | one per spec |
+| `X.usercontrol` **and** `X.usercontrol.json` | a user control is two files; the JSON holds its parameters |
+| entries in the `.hmiproj` | only with `register_in_project=true` / `--register` |
+
+Replaced files and a changed project file get a `.bak` copy. A second run with the same bundle changes nothing.
+The engine writes HMI files only; nothing on the PLC side. Its plan lists every PLC symbol the pages bind to.
+
+**Not yet tried on a Designer:** changing the `.hmiproj` from outside. The entry form is copied from
+Designer-written project files, the insertion is unit-tested, but TcXaeShell has not loaded such a file yet.
+It is off by default. Close the project (or reload it when asked) and keep the `.bak` until it has loaded once.
 
 ## Install from GitHub (Claude Code, Windows)
 
@@ -28,18 +56,20 @@ folder, ingest your Beckhoff packages, register the server. Nothing is installed
     cd D:\twincat-HMIgeneration-server
     run-tests.cmd -Packages "C:\path\to\YourHmiProject\Packages"
 
-Then, in PowerShell:
+Then, in PowerShell (options first, the server name after them, the command after `--`):
 
     $dst = "D:\twincat-HMIgeneration-server"
     $env:PYTHONPATH = "$dst\src;$dst\.deps"
     $env:TWINCAT_VISU_DATA = "$dst\_data"
     python -m twincat_visu_mcp schema-ingest "C:\path\to\YourHmiProject\Packages"
-    claude mcp add twincat-visu --env "PYTHONPATH=$dst\src;$dst\.deps" --env "TWINCAT_VISU_DATA=$dst\_data" --env "TWINCAT_VISU_ROOTS=C:\path\to\your\HMI\projects" -- python -m twincat_visu_mcp
+    claude mcp add --scope user --env "PYTHONPATH=$dst\src;$dst\.deps" --env "TWINCAT_VISU_DATA=$dst\_data" --env "TWINCAT_VISU_ROOTS=C:\path\to\your\HMI\projects" --transport stdio twincat-visu -- python -m twincat_visu_mcp
 
 If the runner used a virtual environment (`.venv`) instead of `.deps`, register `.venv\Scripts\python.exe`
 as the command and leave `PYTHONPATH` out.
 
 **Update:** `git pull`, then `run-tests.cmd`, then restart Claude Code. `.deps` and `_data` are not touched.
+To change the server's environment later (for example to add `TWINCAT_VISU_EXAMPLES`), remove and add it
+again: `claude mcp remove twincat-visu`, then the `claude mcp add` line with the extra `--env`.
 
 Alternative for a normal Python: `pip install git+https://github.com/Disectron/twincat-visuandhmi-generator.git`
 and start the server with `twincat-visu-mcp`.
@@ -47,11 +77,30 @@ and start the server with `twincat-visu-mcp`.
 ## Settings
 
 * `schema-ingest` takes the folder that holds `Beckhoff.TwinCAT.HMI.Framework.*` and
-  `Beckhoff.TwinCAT.HMI.Controls.*` (add BaseTemplate, ResponsiveNavigation, ... the same way).
-  Run it again after every TE2000 update. Nothing from Beckhoff's packages is shipped with this server.
+  `Beckhoff.TwinCAT.HMI.Controls.*` (add BaseTemplate, ResponsiveNavigation, your own framework controls such
+  as `controls/` the same way). Run it again after every TE2000 update. Nothing from Beckhoff's packages is
+  shipped with this server.
 * `TWINCAT_VISU_ROOTS` has no default: with it unset every file tool refuses. Several folders: separate with `;`.
-* `TWINCAT_VISU_DATA` holds the ingested schema, lessons and your house-style overlay. Default `~/twincat-visu-mcp-data`.
-  Use the same value for `schema-ingest` and for the server.
+* `TWINCAT_VISU_DATA` holds the ingested schema, lessons, your patterns, design overrides and house-style
+  overlay. Default `~/twincat-visu-mcp-data`. Use the same value for `schema-ingest` and for the server.
+* `TWINCAT_VISU_EXAMPLES` (optional): folders to search for examples, separated with `;`. Your own projects,
+  or the public corpus (next section). They are only read.
+
+## Examples: the public projects on your PC
+
+The server ships a list of 322 public GitHub repositories with TwinCAT HMI files (links only). To make them
+searchable, download their page files once. This needs `git` and no GitHub account:
+
+    python -m twincat_visu_mcp examples-fetch D:\twincat-HMIgeneration-server\_examples --category te2000 --version 1.14
+    python -m twincat_visu_mcp examples-fetch D:\twincat-HMIgeneration-server\_examples            (everything, also .TcVIS)
+
+Then add `--env "TWINCAT_VISU_EXAMPLES=D:\twincat-HMIgeneration-server\_examples"` to the server registration.
+Each repository lands in its own folder with a `SOURCE.txt` (link and commit) and its licence file, if it has one.
+
+**Licences.** 238 of the 387 repositories found carry no licence. Every search hit names the licence of its
+source; without one the hit is marked *reference only*. Study the technique, write your own page. Do not copy
+those pages and do not put the downloaded folder into a repository of yours. Beckhoff's own samples (built in)
+are Zero-Clause BSD and free to copy.
 
 ## Tools
 
@@ -63,12 +112,56 @@ and start the server with `twincat-visu-mcp`.
 | `te2000_type_get` | no | JSON shape of a value type (Color, Padding, BoxShadowList, ...) |
 | `te2000_scan_project` | no | TE2000 version, pages, regions, duplicate ids, pages missing from the .hmiproj |
 | `te2000_lint_files` | no | schema-driven check of existing pages |
-| `te2000_build_page` | only with `write=true` | spec -> page; rejects unknown properties and wrong values; `.bak` on overwrite |
+| `te2000_build_page` | only with `write=true` | one spec -> one page (a user control also gets its parameter file) |
+| `te2000_apply_bundle` | only with `write=true` | the engine: one bundle -> every file, checked together, all or nothing |
 | `te2000_binding_manifest` | no | every binding expression in the given pages |
+| `te2000_examples_status` | no | example sources: pages, controls, control types |
+| `te2000_find_examples` | no | controls by type, by attribute they set, by text in values / JSON; with licence |
+| `te2000_example_get` | no | a real page or one control of it as a spec; says what was lost and whether it rebuilds identically |
+| `te2000_pattern_list` / `te2000_pattern_get` | no | named reusable pieces: Beckhoff pages, house patterns, your own |
+| `te2000_pattern_save` | data dir only | save a spec / bundle as a user pattern (unverified until a human marks it) |
+| `te2000_design_check` | no | house design rules in three profiles |
+| `tf1800_scan_files` / `tf1800_find_elements` / `tf1800_diff_files` | no | read, search and diff `.TcVIS` files |
 | `te2000_lessons_list` / `te2000_lessons_add_pending` | pending only | mistake log; never changes a rule |
 
-After `te2000_build_page` writes a new file, add it to the project in the Solution Explorer
-(Add > Existing Item); the tool says so when the file is not listed in the `.hmiproj`.
+After a page is written without registration, add it to the project in the Solution Explorer
+(Add > Existing Item); the tools say so when a file is not listed in the `.hmiproj`.
+
+## Patterns
+
+`te2000_pattern_list` shows three kinds:
+
+* **beckhoff**: pages and controls from Beckhoff's samples (alarm list, recipe pages, settings page, data grid
+  with paging / filtering, region with content switching, status lamp driven by a BOOL, user-control faceplates).
+  Written by the Designer. With Beckhoff's Controls and Framework packages ingested they rebuild identically.
+* **house**: card, KPI tile, and a two-stage dosing valve (user control + page that uses it twice). Checked
+  against the control schema and against the balanced design profile. **Not yet loaded in a Designer.**
+* **user**: what you save with `te2000_pattern_save`. Marked verified only by a human:
+  `twincat-visu-mcp pattern-verify <name>`.
+
+## Design check
+
+`te2000_design_check` (command line: `twincat-visu-mcp design <folder> --profile strict|balanced|showcase`).
+House rules, not a standards certificate:
+
+| Rule | strict | balanced | showcase |
+|---|---|---|---|
+| TOUCH: smallest operable control | 48 px / 12 mm | 40 px / 10 mm | 32 px / 8 mm |
+| FONT: smallest text | 14 px | 12 px | 10 px |
+| CONTRAST: text against its background (large text) | 7 : 1 (4.5) | 4.5 : 1 (3) | 3 : 1 (3) |
+| BOUNDS: control reaches beyond its parent | warning | warning | warning |
+| OVERLAP: two operable controls overlap | warning | warning | note |
+| RESERVED: alarm red / amber as a fixed colour | warning | note | off |
+| DECOR: gradients, box shadows | warning | note above 2 layers or 24 px blur | off |
+| PALETTE / TYPE: distinct strong colours / font sizes | 4 / 4 | 6 / 6 | off |
+
+The contrast ratio is the one WCAG 2.x defines; 4.5 / 3 is its AA level, 7 / 4.5 its AAA level. The millimetre
+minimum applies when you give the panel's diagonal and resolution, and only holds when the HMI is shown unscaled.
+Everything else is our own judgement; change it in `<data dir>/te2000.design.user.json`.
+The check counts what it cannot see (sizes in % or by anchors without a page size, theme colours, bound values).
+
+Calibration on the 641 public 1.14 pages, balanced profile: TOUCH on 143 pages (the Designer's default control
+sizes are small), BOUNDS on 20, CONTRAST on 9, FONT on 11, OVERLAP on 8.
 
 ## Linter calibration
 
@@ -78,39 +171,70 @@ Three checks were dropped or relaxed because the Designer itself violates them: 
 "read-only attribute set", and Beckhoff's own "required / no extra keys / no null" in value-type schemas.
 Trigger blocks are checked for structure only: Beckhoff's TriggerList schema does not match Designer output.
 
+Page -> spec -> page on the same 641 pages (with only Controls and Framework ingested): 411 come back
+identical, 204 are blocked (controls from packages not ingested), 24 are rejected for real defects, 2 differ
+(both through corrupt attribute names in the source).
+
 ## Human-only commands
 
     twincat-visu-mcp schema-ingest <folder>...
     twincat-visu-mcp schema-status
-    twincat-visu-mcp check <file-or-folder>...      # lint from the command line
+    twincat-visu-mcp check <file-or-folder>...                  lint from the command line
+    twincat-visu-mcp design <file-or-folder>... --profile ...   design check from the command line
+    twincat-visu-mcp apply <bundle.json> --project <folder> [--write] [--overwrite] [--register]
+    twincat-visu-mcp examples                                   list the example sources
+    twincat-visu-mcp examples-fetch <folder> [--category te2000|tf1800] [--version 1.14] [--limit N]
+    twincat-visu-mcp patterns
+    twincat-visu-mcp pattern-verify <name>                      after the pattern has loaded in the Designer
     twincat-visu-mcp lessons
-    twincat-visu-mcp lesson-promote L12             # INFERRED evidence becomes 'suspected', never a rule
+    twincat-visu-mcp lesson-promote L12                         INFERRED evidence becomes 'suspected', never a rule
     twincat-visu-mcp lesson-reject L12
+
+(From the repository without installing: `python -m twincat_visu_mcp <command>`.)
 
 ## Tests
 
-    run-tests.cmd                                     # unit tests, step-by-step progress, log in test-results.txt
-    run-tests.cmd -Packages "C:\...\Packages"          # plus tests against Beckhoff's real packages
+    run-tests.cmd                                     unit tests, step-by-step progress, log in test-results.txt
+    run-tests.cmd -Packages "C:\...\Packages"          plus tests against Beckhoff's real packages
+    controls\run-3d-tests.cmd                         unit tests of the 3D control in your browser
 
 `run-tests.cmd` starts `run-tests.ps1` (Windows blocks .ps1 files by default). The runner uses a virtual
 environment in `.venv`, or a local `.deps` folder when the Python on the PC cannot create one; it never
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
-from Beckhoff.
+from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
+
+**State of the tests in 0.3.0:** 1,280 Python tests and 462 JavaScript tests are written. None of them has
+been run on the reference PC yet. During development, single functions were called by hand to check expected
+values, and that found and fixed several bugs; it is not a test run. Expect a few failing tests on the first run
+and send `test-results.txt` back.
 
 Running the server from a `.deps` folder (no install): set `PYTHONPATH` to `<folder>\src;<folder>\.deps`
 in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 ## Known limits
 
+* **No page built by this server has been loaded in a TE2000 Designer yet.** Everything rests on
+  Designer-written files and Beckhoff's package definitions, which is strong evidence and still not a proof.
+* **TF1800 is read-only.** A `.TcVIS` file stores each property as a numeric id and a value. Which id means
+  X, Width or Text is not in the file, and the ids are not a plain hash of the property names. To build the
+  map: save a visualisation, change ONE property of ONE element in TcXaeShell, save under another name, and
+  run `tf1800_diff_files` on the two. A handful of such pairs per element type is what writing needs.
+* **The 3D control is not built or loaded in TwinCAT HMI Engineering**, and its speed on a CX9240 / CX8200 is
+  unknown. Measure with `controls/webgl-probe.html` first.
 * Controls from packages you have not ingested (BaseTemplate, your own framework controls) are reported as
   `TYPE` warnings and cannot be built until their package folder is ingested.
-* Parameters of a hosted user control are not checked yet.
-* The builder does not edit the `.hmiproj`; adding the new page to the project is a manual step.
-* Not yet rebuilt on the new core: example search over the public corpus, the pattern library, design-rule
-  checks (touch size, contrast, alarm colours), the render check, the 3D control and the TF1800 backend.
+* Parameters of a hosted user control are checked for existence, not for their value type.
+* The engine does not create localisation keys, themes or server configuration.
+* There is no render check: nothing looks at the page as a browser would draw it.
 
 ## Version history
 
+* 0.3.0 (2026-12-05) The engine (`te2000_apply_bundle`, `apply`): one bundle to every HMI file, all or
+  nothing, with user-control parameter files and optional project-file entries. Example search over real
+  pages with licence per hit, `examples-fetch` for the public repositories, page-to-spec with a rebuild
+  check, id re-prefixing. Pattern library (Beckhoff, house, user). Design check with three profiles. First
+  TF1800 tools (read, search, diff). Scene3d framework control with unit tests, demo and panel test in
+  `controls/`. Found on the way: every user control needs a `.usercontrol.json`, which 0.2 did not write.
 * 0.2.3 (2026-12-05) Prepared for GitHub: install-from-repository instructions, corpus tools under
   `tools/corpus`, `.gitattributes`. No change to the server code.
 * 0.2.2 (2026-12-05) First scan of a real project: the package list came back empty because 1.14 projects

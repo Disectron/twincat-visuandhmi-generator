@@ -1,0 +1,215 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema",
+  "definitions": {
+    "TcHmi.Controls.Transflo.Scene3d": {
+      "type": "object",
+      "frameworkInstanceOf": "TcHmi.Controls.System.TcHmiControl",
+      "frameworkControlType": "Scene3d",
+      "frameworkControlNamespace": "TcHmi.Controls.Transflo"
+    },
+    "TcHmi.Controls.Transflo.Scene3d.Scene": {
+      "title": "Scene",
+      "type": "object",
+      "description": "Scene description of the Scene3d control. The control checks it in detail when it is set and reports problems with .onSceneError.",
+      "properties": {
+        "background": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "camera": {
+          "type": "object",
+          "properties": {
+            "position": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "target": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "fov": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 120
+            }
+          }
+        },
+        "lights": {
+          "type": "object",
+          "properties": {
+            "ambient": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "directional": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10
+            }
+          }
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "box",
+                  "cylinder",
+                  "sphere",
+                  "cone",
+                  "plane",
+                  "stl",
+                  "group"
+                ]
+              },
+              "size": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 1,
+                "maxItems": 3
+              },
+              "position": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotation": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "scale": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "color": {
+                "type": "string"
+              },
+              "opacity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "parent": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "motions": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": {
+            "type": "object",
+            "required": [
+              "part",
+              "property",
+              "channel"
+            ],
+            "properties": {
+              "part": {
+                "type": "string"
+              },
+              "channel": {
+                "type": "string"
+              },
+              "property": {
+                "type": "string",
+                "enum": [
+                  "position.x",
+                  "position.y",
+                  "position.z",
+                  "rotation.x",
+                  "rotation.y",
+                  "rotation.z",
+                  "scale.x",
+                  "scale.y",
+                  "scale.z",
+                  "opacity",
+                  "color",
+                  "visible"
+                ]
+              },
+              "in": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "out": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "clamp": {
+                "type": "boolean"
+              },
+              "states": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "when",
+                    "value"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "parts"
+      ]
+    }
+  }
+}

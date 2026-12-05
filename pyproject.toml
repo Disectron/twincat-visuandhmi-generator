@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "twincat-visu-mcp"
-version = "0.2.3"
+version = "0.3.0"
 description = "MCP server for generating, linting and learning TwinCAT visualisation files (TE2000 HMI now, TF1800 Visualization later)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -20,7 +20,7 @@ twincat-visu-mcp = "twincat_visu_mcp.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"twincat_visu_mcp.te2000" = ["data/*.json", "data/*.md"]
+"twincat_visu_mcp.te2000" = ["data/*.json", "data/*.md", "data/examples/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -21,11 +21,19 @@ Property keys may be the attribute name ("data-tchmi-text"), its short form ("te
 ("Text"). Scalars become attribute text (booleans as True/False); objects and arrays become JSON script
 blocks; a string holding a binding expression (%s%PLC1.MAIN.x%/s%) is written as attribute text.
 
+A .usercontrol spec may also carry "parameters" (see usercontrol.py); the builder then returns the text of
+the X.usercontrol.json file that belongs beside it. On a TcHmiUserControlHost, properties the host itself does
+not define are the parameters of the hosted user control: they are written as given, and checked against the
+user control's parameter list when the caller supplies it (`user_controls`).
+
 Every problem is collected and reported together; nothing is written unless the spec is clean.
 
 Version history
   2.0  2026-12-05  Replaces generate.py (four hard-coded control types) with a schema-driven builder for
                    every control in the ingested packages.
+  2.1  2026-12-05  User controls: "parameters" -> X.usercontrol.json text, %pp% expressions checked against
+                   them (PARAM), parameters on TcHmiUserControlHost passed through and checked (found in the
+                   corpus: 337 of 338 user controls have the parameter file, the 2.0 builder wrote none).
 """
 
 from __future__ import annotations
@@ -34,13 +42,17 @@ import re
 from pathlib import Path
 from typing import Any, Optional
 
-from .lint import ROOT_FOR_EXT, Finding, lint_page, malformed_binding
+from . import usercontrol as uc
+from .lint import PARAM_HOSTS, ROOT_FOR_EXT, Finding, lint_page, malformed_binding
 from .page import Control, Page, Raw, Script, emit, parse_text
 from .schema import BINDING, SchemaDB, to_literal
 
 FILE_NAME = re.compile(r"^[A-Za-z0-9_\-]+\.(content|view|usercontrol)$")
 ID = re.compile(r"^[A-Za-z_][A-Za-z0-9_\-]*$")
 HTML_HOSTS = {"TcHmi.Controls.System.TcHmiHtmlHost"}
+CONTROL_TAG = re.compile(r"<[A-Za-z][^<>]*\bdata-tchmi-type\s*=")   # a real control tag, not escaped sample text
+TARGET_UC = "data-tchmi-target-user-control"
+SPEC_KEYS = {"file_name", "root", "controls", "parameters", "description"}
 
 
 class SpecError(ValueError):
@@ -51,12 +63,44 @@ class SpecError(ValueError):
         super().__init__("Spec rejected:\n- " + "\n- ".join(problems))
 
 
+def _host_param(key: str) -> str:
+    k = key.strip().lower()
+    return k if k.startswith("data-tchmi-") else "data-tchmi-" + k
+
+
+def _hosted(db: SchemaDB, full: str, props: dict[str, Any], user_controls: Optional[dict[str, set[str]]]) -> tuple[Optional[str], Optional[set[str]]]:
+    """(target path, declared parameter names or None when unknown) for a TcHmiUserControlHost."""
+    target = next((v for k, v in props.items() if db.attr_by_any_name(full, k) == TARGET_UC and isinstance(v, str)), None)
+    if target is None or user_controls is None:
+        return target, None
+    t = target.replace("\\", "/").lower().lstrip("./")
+    hit = next((v for k, v in user_controls.items() if k == t or k.endswith("/" + t)), None)
+    return target, hit
+
+
 def _props(db: SchemaDB, full: str, cid: str, props: dict[str, Any], problems: list[str],
-           attrs_out: dict[str, str], scripts_out: list[Script]) -> None:
+           attrs_out: dict[str, str], scripts_out: list[Script],
+           user_controls: Optional[dict[str, set[str]]] = None) -> None:
     attrs = db.attributes(full)
     stype = full.rsplit(".", 1)[-1]
+    is_host = full in PARAM_HOSTS
+    target, declared = _hosted(db, full, props, user_controls) if is_host else (None, None)
     for key, value in props.items():
         name = db.attr_by_any_name(full, key)
+        if name is None and is_host:
+            # A parameter of the hosted user control: the host's own definition cannot know it.
+            pname = _host_param(key)
+            if pname in attrs_out or any(s.target == pname for s in scripts_out):
+                problems.append(f"{cid}: parameter {pname} is given twice")
+            elif declared is not None and pname not in declared:
+                problems.append(f"{cid}: '{key}' is not a parameter of {target} (declared: {', '.join(sorted(declared)) or 'none'})")
+            elif isinstance(value, str) and malformed_binding(value):
+                problems.append(f"{cid}: {pname} has a malformed binding expression: {value[:80]}")
+            elif isinstance(value, (dict, list)):
+                scripts_out.append(Script.of(pname, value))
+            elif value is not None:
+                attrs_out[pname] = to_literal(value)
+            continue
         if name is None:
             import difflib
             near = difflib.get_close_matches("data-tchmi-" + key.lower().replace("data-tchmi-", ""), list(attrs), n=3, cutoff=0.6)
@@ -103,7 +147,8 @@ def _props(db: SchemaDB, full: str, cid: str, props: dict[str, Any], problems: l
 
 
 def _control(db: SchemaDB, spec: dict[str, Any], problems: list[str], seen: dict[str, str], known_ids: set[str],
-             parent: Optional[Control], forced_type: Optional[str] = None) -> Optional[Control]:
+             parent: Optional[Control], forced_type: Optional[str] = None,
+             user_controls: Optional[dict[str, set[str]]] = None) -> Optional[Control]:
     cid = spec.get("id")
     if not isinstance(cid, str) or not ID.match(cid or ""):
         problems.append(f"control id {cid!r} is missing or invalid (letters, digits, _ and -, not starting with a digit)")
@@ -127,12 +172,12 @@ def _control(db: SchemaDB, spec: dict[str, Any], problems: list[str], seen: dict
     if not isinstance(props, dict):
         problems.append(f"{cid}: props must be an object")
         props = {}
-    _props(db, full, cid, props, problems, c.attrs, scripts)
+    _props(db, full, cid, props, problems, c.attrs, scripts, user_controls)
     c.items.extend(scripts)
     if spec.get("html") is not None:
         if full not in HTML_HOSTS:
             problems.append(f"{cid}: 'html' is only allowed on TcHmiHtmlHost")
-        elif "data-tchmi-type" in str(spec["html"]):
+        elif CONTROL_TAG.search(str(spec["html"])):
             problems.append(f"{cid}: 'html' must not contain TE2000 controls; use children on a container instead")
         else:
             c.items.append(Raw(str(spec["html"]).strip()))
@@ -140,30 +185,59 @@ def _control(db: SchemaDB, spec: dict[str, Any], problems: list[str], seen: dict
     if kids and "TcHmi.Controls.System.TcHmiContainerControl" not in db.base_chain(full):
         problems.append(f"{cid}: {full.rsplit('.', 1)[-1]} is not a container and cannot have children")
     for k in kids:
-        child = _control(db, k, problems, seen, known_ids, c) if isinstance(k, dict) else None
+        child = _control(db, k, problems, seen, known_ids, c, user_controls=user_controls) if isinstance(k, dict) else None
         if child is not None:
             c.items.append(child)
     return c
 
 
 def build(spec: dict[str, Any], db: SchemaDB, known_ids: Optional[set[str]] = None,
-          expected_size: Optional[tuple[int, int]] = None, prefix: Optional[str] = None) -> dict[str, Any]:
-    """Validate the spec and return {"text", "findings", "errors", "bindings"}. Raises SpecError. Never writes."""
+          expected_size: Optional[tuple[int, int]] = None, prefix: Optional[str] = None,
+          user_controls: Optional[dict[str, set[str]]] = None, companion_schema: Optional[str] = None) -> dict[str, Any]:
+    """Validate the spec and return {"text", "findings", "errors", "bindings", "ids", "companion", "parameters"}.
+
+    user_controls     '<path of X.usercontrol, lower case>' -> its parameter attribute names. When given,
+                      parameters set on a TcHmiUserControlHost are checked against the hosted user control.
+    companion_schema  value for "$schema" in the X.usercontrol.json (see usercontrol.schema_ref_for).
+    "companion" is the X.usercontrol.json text for a .usercontrol spec, otherwise None.
+    Raises SpecError. Never writes."""
     problems: list[str] = []
     name = spec.get("file_name")
     if not isinstance(name, str) or not FILE_NAME.match(name):
         raise SpecError(["file_name must look like Alarms.content, Desktop.view or Valve.usercontrol"])
+    unknown = set(spec) - SPEC_KEYS
+    if unknown:
+        problems.append(f"unknown spec key(s) {sorted(unknown)} (allowed: {sorted(SPEC_KEYS)})")
     ext = "." + name.rsplit(".", 1)[1]
+    parameters: list[dict[str, Any]] = []
+    if ext == ".usercontrol":
+        parameters, pp = uc.normalise(spec.get("parameters"), db)
+        problems += pp
+    elif spec.get("parameters"):
+        problems.append("'parameters' is only allowed in a .usercontrol spec")
     root_spec = dict(spec.get("root") or {})
     root_spec.setdefault("id", Path(name).stem)
     root_spec["children"] = list(spec.get("controls") or []) + list(root_spec.get("children") or [])
     seen: dict[str, str] = {}
-    root = _control(db, root_spec, problems, seen, known_ids or set(), None, forced_type=ROOT_FOR_EXT[ext])
+    root = _control(db, root_spec, problems, seen, known_ids or set(), None, forced_type=ROOT_FOR_EXT[ext],
+                    user_controls=user_controls)
     if problems or root is None:
         raise SpecError(problems or ["root control could not be built"])
     text = emit(Page(name, [root]))
     page = parse_text(text, name)
     findings: list[Finding] = lint_page(page, ext, db, {}, prefix, expected_size)
+    used = uc.used_parameters(text)
+    if ext == ".usercontrol":
+        declared = {p["propertyName"] for p in parameters}
+        for pn in sorted(used - declared):
+            findings.append(Finding("WARN", "PARAM", name, 1, "-", f"%pp%{pn}%/pp% is used but '{pn}' is not in this user "
+                                    f"control's parameters ({', '.join(sorted(declared)) or 'none declared'})"))
+        for pn in sorted(declared - used):
+            findings.append(Finding("INFO", "PARAM", name, 1, "-", f"parameter '{pn}' is declared but no %pp%{pn}%/pp% expression uses it"))
+    elif used:
+        findings.append(Finding("WARN", "PARAM", name, 1, "-", f"%pp% expressions ({', '.join(sorted(used))}) only work inside a .usercontrol"))
     errors = [f for f in findings if f.level == "ERROR"]
     from .manifest import extract
-    return {"text": text, "findings": findings, "errors": errors, "bindings": extract(page)}
+    companion = uc.companion_text(parameters, companion_schema, str(spec.get("description") or "")) if ext == ".usercontrol" else None
+    return {"text": text, "findings": findings, "errors": errors, "bindings": extract(page),
+            "ids": sorted(c.id for c in page.controls() if c.id), "companion": companion, "parameters": parameters}

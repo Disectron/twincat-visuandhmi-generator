@@ -1,0 +1,770 @@
+{
+  "note": "Built-in patterns. See te2000/patterns.py for the entry format.",
+  "patterns": [
+    {
+      "name": "event-grid-page",
+      "title": "Alarm / event list page",
+      "origin": "beckhoff",
+      "kind": "page",
+      "designer_verified": true,
+      "use_when": "A full page listing alarms and messages with Beckhoff's TcHmiEventGrid.",
+      "adapt": [
+        "The sample styles its headline and panel with CSS classes of its own theme (class-names 'headline-2', 'background-container', ...). They do nothing in a project without those classes: replace them with real attributes (background-color, border-radius, text-font-size) or remove them.",
+        "The title text is a localisation key (%l%L_Events%/l%): add the key to the project's localisation or write plain text."
+      ],
+      "needs": [
+        "TcHmiEventLogger server extension enabled in the HMI server",
+        "Events raised in the PLC with Tc3_EventLogger"
+      ],
+      "source": "beckhoff-te2000-client-samples",
+      "file": "Reporting/Reporting_HMI/Pages/Events.content"
+    },
+    {
+      "name": "event-grid-with-details",
+      "title": "Alarm list with a details popup",
+      "origin": "beckhoff",
+      "kind": "page",
+      "designer_verified": true,
+      "use_when": "As event-grid-page, plus a TcHmiPopup that shows guidance for the selected event.",
+      "adapt": [
+        "The sample styles its headline and panel with CSS classes of its own theme (class-names 'headline-2', 'background-container', ...). They do nothing in a project without those classes: replace them with real attributes (background-color, border-radius, text-font-size) or remove them.",
+        "The popup hosts user controls of the sample project (UserControls/EventInfos.usercontrol ...): copy those too or point it at your own."
+      ],
+      "needs": [
+        "TcHmiEventLogger server extension",
+        "the user controls the popup points at"
+      ],
+      "source": "beckhoff-te2000-client-samples",
+      "file": "UserGuidance/UserGuidance_HMI/Pages/Events.content"
+    },
+    {
+      "name": "recipe-select-page",
+      "title": "Recipe selection and editing page",
+      "origin": "beckhoff",
+      "kind": "page",
+      "designer_verified": true,
+      "use_when": "Choose, create and edit recipes with TcHmiRecipeSelect and TcHmiRecipeEdit.",
+      "adapt": [
+        "The sample styles its headline and panel with CSS classes of its own theme (class-names 'headline-2', 'background-container', ...). They do nothing in a project without those classes: replace them with real attributes (background-color, border-radius, text-font-size) or remove them."
+      ],
+      "needs": [
+        "TcHmiRecipeManagement server extension with recipe types defined"
+      ],
+      "source": "beckhoff-te2000-client-samples",
+      "file": "UserGuidance/UserGuidance_HMI/Pages/Recipe.content"
+    },
+    {
+      "name": "recipe-buttons-page",
+      "title": "Recipe handling with plain buttons",
+      "origin": "beckhoff",
+      "kind": "page",
+      "designer_verified": true,
+      "use_when": "Recipe functions (activate, teach, read, save) wired to buttons through triggers instead of the recipe controls. A source of trigger examples that call server functions.",
+      "adapt": [
+        "The sample styles its headline and panel with CSS classes of its own theme (class-names 'headline-2', 'background-container', ...). They do nothing in a project without those classes: replace them with real attributes (background-color, border-radius, text-font-size) or remove them.",
+        "Most of the page is explanatory HTML (TcHmiHtmlHost); keep the buttons and their triggers, drop the text."
+      ],
+      "needs": [
+        "TcHmiRecipeManagement server extension"
+      ],
+      "source": "beckhoff-te2000-client-samples",
+      "file": "RecipeManagement/TcHmiRecipeManagementSample/Pages/Recipes.content"
+    },
+    {
+      "name": "settings-page",
+      "title": "Settings page: language and theme",
+      "origin": "beckhoff",
+      "kind": "page",
+      "designer_verified": true,
+      "use_when": "A settings page laid out with TcHmiGrid: language (TcHmiLocalizationSelect) and theme (TcHmiThemeSelect). Shows how grid cells are filled.",
+      "adapt": [
+        "The sample styles its headline and panel with CSS classes of its own theme (class-names 'headline-2', 'background-container', ...). They do nothing in a project without those classes: replace them with real attributes (background-color, border-radius, text-font-size) or remove them.",
+        "Empty grid cells are placeholders for further settings."
+      ],
+      "needs": [
+        "more than one language / theme in the project for the selects to offer a choice"
+      ],
+      "source": "beckhoff-te2000-client-samples",
+      "file": "SystemEngineering/SystemEngineering_HMI/Pages/Settings.content"
+    },
+    {
+      "name": "datagrid-paging",
+      "title": "Table bound to an array, with paging",
+      "origin": "beckhoff",
+      "kind": "control",
+      "designer_verified": true,
+      "use_when": "A TcHmiDatagrid that shows part of a large array (paging through the symbol), not the whole array at once.",
+      "adapt": [
+        "Change the source symbol and the columns to your array of structures."
+      ],
+      "needs": [
+        "a PLC array of structures mapped in the HMI server"
+      ],
+      "source": "beckhoff-te2000-client-samples",
+      "file": "SymbolPaging/SymbolPaging/Pages/Paging.content",
+      "control_id": "PagingSubscriptionGrid"
+    },
+    {
+      "name": "datagrid-filter-sort",
+      "title": "Table with filtering and sorting",
+      "origin": "beckhoff",
+      "kind": "page",
+      "designer_verified": true,
+      "use_when": "TcHmiDatagrid examples where the server filters the rows. Sorting.content in the same folder shows sorting.",
+      "adapt": [
+        "The sample styles its headline and panel with CSS classes of its own theme (class-names 'headline-2', 'background-container', ...). They do nothing in a project without those classes: replace them with real attributes (background-color, border-radius, text-font-size) or remove them.",
+        "Most of the page is explanatory HTML; lift single grids out with te2000_example_get and control_id."
+      ],
+      "needs": [
+        "a PLC array of structures mapped in the HMI server"
+      ],
+      "source": "beckhoff-te2000-client-samples",
+      "file": "SymbolPaging/SymbolPaging/Pages/Filtering.content"
+    },
+    {
+      "name": "region-with-slides",
+      "title": "Region that switches content by buttons",
+      "origin": "beckhoff",
+      "kind": "page",
+      "designer_verified": true,
+      "use_when": "A TcHmiRegion showing another .content file, switched by buttons. The base of any page navigation.",
+      "adapt": [
+        "The sample styles its headline and panel with CSS classes of its own theme (class-names 'headline-2', 'background-container', ...). They do nothing in a project without those classes: replace them with real attributes (background-color, border-radius, text-font-size) or remove them.",
+        "The region's target-content path (Slides/SlideStrip.content) must exist in your project: copy or replace it."
+      ],
+      "needs": [
+        "the content files the region shows"
+      ],
+      "source": "beckhoff-te2000-client-samples",
+      "file": "SwipeContentOfRegion/SwipeContentOfRegion/Pages/Usage.content"
+    },
+    {
+      "name": "symbol-lamp",
+      "title": "Status lamp driven by a PLC BOOL",
+      "origin": "beckhoff",
+      "kind": "control",
+      "designer_verified": true,
+      "use_when": "A round lamp (TcHmiEllipse) that turns green / red when a BOOL changes. This is the variant Beckhoff's sample recommends: the trigger uses the event's own value (%ctx%args[0]%/ctx%) instead of reading the symbol again.",
+      "adapt": [
+        "Replace %s%MachineRunning%/s% with your symbol.",
+        "Change the two colours; in the strict design profile red is kept for alarms."
+      ],
+      "needs": [
+        "a BOOL mapped in the HMI server"
+      ],
+      "source": "beckhoff-te2000-client-samples",
+      "file": "SymbolChangeTrigger/SymbolChangeTrigger/Pages/Context.content",
+      "control_id": "ContextLamp"
+    },
+    {
+      "name": "user-control-cylinder",
+      "title": "Reusable actuator faceplate (user control)",
+      "origin": "beckhoff",
+      "kind": "page",
+      "designer_verified": true,
+      "use_when": "A user control with a structured parameter, two command buttons and a TcHmiEventLine, laid out with grids. Model for a reusable device faceplate.",
+      "adapt": [
+        "Its parameter type (tchmi:project#/definitions/UcCylinderStruct) is defined in the sample project: define your own type or use simple parameters (BOOL, REAL, String).",
+        "The spec carries the parameters of the sample's UcCylinder.usercontrol.json; building it writes the new parameter file."
+      ],
+      "needs": [
+        "a .usercontrol.json parameter file beside the user control"
+      ],
+      "source": "beckhoff-te2000-client-samples",
+      "file": "SystemEngineering/SystemEngineering_HMI/UserControls/UcCylinder.usercontrol"
+    },
+    {
+      "name": "user-control-info-card",
+      "title": "Read-only info card (user control)",
+      "origin": "beckhoff",
+      "kind": "page",
+      "designer_verified": true,
+      "use_when": "A user control that shows the fields of one object (image, title, several text lines) in a grid. Model for detail cards.",
+      "adapt": [
+        "Its parameter is a server event object; replace it and the %pp%...%/pp% paths with your own parameter.",
+        "The spec carries the parameters of the sample's parameter file; building it writes the new one."
+      ],
+      "needs": [
+        "a .usercontrol.json parameter file beside the user control"
+      ],
+      "source": "beckhoff-te2000-client-samples",
+      "file": "UserGuidance/UserGuidance_HMI/UserControls/EventInfos.usercontrol"
+    },
+    {
+      "name": "house-card",
+      "title": "Card: rounded panel with a soft shadow",
+      "origin": "house",
+      "kind": "snippet",
+      "designer_verified": false,
+      "use_when": "Group related controls on a dark page. The shadow is a real attribute (box-shadow), not stacked boxes.",
+      "adapt": [
+        "Set left / top / width / height; put the card's controls into 'children'.",
+        "Colours are the house palette (visu://te2000/palette).",
+        "Strict design profile: remove box-shadow."
+      ],
+      "needs": [],
+      "spec": {
+        "controls": [
+          {
+            "type": "TcHmiContainer",
+            "id": "Card",
+            "props": {
+              "left": 24,
+              "top": 24,
+              "width": 360,
+              "height": 200,
+              "background-color": {
+                "color": "rgba(40, 44, 50, 1)"
+              },
+              "border-radius": {
+                "topLeft": 8,
+                "topLeftUnit": "px",
+                "topRight": 8,
+                "topRightUnit": "px",
+                "bottomLeft": 8,
+                "bottomLeftUnit": "px",
+                "bottomRight": 8,
+                "bottomRightUnit": "px"
+              },
+              "box-shadow": [
+                {
+                  "color": {
+                    "color": "rgba(0, 0, 0, 0.35)"
+                  },
+                  "offsetX": 0,
+                  "offsetY": 2,
+                  "blur": 8,
+                  "spread": 0,
+                  "inset": false,
+                  "offsetXUnit": "px",
+                  "offsetYUnit": "px",
+                  "blurUnit": "px",
+                  "spreadUnit": "px"
+                }
+              ],
+              "border-color": {
+                "color": "rgba(74, 74, 74, 1)"
+              },
+              "border-width": {
+                "left": 1,
+                "right": 1,
+                "top": 1,
+                "bottom": 1,
+                "leftUnit": "px",
+                "rightUnit": "px",
+                "topUnit": "px",
+                "bottomUnit": "px"
+              },
+              "border-style": {
+                "left": "Solid",
+                "right": "Solid",
+                "top": "Solid",
+                "bottom": "Solid"
+              }
+            },
+            "children": [
+              {
+                "type": "TcHmiTextblock",
+                "id": "Card_Title",
+                "props": {
+                  "left": 16,
+                  "top": 12,
+                  "width": 328,
+                  "height": 28,
+                  "text": "Title",
+                  "text-font-size": 18,
+                  "text-color": {
+                    "color": "rgba(240, 240, 240, 1)"
+                  },
+                  "text-font-weight": "Bold"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "house-kpi-tile",
+      "title": "KPI tile: label, large value, unit",
+      "origin": "house",
+      "kind": "snippet",
+      "designer_verified": false,
+      "use_when": "Show one process value prominently (flow rate, dispensed weight, batch count).",
+      "adapt": [
+        "Replace the symbol in the value's text binding.",
+        "A REAL is shown with all its digits: format it with a function binding or in the PLC."
+      ],
+      "needs": [
+        "the symbol mapped in the HMI server"
+      ],
+      "spec": {
+        "controls": [
+          {
+            "type": "TcHmiContainer",
+            "id": "Kpi",
+            "props": {
+              "left": 24,
+              "top": 24,
+              "width": 240,
+              "height": 120,
+              "background-color": {
+                "color": "rgba(40, 44, 50, 1)"
+              },
+              "border-radius": {
+                "topLeft": 8,
+                "topLeftUnit": "px",
+                "topRight": 8,
+                "topRightUnit": "px",
+                "bottomLeft": 8,
+                "bottomLeftUnit": "px",
+                "bottomRight": 8,
+                "bottomRightUnit": "px"
+              },
+              "box-shadow": [
+                {
+                  "color": {
+                    "color": "rgba(0, 0, 0, 0.35)"
+                  },
+                  "offsetX": 0,
+                  "offsetY": 2,
+                  "blur": 8,
+                  "spread": 0,
+                  "inset": false,
+                  "offsetXUnit": "px",
+                  "offsetYUnit": "px",
+                  "blurUnit": "px",
+                  "spreadUnit": "px"
+                }
+              ]
+            },
+            "children": [
+              {
+                "type": "TcHmiTextblock",
+                "id": "Kpi_Label",
+                "props": {
+                  "left": 16,
+                  "top": 12,
+                  "width": 208,
+                  "height": 20,
+                  "text": "Flow rate",
+                  "text-font-size": 14,
+                  "text-color": {
+                    "color": "rgba(176, 176, 176, 1)"
+                  }
+                }
+              },
+              {
+                "type": "TcHmiTextblock",
+                "id": "Kpi_Value",
+                "props": {
+                  "left": 16,
+                  "top": 40,
+                  "width": 150,
+                  "height": 56,
+                  "text": "%s%PLC1.GVL_HMI.fFlowRate%/s%",
+                  "text-font-size": 40,
+                  "text-color": {
+                    "color": "rgba(240, 240, 240, 1)"
+                  },
+                  "text-font-weight": "Bold"
+                }
+              },
+              {
+                "type": "TcHmiTextblock",
+                "id": "Kpi_Unit",
+                "props": {
+                  "left": 170,
+                  "top": 64,
+                  "width": 56,
+                  "height": 28,
+                  "text": "kg/min",
+                  "text-font-size": 16,
+                  "text-color": {
+                    "color": "rgba(176, 176, 176, 1)"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "house-dosing-valve",
+      "title": "Two-stage dosing valve: user control and a page that uses it",
+      "origin": "house",
+      "kind": "bundle",
+      "designer_verified": false,
+      "use_when": "Show the state of on/off valves with a bulk and a fine flow stage. One reusable user control with parameters and a page that uses it twice: user control, its parameter file and the page are written together by the engine.",
+      "adapt": [
+        "Replace the symbols in the hosts' parameters (%s%PLC1.GVL_HMI.bValve1BulkOpen%/s% ...) with those of your PLC project.",
+        "The lamp triggers follow the form found in Designer-written user controls (event and condition on the %pp% parameter, write to %ctrl%Id::FillColor)."
+      ],
+      "needs": [
+        "four BOOL symbols in the PLC, mapped in the HMI server (TwinCAT HMI Configuration > Mapped Symbols)"
+      ],
+      "bundle": {
+        "name": "dosing-valve",
+        "files": [
+          {
+            "dir": "UserControls",
+            "spec": {
+              "file_name": "DosingValve.usercontrol",
+              "description": "Two-stage dosing valve: bulk and fine flow state",
+              "parameters": [
+                {
+                  "name": "Title",
+                  "type": "String",
+                  "default": "Valve",
+                  "description": "Name shown on the card"
+                },
+                {
+                  "name": "BulkOpen",
+                  "type": "BOOL",
+                  "description": "TRUE while the bulk-flow stage is open"
+                },
+                {
+                  "name": "FineOpen",
+                  "type": "BOOL",
+                  "description": "TRUE while the fine-flow stage is open"
+                }
+              ],
+              "root": {
+                "id": "DosingValve",
+                "props": {
+                  "width": 280,
+                  "height": 128
+                }
+              },
+              "controls": [
+                {
+                  "type": "TcHmiContainer",
+                  "id": "DosingValve_Card",
+                  "props": {
+                    "left": 0,
+                    "top": 0,
+                    "width": 280,
+                    "height": 128,
+                    "background-color": {
+                      "color": "rgba(40, 44, 50, 1)"
+                    },
+                    "border-radius": {
+                      "topLeft": 8,
+                      "topLeftUnit": "px",
+                      "topRight": 8,
+                      "topRightUnit": "px",
+                      "bottomLeft": 8,
+                      "bottomLeftUnit": "px",
+                      "bottomRight": 8,
+                      "bottomRightUnit": "px"
+                    },
+                    "box-shadow": [
+                      {
+                        "color": {
+                          "color": "rgba(0, 0, 0, 0.35)"
+                        },
+                        "offsetX": 0,
+                        "offsetY": 2,
+                        "blur": 8,
+                        "spread": 0,
+                        "inset": false,
+                        "offsetXUnit": "px",
+                        "offsetYUnit": "px",
+                        "blurUnit": "px",
+                        "spreadUnit": "px"
+                      }
+                    ]
+                  },
+                  "children": [
+                    {
+                      "type": "TcHmiTextblock",
+                      "id": "DosingValve_Title",
+                      "props": {
+                        "left": 16,
+                        "top": 12,
+                        "width": 248,
+                        "height": 28,
+                        "text": "%pp%Title%/pp%",
+                        "text-font-size": 18,
+                        "text-color": {
+                          "color": "rgba(240, 240, 240, 1)"
+                        },
+                        "text-font-weight": "Bold"
+                      }
+                    },
+                    {
+                      "type": "TcHmiEllipse",
+                      "id": "DosingValve_BulkLamp",
+                      "props": {
+                        "left": 16,
+                        "top": 56,
+                        "width": 28,
+                        "height": 28,
+                        "stroke-thickness": 0,
+                        "fill-color": {
+                          "color": "rgba(158, 158, 158, 1)"
+                        },
+                        "trigger": [
+                          {
+                            "event": "%pp%BulkOpen%/pp%",
+                            "actions": [
+                              {
+                                "objectType": "Condition",
+                                "active": true,
+                                "parts": [
+                                  {
+                                    "if": [
+                                      {
+                                        "compare1": {
+                                          "objectType": "Symbol",
+                                          "valueType": "tchmi:general#/definitions/BOOL",
+                                          "symbolExpression": "%pp%BulkOpen%/pp%"
+                                        },
+                                        "compare2": {
+                                          "objectType": "StaticValue",
+                                          "valueType": "tchmi:general#/definitions/BOOL",
+                                          "value": true
+                                        },
+                                        "compareOperator": "==",
+                                        "logic": null
+                                      }
+                                    ],
+                                    "then": [
+                                      {
+                                        "objectType": "WriteToSymbol",
+                                        "active": true,
+                                        "symbolExpression": "%ctrl%DosingValve_BulkLamp::FillColor%/ctrl%",
+                                        "value": {
+                                          "objectType": "StaticValue",
+                                          "valueType": "tchmi:framework#/definitions/Color",
+                                          "value": {
+                                            "color": "rgba(46, 125, 50, 1)"
+                                          }
+                                        },
+                                        "asyncWait": true
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "else": [
+                                      {
+                                        "objectType": "WriteToSymbol",
+                                        "active": true,
+                                        "symbolExpression": "%ctrl%DosingValve_BulkLamp::FillColor%/ctrl%",
+                                        "value": {
+                                          "objectType": "StaticValue",
+                                          "valueType": "tchmi:framework#/definitions/Color",
+                                          "value": {
+                                            "color": "rgba(158, 158, 158, 1)"
+                                          }
+                                        },
+                                        "asyncWait": true
+                                      }
+                                    ]
+                                  }
+                                ],
+                                "asyncWait": true
+                              }
+                            ],
+                            "displayName": "DosingValve_BulkLamp: green while BulkOpen is true, otherwise grey"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "TcHmiTextblock",
+                      "id": "DosingValve_BulkLabel",
+                      "props": {
+                        "left": 52,
+                        "top": 56,
+                        "width": 80,
+                        "height": 28,
+                        "text": "Bulk",
+                        "text-font-size": 16,
+                        "text-color": {
+                          "color": "rgba(230, 230, 230, 1)"
+                        }
+                      }
+                    },
+                    {
+                      "type": "TcHmiEllipse",
+                      "id": "DosingValve_FineLamp",
+                      "props": {
+                        "left": 148,
+                        "top": 56,
+                        "width": 28,
+                        "height": 28,
+                        "stroke-thickness": 0,
+                        "fill-color": {
+                          "color": "rgba(158, 158, 158, 1)"
+                        },
+                        "trigger": [
+                          {
+                            "event": "%pp%FineOpen%/pp%",
+                            "actions": [
+                              {
+                                "objectType": "Condition",
+                                "active": true,
+                                "parts": [
+                                  {
+                                    "if": [
+                                      {
+                                        "compare1": {
+                                          "objectType": "Symbol",
+                                          "valueType": "tchmi:general#/definitions/BOOL",
+                                          "symbolExpression": "%pp%FineOpen%/pp%"
+                                        },
+                                        "compare2": {
+                                          "objectType": "StaticValue",
+                                          "valueType": "tchmi:general#/definitions/BOOL",
+                                          "value": true
+                                        },
+                                        "compareOperator": "==",
+                                        "logic": null
+                                      }
+                                    ],
+                                    "then": [
+                                      {
+                                        "objectType": "WriteToSymbol",
+                                        "active": true,
+                                        "symbolExpression": "%ctrl%DosingValve_FineLamp::FillColor%/ctrl%",
+                                        "value": {
+                                          "objectType": "StaticValue",
+                                          "valueType": "tchmi:framework#/definitions/Color",
+                                          "value": {
+                                            "color": "rgba(46, 125, 50, 1)"
+                                          }
+                                        },
+                                        "asyncWait": true
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "else": [
+                                      {
+                                        "objectType": "WriteToSymbol",
+                                        "active": true,
+                                        "symbolExpression": "%ctrl%DosingValve_FineLamp::FillColor%/ctrl%",
+                                        "value": {
+                                          "objectType": "StaticValue",
+                                          "valueType": "tchmi:framework#/definitions/Color",
+                                          "value": {
+                                            "color": "rgba(158, 158, 158, 1)"
+                                          }
+                                        },
+                                        "asyncWait": true
+                                      }
+                                    ]
+                                  }
+                                ],
+                                "asyncWait": true
+                              }
+                            ],
+                            "displayName": "DosingValve_FineLamp: green while FineOpen is true, otherwise grey"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "TcHmiTextblock",
+                      "id": "DosingValve_FineLabel",
+                      "props": {
+                        "left": 184,
+                        "top": 56,
+                        "width": 80,
+                        "height": 28,
+                        "text": "Fine",
+                        "text-font-size": 16,
+                        "text-color": {
+                          "color": "rgba(230, 230, 230, 1)"
+                        }
+                      }
+                    },
+                    {
+                      "type": "TcHmiTextblock",
+                      "id": "DosingValve_Hint",
+                      "props": {
+                        "left": 16,
+                        "top": 94,
+                        "width": 248,
+                        "height": 20,
+                        "text": "green = stage open",
+                        "text-font-size": 12,
+                        "text-color": {
+                          "color": "rgba(176, 176, 176, 1)"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "dir": "Pages",
+            "spec": {
+              "file_name": "Valves.content",
+              "root": {
+                "id": "Valves",
+                "props": {
+                  "width": 1280,
+                  "height": 720,
+                  "background-color": {
+                    "color": "rgba(28, 30, 34, 1)"
+                  }
+                }
+              },
+              "controls": [
+                {
+                  "type": "TcHmiTextblock",
+                  "id": "vlv_Title",
+                  "props": {
+                    "left": 24,
+                    "top": 16,
+                    "width": 600,
+                    "height": 36,
+                    "text": "Dosing valves",
+                    "text-font-size": 24,
+                    "text-color": {
+                      "color": "rgba(240, 240, 240, 1)"
+                    },
+                    "text-font-weight": "Bold"
+                  }
+                },
+                {
+                  "type": "TcHmiUserControlHost",
+                  "id": "vlv_Valve1",
+                  "props": {
+                    "left": 24,
+                    "top": 72,
+                    "width": 280,
+                    "height": 128,
+                    "target-user-control": "UserControls/DosingValve.usercontrol",
+                    "data-tchmi-title": "Valve 1",
+                    "data-tchmi-bulkopen": "%s%PLC1.GVL_HMI.bValve1BulkOpen%/s%",
+                    "data-tchmi-fineopen": "%s%PLC1.GVL_HMI.bValve1FineOpen%/s%"
+                  }
+                },
+                {
+                  "type": "TcHmiUserControlHost",
+                  "id": "vlv_Valve2",
+                  "props": {
+                    "left": 328,
+                    "top": 72,
+                    "width": 280,
+                    "height": 128,
+                    "target-user-control": "UserControls/DosingValve.usercontrol",
+                    "data-tchmi-title": "Valve 2",
+                    "data-tchmi-bulkopen": "%s%PLC1.GVL_HMI.bValve2BulkOpen%/s%",
+                    "data-tchmi-fineopen": "%s%PLC1.GVL_HMI.bValve2FineOpen%/s%"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

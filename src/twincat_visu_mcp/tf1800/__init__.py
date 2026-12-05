@@ -1,6 +1,8 @@
-"""TF1800 (TwinCAT 3 Visualization, .TcVIS) backend - placeholder.
+"""TF1800 (TwinCAT 3 PLC HMI / Visualization, .TcVIS) backend.
 
-On hold until real .TcVIS files are supplied. Tools will be named tf1800_* so they
-sit next to the te2000_* tools without renaming anything. The shared pieces
-(common.lessons, common.registry, config) already take a `backend` argument.
+Read-only for now: tcvis.py reads element types, names, texts, variable expressions and colours, searches
+them and diffs two files. Writing .TcVIS files waits for a property map (which numeric member id is which
+property); tcvis.diff() is the tool to build that map from visualisations saved in TcXaeShell.
+
+Tools are named tf1800_* so they sit next to the te2000_* tools.
 """

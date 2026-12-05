@@ -7,6 +7,8 @@ Version history
   2.1  2026-12-05  Reads the package list from packages.config. 2.0 only looked for <PackageReference> in the
                    .hmiproj, which no TE2000 1.14 project uses, so the package list came back empty
                    (found on the first scan of a real project, TcHmiProject6).
+  2.2  2026-12-05  add_content_entries(): text of a project file with new <Content Include> entries added,
+                   in the form the Designer writes them (used by the engine when registration is asked for).
 """
 
 from __future__ import annotations
@@ -153,3 +155,55 @@ def collect_ids(root: Path, exclude: Optional[Path] = None) -> set[str]:
             continue
         out.update(c.id for c in parse_file(f).controls() if c.id)
     return out
+
+
+# ------------------------------------------------------------------------------ project file entries
+
+_CONTENT_BLOCK = re.compile(r"([ \t]*)<Content\s+Include=\"[^\"]+\"\s*(?:/>|>.*?</Content>)", re.S)
+
+
+def add_content_entries(text: str, entries: list[tuple[str, Optional[str]]]) -> tuple[str, list[str]]:
+    """Add <Content Include="..."> entries to the text of a .hmiproj. Returns (new text, added paths).
+
+    entries  (path relative to the project file, path this file depends on or None). Forward or back
+             slashes; they are written with back slashes, as the Designer does.
+    The form is the one found in Designer-written project files:
+        <Content Include="Pages\\Alarms.content">
+          <SubType>Content</SubType>
+        </Content>
+        <Content Include="UserControls\\Valve.usercontrol.json">
+          <SubType>Content</SubType>
+          <DependentUpon>UserControls\\Valve.usercontrol</DependentUpon>
+        </Content>
+    New entries go after the last existing <Content> entry and copy its indentation and line ending.
+    Entries already listed (compared without case) are left alone. Raises ValueError when the text has no
+    <Content> entry and no </ItemGroup> to anchor on: the file is then not changed by guesswork."""
+    listed = registered_files(text)
+    nl = "\r\n" if "\r\n" in text else "\n"
+    todo = [(a.replace("/", "\\"), b.replace("/", "\\") if b else None) for a, b in entries
+            if a.replace("\\", "/").lower() not in listed]
+    seen: set[str] = set()
+    todo = [e for e in todo if not (e[0].lower() in seen or seen.add(e[0].lower()))]
+    if not todo:
+        return text, []
+    blocks = list(_CONTENT_BLOCK.finditer(text))
+    if blocks:
+        last = blocks[-1]
+        indent, pos = last.group(1), last.end()
+        lead = nl
+    else:
+        m = re.search(r"([ \t]*)</ItemGroup>", text)
+        if not m:
+            raise ValueError("the project file has no <Content> entry and no <ItemGroup>; add the files in the Solution Explorer instead")
+        indent, pos, lead = m.group(1) + "  ", m.start(), ""
+    step = "  "
+    out = []
+    for inc, dep in todo:
+        lines = [f'{indent}<Content Include="{inc}">', f"{indent}{step}<SubType>Content</SubType>"]
+        if dep:
+            lines.append(f"{indent}{step}<DependentUpon>{dep}</DependentUpon>")
+        lines.append(f"{indent}</Content>")
+        out.append(nl.join(lines))
+    block = nl.join(out)
+    new = text[:pos] + lead + block + (nl if not blocks else "") + text[pos:]
+    return new, [a for a, _ in todo]

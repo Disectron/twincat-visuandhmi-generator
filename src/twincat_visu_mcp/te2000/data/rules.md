@@ -12,6 +12,11 @@ Training data alone is never enough for markup.
 - Do not write markup by hand. Call `te2000_schema_get` for each control you intend to use, then
   `te2000_build_page` with a spec. The builder rejects unknown controls, unknown properties and wrong values.
 - Run `te2000_scan_project` first: it gives the TE2000 version, existing ids and the regions.
+- More than one file (a user control and the page that uses it, several pages): put them in ONE bundle and call
+  `te2000_apply_bundle`. It checks the files together and writes all of them or none.
+- Before inventing a layout, look for a real one: `te2000_pattern_list`, `te2000_find_examples`. Take it as a
+  spec with `te2000_pattern_get` / `te2000_example_get` (use `id_prefix` so the ids cannot clash) and adapt it.
+- After building, run `te2000_design_check` on the result.
 
 ## File format (as the Designer writes it)
 - `.view` root is `TcHmi.Controls.System.TcHmiView`, `.content` root `TcHmiContent`, `.usercontrol` root `TcHmiUserControl`.
@@ -38,3 +43,22 @@ Action objects carry an `objectType`: WriteToSymbol, Condition, Function, Switch
 ## Styling that exists as real attributes
 `background-color` / `fill-color` (solid or `{angle, stopPoints}` gradient), `border-color`, `border-width`,
 `border-style`, `border-radius` (per corner), `box-shadow` (list), `opacity`, `class-names`, `transform`.
+
+## User controls
+A user control is two files: `X.usercontrol` (markup, root `TcHmiUserControl`) and `X.usercontrol.json` (its
+parameters). 337 of 338 user controls in the projects studied have both. Give `parameters` in the spec; the
+builder writes the JSON file. Inside the user control a parameter is read as `%pp%Name%/pp%` (also as a trigger
+event; `%pp%Name::Member%/pp%` walks into a structure). A page shows it with `TcHmiUserControlHost`,
+`target-user-control` = path of the `.usercontrol`, and one attribute per parameter (`data-tchmi-<name in lower case>`).
+The project file lists both files; the JSON entry carries `<DependentUpon>` naming the `.usercontrol`.
+
+## Examples and licences
+`te2000_find_examples` / `te2000_example_get` name the licence of each hit. Beckhoff's own samples (built in)
+are free to copy. A source with no licence file is reference only: learn the technique from it, write your own.
+
+## Design check
+`te2000_design_check` applies house rules in three profiles (strict / balanced / showcase): touch target size,
+font size, text contrast (WCAG ratio), bounds, overlap of operable controls, alarm colours as decoration,
+gradients / shadows, number of colours and font sizes. It is not a standards certificate, and it says how much it
+could not check (sizes in % or by anchors without a page size, theme colours, bound values).
+A shadow is a real attribute (`box-shadow`); stacking a darker box behind another is not needed.

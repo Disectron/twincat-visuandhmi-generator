@@ -1,0 +1,144 @@
+"""Command line: apply (engine), design, examples, patterns, pattern-verify."""
+import json
+
+import pytest
+
+from conftest import BTN, page_src
+from twincat_visu_mcp import cli
+from twincat_visu_mcp.te2000 import patterns as pt
+from test_engine import HMIPROJ, PACKAGES, bundle, valve_uc, valves_page
+
+
+@pytest.fixture
+def setup(env, mini_packages, capsys):
+    assert cli.main(["schema-ingest", str(mini_packages)]) == 0
+    root = env["roots"] / "Hmi"
+    root.mkdir()
+    (root / "Hmi.hmiproj").write_text(HMIPROJ, encoding="utf-8")
+    (root / "packages.config").write_text(PACKAGES, encoding="utf-8")
+    capsys.readouterr()
+    return root
+
+
+def write_bundle(tmp, b):
+    f = tmp / "bundle.json"
+    f.write_text(json.dumps(b), encoding="utf-8")
+    return str(f)
+
+
+def test_apply_plans_by_default(setup, env, capsys):
+    f = write_bundle(env["tmp"], bundle(valves_page(), valve_uc()))
+    assert cli.main(["apply", f, "--project", str(setup)]) == 0
+    out = capsys.readouterr().out
+    assert "[1/4]" in out and "[2/4]" in out and "[3/4] plan only" in out and "[4/4]" not in out
+    assert "create    Pages/Valves.content (page)" in out and "UserControls/Valve.usercontrol.json" in out
+    assert not (setup / "Pages").exists()
+
+
+def test_apply_write_and_register(setup, env, capsys):
+    f = write_bundle(env["tmp"], bundle(valves_page(), valve_uc()))
+    assert cli.main(["apply", f, "--project", str(setup), "--write", "--register"]) == 0
+    out = capsys.readouterr().out
+    assert "[4/4] DONE: 3 written, 0 unchanged" in out and "register: 3 entries added to Hmi.hmiproj" in out
+    assert (setup / "UserControls" / "Valve.usercontrol.json").is_file() and (setup / "Hmi.hmiproj.bak").is_file()
+    assert cli.main(["apply", f, "--project", str(setup), "--write"]) == 0
+    assert "[4/4] DONE: 0 written, 3 unchanged" in capsys.readouterr().out
+
+
+def test_apply_write_without_register_says_what_is_left(setup, env, capsys):
+    f = write_bundle(env["tmp"], bundle(valve_uc()))
+    assert cli.main(["apply", f, "--project", str(setup), "--write"]) == 0
+    assert "Next: add to the project" in capsys.readouterr().out
+
+
+def test_apply_with_problems_writes_nothing_and_fails(setup, env, capsys):
+    f = write_bundle(env["tmp"], bundle(valves_page(Nope=1), valve_uc()))
+    assert cli.main(["apply", f, "--project", str(setup), "--write"]) == 1
+    out = capsys.readouterr().out
+    assert "PROBLEM Pages/Valves.content" in out and "nothing is written" in out
+    assert not (setup / "UserControls").exists()
+
+
+def test_apply_needs_overwrite_for_existing_files(setup, env, capsys):
+    f = write_bundle(env["tmp"], bundle(valve_uc()))
+    cli.main(["apply", f, "--project", str(setup), "--write"])
+    b = bundle(valve_uc())
+    b["files"][0]["spec"]["parameters"].append({"name": "Extra", "type": "BOOL"})
+    b["files"][0]["spec"]["controls"].append({"type": "TcHmiTextblock", "id": "Valve_Extra", "props": {"text": "%pp%Extra%/pp%"}})
+    f2 = write_bundle(env["tmp"], b)
+    capsys.readouterr()
+    assert cli.main(["apply", f2, "--project", str(setup), "--write"]) == 1
+    assert "would be replaced" in capsys.readouterr().err
+    assert cli.main(["apply", f2, "--project", str(setup), "--write", "--overwrite"]) == 0
+    assert (setup / "UserControls" / "Valve.usercontrol.bak").is_file()
+
+
+@pytest.mark.parametrize("content,message", [("{ not json", "FAILED"), ('{"name": "x", "files": []}', "nothing to create"), ('"text"', "must be an object")])
+def test_apply_with_a_bad_bundle_file(setup, env, capsys, content, message):
+    f = env["tmp"] / "bundle.json"
+    f.write_text(content, encoding="utf-8")
+    assert cli.main(["apply", str(f), "--project", str(setup)]) == 1
+    assert message in capsys.readouterr().err
+
+
+def test_apply_with_a_missing_project_folder(setup, env, capsys):
+    f = write_bundle(env["tmp"], bundle(valve_uc()))
+    assert cli.main(["apply", f, "--project", str(env["roots"] / "Nope")]) == 1
+    assert "is not a folder" in capsys.readouterr().err
+
+
+def test_apply_without_schema_says_how_to_get_one(env, capsys):
+    f = write_bundle(env["tmp"], bundle(valve_uc()))
+    assert cli.main(["apply", f, "--project", str(env["roots"])]) == 1
+    assert "schema-ingest" in capsys.readouterr().err
+
+
+def test_design_command(setup, capsys):
+    (setup / "Small.content").write_text(page_src(f'<div id="b" data-tchmi-type="{BTN}" data-tchmi-width="100" data-tchmi-height="20"></div>'), encoding="utf-8")
+    assert cli.main(["design", str(setup)]) == 0
+    out = capsys.readouterr().out
+    assert "[1/1] Small.content: 1 finding(s)" in out and "[TOUCH]" in out and "DONE: 1 file(s), 1 warning(s), profile balanced" in out
+    assert cli.main(["design", str(setup), "--profile", "showcase"]) == 0
+    assert "profile showcase" in capsys.readouterr().out
+
+
+def test_examples_and_patterns_commands(env, capsys, monkeypatch):
+    monkeypatch.delenv("TWINCAT_VISU_EXAMPLES", raising=False)
+    assert cli.main(["examples"]) == 0
+    assert "beckhoff-te2000-client-samples: 66 pages" in capsys.readouterr().out
+    assert cli.main(["patterns"]) == 0
+    out = capsys.readouterr().out
+    assert "event-grid-page" in out and "house-dosing-valve" in out and "UNVERIFIED" in out
+
+
+def test_pattern_verify_commands(env, capsys):
+    pt.save("go-button", "A go button", "When something has to go.", "snippet", spec={"controls": [{"type": "TcHmiButton", "id": "Go"}]})
+    assert cli.main(["pattern-verify", "go-button"]) == 0
+    assert "designer_verified = True" in capsys.readouterr().out and pt.find("go-button")["designer_verified"] is True
+    assert cli.main(["pattern-unverify", "go-button"]) == 0
+    assert pt.find("go-button")["designer_verified"] is False
+    assert cli.main(["pattern-verify", "house-card"]) == 1
+    assert "not a user pattern" in capsys.readouterr().err
+
+
+def test_examples_fetch_command(env, capsys, monkeypatch):
+    from twincat_visu_mcp.common import corpus
+    seen = {}
+
+    def fake_fetch(dest, category, version, limit, progress=None):
+        seen.update(dest=dest, category=category, version=version, limit=limit)
+        progress("[1/1] fetched owner/repo (2 files)")
+        return {"dest": str(dest), "repositories": 1, "fetched": 1, "skipped": 0, "failed": 0, "failed_list": []}
+    monkeypatch.setattr(corpus, "fetch", fake_fetch)
+    dest = env["tmp"] / "ex"
+    assert cli.main(["examples-fetch", str(dest), "--category", "te2000", "--version", "1.14", "--limit", "1"]) == 0
+    out = capsys.readouterr().out
+    assert (seen["category"], seen["version"], seen["limit"]) == ("te2000", "1.14", 1) and seen["dest"] == dest.resolve()
+    assert "[1/1] fetched owner/repo" in out and "DONE: 1 fetched" in out and "TWINCAT_VISU_EXAMPLES" in out and "do not copy" in out
+
+
+def test_examples_fetch_without_git(env, capsys, monkeypatch):
+    from twincat_visu_mcp.common import corpus
+    monkeypatch.setattr(corpus.shutil, "which", lambda name: None)
+    assert cli.main(["examples-fetch", str(env["tmp"] / "ex")]) == 1
+    assert "git was not found" in capsys.readouterr().err

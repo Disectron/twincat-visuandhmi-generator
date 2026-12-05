@@ -3,3 +3,7 @@
 *.ps1 text eol=crlf
 # Beckhoff's reference pages are test fixtures: keep them byte-for-byte.
 tests/golden/** -text
+# Built-in example pages and the vendored 3D library: keep them byte-for-byte as well.
+src/twincat_visu_mcp/te2000/data/examples/** -text
+controls/Scene3d/lib/** -text
+*.png binary

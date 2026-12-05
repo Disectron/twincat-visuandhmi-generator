@@ -11,6 +11,8 @@
                           the Python itself in either case.
   Step 3  unit tests (synthetic packages + Beckhoff's reference pages)
   Step 4  tests against Beckhoff's real packages (only when -Packages or TWINCAT_VISU_PACKAGES is given)
+  Step 5  unit tests of the 3D control (JavaScript). They need Node.js 18 or newer; without it the step is
+          skipped and names the browser alternative (controls\run-3d-tests.cmd).
   A full log is written to test-results.txt (send it back when something fails).
 
 .PARAMETER Packages
@@ -30,6 +32,7 @@
     1.1  2026-12-05  Falls back to a local .deps folder when 'python -m venv' fails (seen with the Python in
                      C:\easytime\Python: venvlauncher.exe missing). No longer stops on text a tool writes to
                      the error stream. Added run-tests.cmd.
+    1.2  2026-12-05  Step 5: JavaScript unit tests of the 3D control, when Node.js is installed.
 #>
 param([string]$Packages = $env:TWINCAT_VISU_PACKAGES)
 
@@ -38,7 +41,7 @@ Set-Location $PSScriptRoot
 $root = $PSScriptRoot
 $log = Join-Path $root "test-results.txt"
 "twincat-visu-mcp test run $(Get-Date -Format s)" | Set-Content $log
-$steps = 4
+$steps = 5
 function Step($n, $text) { Write-Host ""; Write-Host "[$n/$steps] $text" -ForegroundColor Cyan }
 function Done($text)     { Write-Host "      OK  $text" -ForegroundColor Green }
 function Fail($text)     { Write-Host "      FAILED  $text" -ForegroundColor Red }
@@ -97,6 +100,19 @@ if ($Packages -and (Test-Path $Packages)) {
     Write-Host "      skipped - pass -Packages <folder> to run them" -ForegroundColor Yellow
 }
 
+Step 5 "Unit tests of the 3D control (JavaScript)"
+$js = 0
+$node = Get-Command node -ErrorAction SilentlyContinue
+if ($node) {
+    Write-Host "      $((& node --version 2>&1 | Out-String).Trim())  ($($node.Source))"
+    & node (Join-Path $root "controls\tests\run-node.mjs") 2>&1 | Tee-Object -FilePath $log -Append
+    $js = $LASTEXITCODE
+    if ($js -eq 0) { Done "3D control tests passed" } else { Fail "3D control tests failed (exit code $js)" }
+} else {
+    Write-Host "      skipped - Node.js is not installed. To run them in your browser instead: controls\run-3d-tests.cmd" -ForegroundColor Yellow
+    "3D control tests skipped: Node.js not installed" | Out-File -FilePath $log -Append
+}
+
 Write-Host ""
-if ($unit -eq 0 -and $real -eq 0) { Write-Host "RESULT: PASS" -ForegroundColor Green } else { Write-Host "RESULT: FAIL  (log: $log)" -ForegroundColor Red }
-exit ([Math]::Max($unit, $real))
+if ($unit -eq 0 -and $real -eq 0 -and $js -eq 0) { Write-Host "RESULT: PASS" -ForegroundColor Green } else { Write-Host "RESULT: FAIL  (log: $log)" -ForegroundColor Red }
+exit ([Math]::Max([Math]::Max($unit, $real), $js))

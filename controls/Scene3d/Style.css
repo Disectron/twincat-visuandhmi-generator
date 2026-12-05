@@ -1,0 +1,36 @@
+/* Scene3d - theme independent style.
+   Version history
+     1.0  2026-12-05  First version. */
+
+.TcHmi_Controls_Transflo_Scene3d {
+    overflow: hidden;
+}
+
+.TcHmi_Controls_Transflo_Scene3d-Template {
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+
+.TcHmi_Controls_Transflo_Scene3d-view {
+    width: 100%;
+    height: 100%;
+    touch-action: none; /* the control handles drag and pinch itself */
+}
+
+/* Scene errors and the "no WebGL" notice, shown over the view. */
+.TcHmi_Controls_Transflo_Scene3d-message {
+    display: none;
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 8px;
+    padding: 8px 12px;
+    white-space: pre-wrap;
+    font-size: 14px;
+    line-height: 20px;
+    color: rgba(240, 240, 240, 1);
+    background: rgba(40, 44, 50, 0.92);
+    border-left: 4px solid rgba(249, 168, 37, 1);
+    pointer-events: none;
+}

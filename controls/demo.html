@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scene3d demo (outside TwinCAT HMI)</title>
+<!-- The Controller and the three.js renderer of the Scene3d control, running in a plain browser page without
+     the TwinCAT HMI framework. Use it to try a scene description and to see how a panel copes with it.
+     Open it through run-3d-tests.cmd (http://localhost:8765/demo.html).
+     Version history: 1.0  2026-12-05  First version. -->
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; grid-template-columns: 1fr 320px; font: 14px/1.4 "Segoe UI", Arial, sans-serif; background: #1c1e22; color: #e6e6e6; }
+  #view { position: relative; min-height: 0; }
+  #panel { padding: 16px; background: #282c32; overflow: auto; }
+  h1 { font-size: 16px; margin: 0 0 12px; }
+  label { display: block; margin: 14px 0 4px; color: #b0b0b0; }
+  input[type=range] { width: 100%; height: 40px; }
+  button { height: 44px; padding: 0 16px; font: inherit; color: #e6e6e6; background: #32373e; border: 1px solid #4a4a4a; border-radius: 6px; }
+  #status { margin-top: 16px; white-space: pre-wrap; color: #b0b0b0; font-family: Consolas, monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="panel">
+  <h1>Scene3d demo: dosing tank</h1>
+  <label for="level">fLevel (0..100 %): <span id="levelText">40</span></label>
+  <input id="level" type="range" min="0" max="100" value="40">
+  <label for="angle">fStirrer (0..360 deg): <span id="angleText">0</span></label>
+  <input id="angle" type="range" min="0" max="360" value="0">
+  <label><input id="bulk" type="checkbox"> bBulkOpen</label>
+  <label><input id="fine" type="checkbox"> bFineOpen</label>
+  <p><button id="reset">Reset camera</button> <button id="spin">Stir</button></p>
+  <div id="status"></div>
+</div>
+<script type="module">
+import { ThreeRenderer, webglAvailable } from './Scene3d/adapter/threeRenderer.js';
+import { NullRenderer } from './Scene3d/adapter/nullRenderer.js';
+import { Controller } from './Scene3d/core/controller.js';
+
+const SCENE = {
+    camera: { position: [520, 380, 620], target: [0, 150, 0], fov: 40 },
+    parts: [
+        { name: 'floor', shape: 'plane', size: [700, 700], color: '#282c32' },
+        { name: 'tank', shape: 'cylinder', size: [110, 300], position: [0, 170, 0], color: '#90a4ae', opacity: 0.35 },
+        { name: 'product', shape: 'cylinder', size: [104, 290], position: [0, 25, 0], scale: [1, 0.4, 1], color: '#3c82c8' },
+        { name: 'stirrer', shape: 'group', position: [0, 60, 0] },
+        { name: 'shaft', shape: 'cylinder', size: [6, 320], parent: 'stirrer', position: [0, 130, 0], color: '#cfd8dc' },
+        { name: 'blade', shape: 'box', size: [150, 12, 30], parent: 'stirrer', color: '#cfd8dc' },
+        { name: 'bulkValve', shape: 'box', size: [50, 50, 50], position: [-190, 60, 0], color: '#9e9e9e' },
+        { name: 'bulkPipe', shape: 'cylinder', size: [14, 110], position: [-135, 60, 0], rotation: [0, 0, 90], color: '#78909c' },
+        { name: 'fineValve', shape: 'box', size: [36, 36, 36], position: [190, 60, 0], color: '#9e9e9e' },
+        { name: 'finePipe', shape: 'cylinder', size: [7, 110], position: [135, 60, 0], rotation: [0, 0, 90], color: '#78909c' }
+    ],
+    motions: [
+        // the product grows from its bottom: the scale changes its height, the position keeps the bottom in place
+        { part: 'product', property: 'scale.y', channel: 'fLevel', in: [0, 100], out: [0.001, 1] },
+        { part: 'product', property: 'position.y', channel: 'fLevel', in: [0, 100], out: [25, 170] },
+        { part: 'stirrer', property: 'rotation.y', channel: 'fStirrer', in: [0, 360], out: [0, 360], clamp: false },
+        { part: 'bulkValve', property: 'color', channel: 'bBulkOpen', states: [{ when: true, value: '#2e7d32' }, { when: false, value: '#9e9e9e' }] },
+        { part: 'fineValve', property: 'color', channel: 'bFineOpen', states: [{ when: true, value: '#2e7d32' }, { when: false, value: '#9e9e9e' }] }
+    ]
+};
+
+const view = document.getElementById('view');
+const status = document.getElementById('status');
+const lines = [];
+const say = (t) => { lines.push(t); status.textContent = lines.slice(-8).join('\n'); };
+const renderer = webglAvailable() ? new ThreeRenderer(view) : new NullRenderer();
+if (!webglAvailable()) { say('This browser has no WebGL: nothing is drawn.'); }
+const controller = new Controller(renderer, {
+    onLoaded: (d) => say('loaded: ' + d.parts + ' parts, channels ' + d.channels.join(', ')),
+    onError: (d) => say('ERROR: ' + d.errors.join('; ')),
+    onPartPressed: (d) => say('pressed: ' + d.part)
+}, { maxFps: 30 });
+controller.setScene(SCENE);
+
+const values = { fLevel: 40, fStirrer: 0, bBulkOpen: false, bFineOpen: false };
+const push = () => controller.setValues(Object.assign({}, values));
+push();
+const bind = (id, key, text) => document.getElementById(id).addEventListener('input', (e) => {
+    values[key] = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);
+    if (text) { document.getElementById(text).textContent = values[key]; }
+    push();
+});
+bind('level', 'fLevel', 'levelText'); bind('angle', 'fStirrer', 'angleText'); bind('bulk', 'bBulkOpen'); bind('fine', 'bFineOpen');
+document.getElementById('reset').addEventListener('click', () => controller.resetCamera());
+let stirring = false;
+document.getElementById('spin').addEventListener('click', () => { stirring = !stirring; });
+
+const point = (e) => { const r = view.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); controller.pointerDown(e.pointerId, ...point(e)); });
+view.addEventListener('pointermove', (e) => controller.pointerMove(e.pointerId, ...point(e)));
+view.addEventListener('pointerup', (e) => controller.pointerUp(e.pointerId, ...point(e)));
+view.addEventListener('pointercancel', (e) => controller.pointerCancel(e.pointerId));
+view.addEventListener('wheel', (e) => { e.preventDefault(); controller.wheel(e.deltaY); }, { passive: false });
+const resize = () => { const r = view.getBoundingClientRect(); controller.resize(Math.round(r.width), Math.round(r.height), Math.min(window.devicePixelRatio || 1, 2)); };
+new ResizeObserver(resize).observe(view);
+resize();
+
+let drawn = 0, since = performance.now();
+const loop = (now) => {
+    if (stirring) { values.fStirrer = (values.fStirrer + 3) % 360; push(); }
+    if (controller.frame(now, () => performance.now())) { drawn++; }
+    if (now - since >= 2000) {
+        say(Math.round(drawn * 1000 / (now - since)) + ' pictures/s, ' + controller.scheduler.averageMs().toFixed(1) + ' ms each, quality ' + controller.scheduler.qualityFactor());
+        drawn = 0; since = now;
+    }
+    requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
+window.__demo = { controller, renderer };
+</script>
+</body>
+</html>

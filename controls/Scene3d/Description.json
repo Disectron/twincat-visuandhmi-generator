@@ -1,0 +1,197 @@
+{
+  "$schema": "../.hmiframework/Schema/ControlDescription.Schema.json",
+  "apiVersion": 1,
+  "name": "Scene3d",
+  "namespace": "TcHmi.Controls.Transflo",
+  "displayName": "Scene 3D",
+  "version": {
+    "full": "1.0.0.0",
+    "major": 1,
+    "minor": 0,
+    "revision": 0,
+    "build": 0
+  },
+  "visible": true,
+  "themeable": "Standard",
+  "base": "TcHmi.Controls.System.TcHmiControl",
+  "description": "A 3D view built from simple shapes and STL models whose parts are moved and coloured by PLC values.",
+  "defaultDesignerEvent": ".onPartPressed",
+  "properties": {
+    "containerControl": false,
+    "geometry": {
+      "width": 480,
+      "height": 360
+    }
+  },
+  "icons": [
+    {
+      "name": "Icons/16x16.png",
+      "width": 16,
+      "height": 16
+    }
+  ],
+  "template": "Template.html",
+  "dependencyFiles": [
+    {
+      "name": "Scene3d.js",
+      "type": "EsModule",
+      "description": "Control wrapper. It imports core/, adapter/ and lib/ by relative path."
+    },
+    {
+      "name": "Style.css",
+      "type": "Stylesheet",
+      "description": "Theme independent style"
+    }
+  ],
+  "themes": {},
+  "attributes": [
+    {
+      "name": "data-tchmi-scene",
+      "propertyName": "Scene",
+      "propertySetterName": "setScene",
+      "propertyGetterName": "getScene",
+      "displayName": "Scene",
+      "visible": true,
+      "themeable": "None",
+      "displayPriority": 10,
+      "type": "tchmi:framework#/definitions/TcHmi.Controls.Transflo.Scene3d.Scene",
+      "category": "Scene",
+      "description": "The scene: parts (box, cylinder, sphere, cone, plane, stl, group), camera, lights and motions that tie part properties to channels.",
+      "readOnly": false,
+      "bindable": true,
+      "defaultBindingMode": "OneWay",
+      "heritable": true,
+      "defaultValue": null,
+      "defaultValueInternal": null
+    },
+    {
+      "name": "data-tchmi-values",
+      "propertyName": "Values",
+      "propertySetterName": "setValues",
+      "propertyGetterName": "getValues",
+      "displayName": "Values",
+      "visible": true,
+      "themeable": "None",
+      "displayPriority": 20,
+      "type": "tchmi:general#/definitions/Object",
+      "category": "Scene",
+      "description": "Channel values that drive the motions of the scene. Bind it to a PLC structure; a channel name is a member name ('fLevel') or a path ('stTank.fLevel').",
+      "readOnly": false,
+      "bindable": true,
+      "defaultBindingMode": "OneWay",
+      "heritable": true,
+      "defaultValue": null,
+      "defaultValueInternal": null
+    },
+    {
+      "name": "data-tchmi-max-fps",
+      "propertyName": "MaxFps",
+      "propertySetterName": "setMaxFps",
+      "propertyGetterName": "getMaxFps",
+      "displayName": "MaxFps",
+      "visible": true,
+      "themeable": "None",
+      "displayPriority": 30,
+      "type": "tchmi:general#/definitions/Number",
+      "category": "Scene",
+      "description": "Most pictures per second (1 to 60). The view only draws when something changed.",
+      "readOnly": false,
+      "bindable": true,
+      "defaultBindingMode": "OneWay",
+      "heritable": true,
+      "defaultValue": null,
+      "defaultValueInternal": 30
+    },
+    {
+      "name": "data-tchmi-interactive",
+      "propertyName": "Interactive",
+      "propertySetterName": "setInteractive",
+      "propertyGetterName": "getInteractive",
+      "displayName": "Interactive",
+      "visible": true,
+      "themeable": "None",
+      "displayPriority": 40,
+      "type": "tchmi:general#/definitions/Boolean",
+      "category": "Scene",
+      "description": "If true the operator can turn the view by dragging and zoom by pinching or with the mouse wheel.",
+      "readOnly": false,
+      "bindable": true,
+      "defaultBindingMode": "OneWay",
+      "heritable": true,
+      "defaultValue": null,
+      "defaultValueInternal": true
+    }
+  ],
+  "attributeCategories": [
+    {
+      "name": "Scene",
+      "displayPriority": 500,
+      "defaultCollapsed": false,
+      "description": "Attributes of the 3D scene."
+    }
+  ],
+  "functions": [
+    {
+      "name": "resetCamera",
+      "displayName": "resetCamera",
+      "description": "Puts the camera back to the pose given in the scene.",
+      "type": null,
+      "category": "Common",
+      "heritable": true,
+      "params": [],
+      "visible": true
+    }
+  ],
+  "events": [
+    {
+      "name": ".onSceneLoaded",
+      "displayName": ".onSceneLoaded",
+      "visible": true,
+      "displayPriority": 10,
+      "category": "Control",
+      "description": "Raised when a scene was accepted and all of its models are loaded.",
+      "heritable": true,
+      "arguments": [
+        {
+          "type": "tchmi:general#/definitions/Object",
+          "description": "{ parts: number of parts, channels: names of the channels the scene reads }"
+        }
+      ]
+    },
+    {
+      "name": ".onSceneError",
+      "displayName": ".onSceneError",
+      "visible": true,
+      "displayPriority": 10,
+      "category": "Control",
+      "description": "Raised when a scene was rejected or a model could not be loaded.",
+      "heritable": true,
+      "arguments": [
+        {
+          "type": "tchmi:general#/definitions/Object",
+          "description": "{ errors: list of messages }"
+        }
+      ]
+    },
+    {
+      "name": ".onPartPressed",
+      "displayName": ".onPartPressed",
+      "visible": true,
+      "displayPriority": 10,
+      "category": "Control",
+      "description": "Raised when a part of the scene was pressed.",
+      "heritable": true,
+      "arguments": [
+        {
+          "type": "tchmi:general#/definitions/Object",
+          "description": "{ part: name of the part }"
+        }
+      ]
+    }
+  ],
+  "dataTypes": [
+    {
+      "schema": "Schema/Types.Schema.json"
+    }
+  ]
+}

@@ -1,0 +1,361 @@
+{
+ "name": "dosing-valve",
+ "files": [
+  {
+   "dir": "UserControls",
+   "spec": {
+    "file_name": "DosingValve.usercontrol",
+    "description": "Two-stage dosing valve: bulk and fine flow state",
+    "parameters": [
+     {
+      "name": "Title",
+      "type": "String",
+      "default": "Valve",
+      "description": "Name shown on the card"
+     },
+     {
+      "name": "BulkOpen",
+      "type": "BOOL",
+      "description": "TRUE while the bulk-flow stage is open"
+     },
+     {
+      "name": "FineOpen",
+      "type": "BOOL",
+      "description": "TRUE while the fine-flow stage is open"
+     }
+    ],
+    "root": {
+     "id": "DosingValve",
+     "props": {
+      "width": 280,
+      "height": 128
+     }
+    },
+    "controls": [
+     {
+      "type": "TcHmiContainer",
+      "id": "DosingValve_Card",
+      "props": {
+       "left": 0,
+       "top": 0,
+       "width": 280,
+       "height": 128,
+       "background-color": {
+        "color": "rgba(40, 44, 50, 1)"
+       },
+       "border-radius": {
+        "topLeft": 8,
+        "topLeftUnit": "px",
+        "topRight": 8,
+        "topRightUnit": "px",
+        "bottomLeft": 8,
+        "bottomLeftUnit": "px",
+        "bottomRight": 8,
+        "bottomRightUnit": "px"
+       },
+       "box-shadow": [
+        {
+         "color": {
+          "color": "rgba(0, 0, 0, 0.35)"
+         },
+         "offsetX": 0,
+         "offsetY": 2,
+         "blur": 8,
+         "spread": 0,
+         "inset": false,
+         "offsetXUnit": "px",
+         "offsetYUnit": "px",
+         "blurUnit": "px",
+         "spreadUnit": "px"
+        }
+       ]
+      },
+      "children": [
+       {
+        "type": "TcHmiTextblock",
+        "id": "DosingValve_Title",
+        "props": {
+         "left": 16,
+         "top": 12,
+         "width": 248,
+         "height": 28,
+         "text": "%pp%Title%/pp%",
+         "text-font-size": 18,
+         "text-color": {
+          "color": "rgba(240, 240, 240, 1)"
+         },
+         "text-font-weight": "Bold"
+        }
+       },
+       {
+        "type": "TcHmiEllipse",
+        "id": "DosingValve_BulkLamp",
+        "props": {
+         "left": 16,
+         "top": 56,
+         "width": 28,
+         "height": 28,
+         "stroke-thickness": 0,
+         "fill-color": {
+          "color": "rgba(158, 158, 158, 1)"
+         },
+         "trigger": [
+          {
+           "event": "%pp%BulkOpen%/pp%",
+           "actions": [
+            {
+             "objectType": "Condition",
+             "active": true,
+             "parts": [
+              {
+               "if": [
+                {
+                 "compare1": {
+                  "objectType": "Symbol",
+                  "valueType": "tchmi:general#/definitions/BOOL",
+                  "symbolExpression": "%pp%BulkOpen%/pp%"
+                 },
+                 "compare2": {
+                  "objectType": "StaticValue",
+                  "valueType": "tchmi:general#/definitions/BOOL",
+                  "value": true
+                 },
+                 "compareOperator": "==",
+                 "logic": null
+                }
+               ],
+               "then": [
+                {
+                 "objectType": "WriteToSymbol",
+                 "active": true,
+                 "symbolExpression": "%ctrl%DosingValve_BulkLamp::FillColor%/ctrl%",
+                 "value": {
+                  "objectType": "StaticValue",
+                  "valueType": "tchmi:framework#/definitions/Color",
+                  "value": {
+                   "color": "rgba(46, 125, 50, 1)"
+                  }
+                 },
+                 "asyncWait": true
+                }
+               ]
+              },
+              {
+               "else": [
+                {
+                 "objectType": "WriteToSymbol",
+                 "active": true,
+                 "symbolExpression": "%ctrl%DosingValve_BulkLamp::FillColor%/ctrl%",
+                 "value": {
+                  "objectType": "StaticValue",
+                  "valueType": "tchmi:framework#/definitions/Color",
+                  "value": {
+                   "color": "rgba(158, 158, 158, 1)"
+                  }
+                 },
+                 "asyncWait": true
+                }
+               ]
+              }
+             ],
+             "asyncWait": true
+            }
+           ],
+           "displayName": "DosingValve_BulkLamp: green while BulkOpen is true, otherwise grey"
+          }
+         ]
+        }
+       },
+       {
+        "type": "TcHmiTextblock",
+        "id": "DosingValve_BulkLabel",
+        "props": {
+         "left": 52,
+         "top": 56,
+         "width": 80,
+         "height": 28,
+         "text": "Bulk",
+         "text-font-size": 16,
+         "text-color": {
+          "color": "rgba(230, 230, 230, 1)"
+         }
+        }
+       },
+       {
+        "type": "TcHmiEllipse",
+        "id": "DosingValve_FineLamp",
+        "props": {
+         "left": 148,
+         "top": 56,
+         "width": 28,
+         "height": 28,
+         "stroke-thickness": 0,
+         "fill-color": {
+          "color": "rgba(158, 158, 158, 1)"
+         },
+         "trigger": [
+          {
+           "event": "%pp%FineOpen%/pp%",
+           "actions": [
+            {
+             "objectType": "Condition",
+             "active": true,
+             "parts": [
+              {
+               "if": [
+                {
+                 "compare1": {
+                  "objectType": "Symbol",
+                  "valueType": "tchmi:general#/definitions/BOOL",
+                  "symbolExpression": "%pp%FineOpen%/pp%"
+                 },
+                 "compare2": {
+                  "objectType": "StaticValue",
+                  "valueType": "tchmi:general#/definitions/BOOL",
+                  "value": true
+                 },
+                 "compareOperator": "==",
+                 "logic": null
+                }
+               ],
+               "then": [
+                {
+                 "objectType": "WriteToSymbol",
+                 "active": true,
+                 "symbolExpression": "%ctrl%DosingValve_FineLamp::FillColor%/ctrl%",
+                 "value": {
+                  "objectType": "StaticValue",
+                  "valueType": "tchmi:framework#/definitions/Color",
+                  "value": {
+                   "color": "rgba(46, 125, 50, 1)"
+                  }
+                 },
+                 "asyncWait": true
+                }
+               ]
+              },
+              {
+               "else": [
+                {
+                 "objectType": "WriteToSymbol",
+                 "active": true,
+                 "symbolExpression": "%ctrl%DosingValve_FineLamp::FillColor%/ctrl%",
+                 "value": {
+                  "objectType": "StaticValue",
+                  "valueType": "tchmi:framework#/definitions/Color",
+                  "value": {
+                   "color": "rgba(158, 158, 158, 1)"
+                  }
+                 },
+                 "asyncWait": true
+                }
+               ]
+              }
+             ],
+             "asyncWait": true
+            }
+           ],
+           "displayName": "DosingValve_FineLamp: green while FineOpen is true, otherwise grey"
+          }
+         ]
+        }
+       },
+       {
+        "type": "TcHmiTextblock",
+        "id": "DosingValve_FineLabel",
+        "props": {
+         "left": 184,
+         "top": 56,
+         "width": 80,
+         "height": 28,
+         "text": "Fine",
+         "text-font-size": 16,
+         "text-color": {
+          "color": "rgba(230, 230, 230, 1)"
+         }
+        }
+       },
+       {
+        "type": "TcHmiTextblock",
+        "id": "DosingValve_Hint",
+        "props": {
+         "left": 16,
+         "top": 94,
+         "width": 248,
+         "height": 20,
+         "text": "green = stage open",
+         "text-font-size": 12,
+         "text-color": {
+          "color": "rgba(176, 176, 176, 1)"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "dir": "Pages",
+   "spec": {
+    "file_name": "Valves.content",
+    "root": {
+     "id": "Valves",
+     "props": {
+      "width": 1280,
+      "height": 720,
+      "background-color": {
+       "color": "rgba(28, 30, 34, 1)"
+      }
+     }
+    },
+    "controls": [
+     {
+      "type": "TcHmiTextblock",
+      "id": "vlv_Title",
+      "props": {
+       "left": 24,
+       "top": 16,
+       "width": 600,
+       "height": 36,
+       "text": "Dosing valves",
+       "text-font-size": 24,
+       "text-color": {
+        "color": "rgba(240, 240, 240, 1)"
+       },
+       "text-font-weight": "Bold"
+      }
+     },
+     {
+      "type": "TcHmiUserControlHost",
+      "id": "vlv_Valve1",
+      "props": {
+       "left": 24,
+       "top": 72,
+       "width": 280,
+       "height": 128,
+       "target-user-control": "UserControls/DosingValve.usercontrol",
+       "data-tchmi-title": "Valve 1",
+       "data-tchmi-bulkopen": "%s%PLC1.GVL_HMI.bValve1BulkOpen%/s%",
+       "data-tchmi-fineopen": "%s%PLC1.GVL_HMI.bValve1FineOpen%/s%"
+      }
+     },
+     {
+      "type": "TcHmiUserControlHost",
+      "id": "vlv_Valve2",
+      "props": {
+       "left": 328,
+       "top": 72,
+       "width": 280,
+       "height": 128,
+       "target-user-control": "UserControls/DosingValve.usercontrol",
+       "data-tchmi-title": "Valve 2",
+       "data-tchmi-bulkopen": "%s%PLC1.GVL_HMI.bValve2BulkOpen%/s%",
+       "data-tchmi-fineopen": "%s%PLC1.GVL_HMI.bValve2FineOpen%/s%"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

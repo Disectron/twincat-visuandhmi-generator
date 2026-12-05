@@ -1,0 +1,2581 @@
+{
+ "note": "Public GitHub repositories that hold TwinCAT HMI files, found by code search on 2026-12-05. A list of links only: nothing from these repositories is part of this server. 'licence' is the licence file found then (NONE = no licence file: reference only, do not copy).",
+ "repositories": [
+  {
+   "repo": "0w8States/PLC-Design-Patterns",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "BSD"
+  },
+  {
+   "repo": "5SIting/TwinCAT-Project_6axis",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "aidan-newman/active_mass_damper",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "aidan-newman/vibrodriver",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "aleksandrShevchuk1101/Lib",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 17,
+   "licence": "NONE"
+  },
+  {
+   "repo": "alessandrobrunoh/Esame-Interfaccia-Uomo-Macchina",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 3,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "alexmeissen/starburst-dispenser",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.12",
+   "te2000_pages": 3,
+   "tcvis": 2,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "amc3112/MK_1.4",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "amirdoosti6060/SWGeneratorSolution",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "amirtronix/TwinPLC",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "repo": "anraur/CorteH4Multidis_ContProd",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 14,
+   "licence": "NONE"
+  },
+  {
+   "repo": "ArendGr/TwinCAT-Project1",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "arminku/EP3751_0260",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "arminku/EP7402-comissioning",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 6,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "astrosebass/TE1105_SMAC_SS",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 52,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "AutomacaoLS/HMI-9BLSB3002RPR0004",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 64,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "BA-PL/Demo-TC3",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 23,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "BA-PL/PLC-HMI",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 26,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "BABE-BramS/Loading_Spinner_Package",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "BSD"
+  },
+  {
+   "repo": "BABE-KimR/TC1200-PLC.sample.OOP_Design_Patterns.plc",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "BSD"
+  },
+  {
+   "repo": "BABE-KimR/TC1200-PLC.training.OOP.plc",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "bacharchater/TQS_Test_CHATER",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Bakidinc/Beckhoff-Twincat-Motion",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Barnaby4Smith/TwinCAT",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "MIT"
+  },
+  {
+   "repo": "BASG-Support/TwinCAT_3_Lib",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "MIT"
+  },
+  {
+   "repo": "bcs9699/AdvancedFinalProject",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 4,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "bdharrington/National-Carwash-Systems",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-Belgium/TR-Vision-BasicExercises",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-JP/AMR_Demo",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Beckhoff-JP/GearDemo",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Beckhoff-JP/MachineAlarmManagement",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Beckhoff-JP/PLC_JobManagementFramework",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Beckhoff-JP/TE1111SimulationSample",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "BSD"
+  },
+  {
+   "repo": "Beckhoff-JP/VB_ADS_Sample",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Beckhoff-JP/VUI_Check_Sample",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Beckhoff-JP/XplanarChabudai",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/AAG_Tc3EventLogger_LoggedEventsToPLC",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/AMR_Demo",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 26,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/ApplicationDevelopment_Sample",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 4,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/AtlantaOfficeDemos",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.14",
+   "te2000_pages": 15,
+   "tcvis": 9,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/DemoStandCode",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 22,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/Dynamic-IO-and-PLC-code-sample-using-HotConnect",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/EventVideoPlayback",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/EventVideoPlayback_Samples",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 1,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/PackML_HMI_Example",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 46,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/PackML_PLC_Example",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/SPT_Samples",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 12,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/SPT_V4_Samples",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 12,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/TC_EventVideoPlayback",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.12",
+   "te2000_pages": 2,
+   "tcvis": 2,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/TcHmiCncControls",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/TE2000_TcHMI_AdvancedServerExtension",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 4,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/TE2000_TcHMI_AdvancedTextboxControl",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 3,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/TE2000_TcHMI_AdvancedTrafficLight",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/TE2000_TcHMI_FileManagementAPI",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/TwinSAFE_EL6910_DiagHistory",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff-USA-Community/XTS_Base",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff/TE2000_Client_Samples",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 66,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff/TF1200-TwinCAT-UI-Client-Extensions",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff/TF4500_Samples",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 3,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff/TF5310_Sample",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 15,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff/TF6771_Samples",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 5,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "Beckhoff/TF8040_Building_Automation_Samples",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 30,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "benhar-dev/ads-ps5-controller",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 7,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benhar-dev/ads-xbox-controller",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 3,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benhar-dev/framework-buffer-trend-control",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 3,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benhar-dev/tchmi-bootstrap-navigation",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 7,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benhar-dev/tchmi-color-from-value",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benhar-dev/tchmi-date-time-formatting",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benhar-dev/tchmi-datetimepicker",
+   "category": "TE2000",
+   "te2000_version": "1.10",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "benhar-dev/tchmi-export-events",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benhar-dev/tchmi-file-select-on-server-dialog",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benhar-dev/tchmi-graphs-demo",
+   "category": "TE2000",
+   "te2000_version": "1.10",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "benhar-dev/tchmi-keyboard-usermanagement-fix",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benhar-dev/tchmi-load-structure-from-json",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benhar-dev/tchmi-multi-screen",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benhar-dev/tchmi-svg-robot",
+   "category": "TE2000",
+   "te2000_version": "1.10",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benhar-dev/tchmi-user-switching",
+   "category": "TE2000",
+   "te2000_version": "1.10",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "benriordon/Cassette_Loader",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "NONE"
+  },
+  {
+   "repo": "BenSteinle/ClockSignal",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "berkabay4/TwinCAT3-TwinCAT2-Examples",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 12,
+   "licence": "NONE"
+  },
+  {
+   "repo": "berkabay4/Twincat3_Csharp_3D_Simulation",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 27,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Beyond-Kinematics/twincat-tutorials",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "bjornpo/TwinCat_InvertedPendulum",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "BowenS123/2EAI-PEN-2526-Industry4",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "BROTLib/HalfBROT",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 6,
+   "licence": "NONE"
+  },
+  {
+   "repo": "bstiffler582/Analytics_Sim",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "bstiffler582/HMI2_Lab",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "bstiffler582/NEM_2024_HMI_A",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 5,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "bstiffler582/TcHmi3dDynamics",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "bstiffler582/TcHmi_React",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "bstiffler582/TwinCAT-ModularMachine",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 3,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "bsturdy/TwinCAT-KinematicMotionManual",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 3,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "bsturdy/TwinCAT-xPlanarControl",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "btorjus/Bachelor",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "chiefmate1120/AgiBot-InstrumentTest",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 9,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "ChovyHoufek/JSM",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 26,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "ChurchOfDaVinci/AI_DUMP",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 95,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "clickityclackCJG/twincat3-st-labs",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "cloud-rocket/tesim_ads_comms",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "CPCDAQ01-Files/beckhoffTutorial01",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "cunhafh/MyTwinCatRepo",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 4,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "curtisburke-eng/6DOF-Tool_PLC-HMI",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Dalageo/twincat-virtual-agv",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "CC"
+  },
+  {
+   "repo": "Dalageo/twincat-virtual-elevator",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 4,
+   "licence": "CC"
+  },
+  {
+   "repo": "Dalageo/twincat-virtual-tram",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "CC"
+  },
+  {
+   "repo": "Dalageo/twincat-virtual-washer",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "CC"
+  },
+  {
+   "repo": "damianjurkiewicz/BB8-Seedra-4024",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 27,
+   "licence": "MIT"
+  },
+  {
+   "repo": "damoreluc/ColorSorter",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 5,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "damoreluc/FillerMachine_3_CompleteMachine",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "damoreluc/FillerMachine_IOT_V2",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "danielfhnw/Spreizanlage_IKT",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 4,
+   "licence": "NONE"
+  },
+  {
+   "repo": "demcon/twincat-tools",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "DEMMYKK/SourceControl_SceneII",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "dev-vajaria/XTS-Diagnostics",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 11,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "DeviseAutomation/TwinCAT-TF1800-Visualization-EventLogger",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 5,
+   "licence": "NONE"
+  },
+  {
+   "repo": "dibbiii/Grafico-Project-Sacmi",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "dibbiii/HMI-IPS",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "ekvipCinnamon/CNM_ExampleProjects",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 10,
+   "tcvis": 0,
+   "licence": "Apache-2.0"
+  },
+  {
+   "repo": "ekvipCinnamon/CNM_UIControls",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "Apache-2.0"
+  },
+  {
+   "repo": "EliasLand/stewart-crane-autonomy",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "eloencpnv/robot_eurobot_2026_team_auto_C",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 11,
+   "licence": "NONE"
+  },
+  {
+   "repo": "emanueletrainotti/ET_TcHMI_Framework",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 4,
+   "tcvis": 0,
+   "licence": "GPL"
+  },
+  {
+   "repo": "Emil-A-H/Bachelor",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.14",
+   "te2000_pages": 6,
+   "tcvis": 4,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Emil-A-H/Internship",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 12,
+   "licence": "NONE"
+  },
+  {
+   "repo": "eponce00/Gantry-Project-Final-2025",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "EricBPM/AXP08-2407-Lab",
+   "category": "TE2000",
+   "te2000_version": "1.12 1.14",
+   "te2000_pages": 45,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "EuropeanSpallationSource/tc_generic_structure",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "evanmj/StructuredTextVideoSeries",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "fengxing1121/TwinCAT-HMI-Samples",
+   "category": "TE2000",
+   "te2000_version": "1.10",
+   "te2000_pages": 16,
+   "tcvis": 0,
+   "licence": "Unlicense"
+  },
+  {
+   "repo": "fengxing1121/twincathmi",
+   "category": "TE2000",
+   "te2000_version": "1.0 1.10",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "firas-ben-thayer/AGV-Car",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "flavio20002/beckhoff-projects",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 19,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Florian-Heringa/TcHmi-local-storage-initialisation",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 4,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "frdedynamics/tc-kuka-agilus",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "MIT"
+  },
+  {
+   "repo": "g-fredec/TwinCAT_Queue",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Gain-Automation-Technology/ExampleProject",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 7,
+   "licence": "MIT"
+  },
+  {
+   "repo": "gereon1112-web/TwinCat_master",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Geryyy/orc-iiwa-tc",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "GuidoBaetsen/Afweegsysteem",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.14",
+   "te2000_pages": 2,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "H-Manuel/Automatisierungstechnik_Teaching_Factory",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "hannesfuger/tca-PunchingMachine",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 23,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "hannesfuger/tca-Rackfeeder",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.14",
+   "te2000_pages": 80,
+   "tcvis": 8,
+   "licence": "NONE"
+  },
+  {
+   "repo": "hannesfuger/tcarmth-rackfeeder",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 99,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "HaptiX-Lab/DynamicDuos",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 13,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "harisawan03/TcHmiTimer",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 6,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "haud-ba/PLC_MOTION_LAYER",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "MIT"
+  },
+  {
+   "repo": "haud-ba/XTS_TRANSPORT_LAYER",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 12,
+   "licence": "MIT"
+  },
+  {
+   "repo": "HAUDX/XTS_TRANSPORT_EXAMPLES",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 128,
+   "licence": "MIT"
+  },
+  {
+   "repo": "hehamis/Continuous-SFE-Control-System",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 13,
+   "licence": "NONE"
+  },
+  {
+   "repo": "HessWebDev/TcHMI_Sandbox",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "hijaaack/JB.TcHmiNumericInputExtended",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "hijaaack/JB.TcHmiPackMLStateDiagram",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "hijaaack/JB.TcHmiProgressBar",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "hijaaack/JB.TcHmiSimpleDoubleRangeSlider",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "hijaaack/JB.TcHmiSimpleRangeSlider",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "hijaaack/TcHmiAutoMapDynamicCreate",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "hijaaack/TcHmiCustomLoginScreen",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "hijaaack/TcHmiExportHistorizeTrendData",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "hijaaack/TcHmiJsToastAndPopups",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "hijaaack/TcHmiMongoDBCoreServiceSample",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 4,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "hijaaack/TcHmiReadQRCode",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "hj296457-afk/Robot-basedon-twincat3",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "hoon106033/Base_PlcHmiv02",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 10,
+   "licence": "NONE"
+  },
+  {
+   "repo": "housek52/AUP_Tank_VUT",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "hungdoba/beckhoff-tranning",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 6,
+   "licence": "NONE"
+  },
+  {
+   "repo": "IEQEFCR/DGripper",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "IgnacyChrzan/Framework",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "IlijaMizhimakoski/PLC-TwinCAT3",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 11,
+   "licence": "NONE"
+  },
+  {
+   "repo": "ilknurkoparir/Tc3HmiScope",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "IndustrialBrains/IBF_Devices",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 19,
+   "licence": "GPL"
+  },
+  {
+   "repo": "InnoboticsSRL/aw_joint_twincat",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "irtom/HomePLC-Example",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 4,
+   "licence": "NONE"
+  },
+  {
+   "repo": "ISIS-Motion-Control/INTER-MCU_014",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.12",
+   "te2000_pages": 10,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "ISIS-Motion-Control/TWINCAT_GENERIC_SOLUTION",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "ismailalhajosman/TwincatRepo",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 7,
+   "licence": "NONE"
+  },
+  {
+   "repo": "IvS-KULeuven/MTCS-public",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 266,
+   "licence": "GPL"
+  },
+  {
+   "repo": "jacky-ch93/TC-Robot-Control-System",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 16,
+   "licence": "Apache-2.0"
+  },
+  {
+   "repo": "janFiedler1/twincat-xae-example",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "JanJunklewitz/iecode",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "MIT"
+  },
+  {
+   "repo": "jannodegroot/404-not-found",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 18,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "jannodegroot/buurmalse_HU",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "jano9415/Beckhoff-motion-control-hmi",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "JimWiesler/ContinuousFormulation314",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "NONE"
+  },
+  {
+   "repo": "JoachimEkstrom/Twincat_HMI_userControl",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 3,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "joeyshitamoto/twincat_testing",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Johanmelian/TFM-TwinCAT",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 14,
+   "licence": "NONE"
+  },
+  {
+   "repo": "JonasVanhulst/Beckhoff_Motion",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "MIT"
+  },
+  {
+   "repo": "JonCBeckhoff/FirstTc3_w_TwinSAFE",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 20,
+   "licence": "NONE"
+  },
+  {
+   "repo": "JouniKort/LTR700-Project-Work",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "JurOtten/Proces-Safety",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "kapoll/TwincatWaterTankSim",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "kdkaanev/Conveyor-mashine",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Keiji01/TwinCAT3",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.12 1.14",
+   "te2000_pages": 9,
+   "tcvis": 3,
+   "licence": "NONE"
+  },
+  {
+   "repo": "KhalafMohammad/NXXT-Modules-Tester",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "KingAbad/PEM_AutonomousCart",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 8,
+   "licence": "NONE"
+  },
+  {
+   "repo": "kivel/myFirstHMI",
+   "category": "TE2000",
+   "te2000_version": "1.10",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "klemo-j/Bakalarska-praca",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "krzysilelek/traffic_digital_twin",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 3,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "LauriMatias/PLC-100Exercises",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 5,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Lectoraat-DB-S/UT-202501",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Leutal/TwinCAT-Hausaufgaben-Hochsprachen",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.14",
+   "te2000_pages": 3,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "LJLinnemann5/XPlanarTurtleRace",
+   "category": "TE2000",
+   "te2000_version": "1.12 1.14",
+   "te2000_pages": 5,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "LKinGitHub/kittingDeca",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 10,
+   "licence": "NONE"
+  },
+  {
+   "repo": "LKinGitHub/MyCovariant",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 20,
+   "licence": "NONE"
+  },
+  {
+   "repo": "LKinGitHub/PackML",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 11,
+   "licence": "NONE"
+  },
+  {
+   "repo": "llambitintegration/tcpServos",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 4,
+   "licence": "MIT"
+  },
+  {
+   "repo": "louis2800/hearc-automates-programmables",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 53,
+   "licence": "NONE"
+  },
+  {
+   "repo": "LouisOoi/TwincCAT_Example",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 30,
+   "licence": "NONE"
+  },
+  {
+   "repo": "lpemake/UnitySimulator",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "MIT"
+  },
+  {
+   "repo": "lsst-camera-electronics/Shutter",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "lukabelingar/AutoKB",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 4,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "lukabelingar/TcHmi-File-Handling",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "lukabelingar/TcHmi-led-indicator",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "M-RayYoo/tchmisample_scroll_VariableInPLC",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "MarkSkof/PA_project",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "MatheusNespolo/TwinCAT",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.12 1.14",
+   "te2000_pages": 10,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "MattKlev/Multizone-Integrated-Machinery",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 5,
+   "tcvis": 0,
+   "licence": "OTHER"
+  },
+  {
+   "repo": "mattnurdean/TwinCAT-Industrial-Control-Projects",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "MaziyarFar/FuelMeasurment",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "mcwilliams834/TcHmi-UserManagement",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "MechanicalMinister/HALT-Project",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Microttus/MAS418",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 6,
+   "licence": "NONE"
+  },
+  {
+   "repo": "milanlazov/twincat-dual-axis-coordinator",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 2,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "minkhanh-ng/Tc3_VN001007_VMS",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.12",
+   "te2000_pages": 40,
+   "tcvis": 1,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Mo7t0n/TwinCAT_Master",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Mrdmna/LC_HMI_COP",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 3,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "MrZabalu/MasterProjekt_2",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "NONE"
+  },
+  {
+   "repo": "MrZabalu/MasterThesis",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 4,
+   "licence": "NONE"
+  },
+  {
+   "repo": "mwesteinde/BX130X_Kawasaki_Nootka",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 12,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Mylliis/Beckhoff-moottoriohjaukset",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "GPL"
+  },
+  {
+   "repo": "Mylliis/Pneumatiikkaotin-ja-kuljetin",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "GPL"
+  },
+  {
+   "repo": "neohavic/Thermo_CO2",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "niekhu/Jaar3",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 8,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "NikitaKeith/Testing_machine_PLC",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 6,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "NikolaPetrovic9/TwinCat-3---Snake-Game",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "ninagbr/MAS-418-OBLIG-3-Group-7",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 4,
+   "licence": "NONE"
+  },
+  {
+   "repo": "NKAutomations/TwinCAT_HausBus_RS485",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 5,
+   "licence": "NONE"
+  },
+  {
+   "repo": "NoahFriendo/StructReferenceTest",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 3,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "omichalcik/AUP_Mlikarna",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 4,
+   "licence": "NONE"
+  },
+  {
+   "repo": "OTPLander/AIRPORT_EMERTGENCY_DOOR_G2",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "OTPLander/WEEKLY_ACTIVITIES_INSTRU",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "pasrom/grabtastic",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "pawel-nie/twincat-smart-home",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "pcwortex/Twincat-HMI-popup",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Pim-dijk/TwinCAT3HMI",
+   "category": "TE2000",
+   "te2000_version": "1.10",
+   "te2000_pages": 18,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "piro22/Tirocinio",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 8,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Plc-RoboConnect/RoboConnect",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Plc-RoboConnect/RoboConnect.Dobot",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Pneutronic/ptc-xae-mcp",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 6,
+   "licence": "Apache-2.0"
+  },
+  {
+   "repo": "Post-Processing-System/TwinCAT-ProjectMovHSL1",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Prathap20/SmartInjectionMolding",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "rerpha/MCU_XXX_OSCCOL",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Rhessy/HMI_Scope",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "ri0026xi/TcJobTest",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Rintintink/BeckhoffProject",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Roald87/TwincatTutorials",
+   "category": "TE2000",
+   "te2000_version": "1.10 1.12",
+   "te2000_pages": 8,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "RodrigoSoares256/TwinCAT-Projects",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 32,
+   "licence": "MIT"
+  },
+  {
+   "repo": "runtimevic/OOP-IEC61131-3--Curso-Youtube",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 4,
+   "licence": "NONE"
+  },
+  {
+   "repo": "RWTH-EBC/AixOCAT",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "sathish136/TwinCAT-Modbus-HMI-Integration",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 3,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "SeanyCash/TwinCAT_CNC",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 8,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "sebvc/tc3-xplanar-simple-ptp",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 8,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "sebvc/tc3-xplanar-simple-ptp-2",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "sebvc/TcHMI_DataGrids1",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "sferiani/Tc_Projects",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "NONE"
+  },
+  {
+   "repo": "shawnbgit/tc3-motionfb-02",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "shawnbgit/tc3-packml-sample-01",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "shawnbgit/tc3-xplanar-sw-demo",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "shysee/JSZW1000",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 18,
+   "licence": "NONE"
+  },
+  {
+   "repo": "simostor/Beckhoff_Robot_Controller",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "sofiaamv0323/Demo-CM",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 23,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "SpartanFOU/RPA",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "stav0000/Pre-Charge-State-Machine",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "SteinemannDPE-Polytype/CalmarProdDmax",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 74,
+   "licence": "NONE"
+  },
+  {
+   "repo": "stevehappy321/AISI-Hydro",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.12",
+   "te2000_pages": 118,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "stevehappy321/AISI-Hydro-Modules",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 12,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "sulemanali5760/twincat3-hrl-rbg-library",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "sun1512/NetworkSecurity_softPLC",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 3,
+   "licence": "NONE"
+  },
+  {
+   "repo": "syedsyafiq00/TwinCAT2.5",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 64,
+   "licence": "NONE"
+  },
+  {
+   "repo": "synapticon/twincat_examples",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "TanDat1607/Entobel_2024",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 53,
+   "licence": "NONE"
+  },
+  {
+   "repo": "tbraun3uwo/Bottle-Label-Checker-Using-Machine-Vision-and-PLC",
+   "category": "TE2000+TF1800",
+   "te2000_version": "1.14",
+   "te2000_pages": 2,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "TcMotion/Visualization_HMI_Motion_OOP_Axis",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 4,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Tegan-Innovations/TE1063---ASRS",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "TnTivanTnT/Automatica_205",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 4,
+   "licence": "NONE"
+  },
+  {
+   "repo": "TomF777/IIoT-http-rest-api-TC3",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "TomF777/IIoT-mqtt-json-TC3",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "TomF777/IIoT-opcua-TC3",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "TomF777/PLC-programming-etudes",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 12,
+   "licence": "NONE"
+  },
+  {
+   "repo": "tomookay/TOAST",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 56,
+   "licence": "MIT"
+  },
+  {
+   "repo": "Training-Muenchen-Beckhoff/HmiUpdate_SI2023",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 5,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "trofimich/TwinCAT.OpenFramework",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 4,
+   "licence": "MIT"
+  },
+  {
+   "repo": "truondin/industrial_informatics",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "v-Graphite/TwinCAT---TeachingFactory",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "vadim848/AUT003_ELM",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 9,
+   "licence": "NONE"
+  },
+  {
+   "repo": "vadim848/GAD001_CIP_PLC",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 58,
+   "licence": "NONE"
+  },
+  {
+   "repo": "vadim848/MEN001_Dyno_v2",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Vanjoseluis/Academic_Projects",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "MIT"
+  },
+  {
+   "repo": "vetorres-uma/TC3_Carro",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "GPL"
+  },
+  {
+   "repo": "vetorres-uma/TC3_Hola_Mundo",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "GPL"
+  },
+  {
+   "repo": "Victor-Barbulescu04/AnalyticsDemo",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 14,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "VisualPLC/BlocklyPLC",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "MIT"
+  },
+  {
+   "repo": "weingrill/RoboTel",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "MIT"
+  },
+  {
+   "repo": "weingrill/STELLA1",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "wjbAuomation/TwinCATandUnitySimulation",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "wnwright/Altator-Project",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "XiaoxiaoZ/MonoPLC",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "Apache-2.0"
+  },
+  {
+   "repo": "xQsM3/Alpha_KUAV",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "YagerDK/AUP",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "yannickzeihe/SPS_Schankanlage",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 30,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "YohannBeckhoff/TCP_IP_Client_Serveur",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 2,
+   "licence": "NONE"
+  },
+  {
+   "repo": "YohannBeckhoff/TE2000_DataGrid",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "yomaxx/Automotive-PLC",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 6,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Z33force/TC-VEAUTOM",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 8,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "zeastank/IBMS_EB_HMI",
+   "category": "TE2000",
+   "te2000_version": "1.12",
+   "te2000_pages": 1130,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "Zeugwerk/Demo-Twincat-Application-CI",
+   "category": "TE2000",
+   "te2000_version": "1.14",
+   "te2000_pages": 1,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "zhaoshutao/AKHMI",
+   "category": "TE2000",
+   "te2000_version": "1.10",
+   "te2000_pages": 8,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "zhaoshutao/HEPSHMI",
+   "category": "TE2000",
+   "te2000_version": "1.10",
+   "te2000_pages": 9,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "zhaoshutao/HEPSPLC",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 1,
+   "licence": "NONE"
+  },
+  {
+   "repo": "zhaoshutao/IAMWHMI",
+   "category": "TE2000",
+   "te2000_version": "1.10",
+   "te2000_pages": 5,
+   "tcvis": 0,
+   "licence": "NONE"
+  },
+  {
+   "repo": "ZhongJiwei-sg/TF8540-Temperature",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 48,
+   "licence": "NONE"
+  },
+  {
+   "repo": "zjw11525/RobotMotion",
+   "category": "TF1800",
+   "te2000_version": null,
+   "te2000_pages": 0,
+   "tcvis": 0,
+   "licence": "NONE"
+  }
+ ]
+}

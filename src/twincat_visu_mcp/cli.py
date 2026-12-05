@@ -5,12 +5,19 @@
   schema-ingest <folder>...  read Beckhoff's HMI packages into the control schema (run once per TE2000 update)
   schema-status              what is ingested
   check <path>...            lint pages from the command line
+  design <path>...           design check from the command line (--profile strict|balanced|showcase)
+  apply <bundle.json>        the engine: write every file of a bundle into a project (--project <folder>;
+                             plan only unless --write; --overwrite; --register adds the .hmiproj entries)
+  examples                   list the example sources
+  examples-fetch <folder>    download the HMI files of the listed public repositories for the example search
+  patterns / pattern-verify <name> / pattern-unverify <name>
   lessons / lesson-promote <id> / lesson-reject <id>
 
 Version history
   0.1  2026-10-18  serve, lessons, corpus and registry commands.
   0.2  2026-12-05  schema-ingest / schema-status / check added; corpus-* and registry-* removed with the
                    modules they belonged to.
+  0.3  2026-12-05  apply (engine), design, examples, examples-fetch, patterns, pattern-verify added.
 """
 
 from __future__ import annotations
@@ -41,6 +48,26 @@ def main(argv: list[str] | None = None) -> int:
     ck = sub.add_parser("check", help="lint pages")
     ck.add_argument("paths", nargs="+")
     ck.add_argument("--all", action="store_true", help="also show INFO findings")
+    dg = sub.add_parser("design", help="design check")
+    dg.add_argument("paths", nargs="+")
+    dg.add_argument("--profile", default="balanced", choices=["strict", "balanced", "showcase"])
+    dg.add_argument("--all", action="store_true", help="also show INFO findings")
+    apl = sub.add_parser("apply", help="engine: write every file of a bundle into a TE2000 project")
+    apl.add_argument("bundle", help="bundle JSON file")
+    apl.add_argument("--project", required=True, help="TE2000 project folder")
+    apl.add_argument("--write", action="store_true", help="write the files (default: plan only)")
+    apl.add_argument("--overwrite", action="store_true", help="allow replacing existing files (.bak copies are kept)")
+    apl.add_argument("--register", action="store_true", help="add the missing <Content> entries to the .hmiproj (.bak copy is kept)")
+    sub.add_parser("examples", help="list the example sources")
+    ef = sub.add_parser("examples-fetch", help="download HMI files of the listed public repositories (needs git)")
+    ef.add_argument("folder", help="destination folder; add it to TWINCAT_VISU_EXAMPLES afterwards")
+    ef.add_argument("--category", default="all", choices=["all", "te2000", "tf1800"])
+    ef.add_argument("--version", default="", help="TE2000 version, e.g. 1.14")
+    ef.add_argument("--limit", type=int, default=0, help="fetch only the first N repositories (0 = all)")
+    sub.add_parser("patterns", help="list patterns")
+    for n in ("pattern-verify", "pattern-unverify"):
+        s_ = sub.add_parser(n, help="mark a user pattern as loaded / not loaded in the Designer")
+        s_.add_argument("name")
     a = sub.add_parser("lessons", help="list lessons")
     a.add_argument("--status")
     for n in ("lesson-promote", "lesson-reject"):
@@ -87,6 +114,92 @@ def main(argv: list[str] | None = None) -> int:
                 print("    " + x.text())
         print(f"DONE: {len(files)} file(s), {n_err} error(s)" + ("" if db else " (no schema ingested: structural checks only)"))
         return 1 if n_err else 0
+    elif cmd == "design":
+        from .te2000 import design
+        from .te2000.lint import collect_files
+        prof = design.load_profile(args.profile)
+        files = collect_files([Path(p).expanduser().resolve() for p in args.paths])
+        n_warn = 0
+        for i, f in enumerate(files, 1):
+            fs = [x for x in design.check_file(f, prof)["findings"] if args.all or x.level != "INFO"]
+            n_warn += sum(x.level == "WARN" for x in fs)
+            print(f"[{i}/{len(files)}] {f.name}: {'ok' if not fs else str(len(fs)) + ' finding(s)'}", flush=True)
+            for x in fs:
+                print("    " + x.text())
+        print(f"DONE: {len(files)} file(s), {n_warn} warning(s), profile {args.profile}")
+    elif cmd == "apply":
+        from .common.registry import load_house, prefix_for
+        from .te2000 import engine
+        from .te2000.schema import SchemaDB
+        print("[1/4] reading the bundle and the control schema ...", flush=True)
+        try:
+            bundle = json.loads(Path(args.bundle).read_text(encoding="utf-8-sig"))
+            db = SchemaDB.require()
+            house = load_house("te2000")
+            root = Path(args.project).expanduser().resolve()
+            if not root.is_dir():
+                raise ValueError(f"'{root}' is not a folder")
+            print(f"[2/4] planning against {root} ...", flush=True)
+            pl = engine.plan(bundle, root, db, lambda fn: prefix_for(fn, house))
+        except (ValueError, OSError) as e:
+            print(f"FAILED: {e}", file=sys.stderr)
+            return 1
+        for o in pl["outputs"]:
+            print(f"      {o.action:9} {o.path} ({o.kind})")
+        for x in pl["problems"]:
+            print(f"      PROBLEM {x}")
+        for f in pl["findings"]:
+            if f.level != "INFO":
+                print("      " + f.text())
+        missing = [m["path"] for m in pl["registration"]["missing"]]
+        if not pl["ok"]:
+            print("[3/4] not clean: nothing is written. Fix the bundle and run again.")
+            return 1
+        if not args.write:
+            print(f"[3/4] plan only (no --write): nothing written. Not yet in the project file: {', '.join(missing) or 'nothing'}")
+            return 0
+        print("[3/4] writing ...", flush=True)
+        try:
+            res = engine.apply(pl, args.overwrite, args.register, progress=lambda line: print("      " + line, flush=True))
+        except ValueError as e:
+            print(f"FAILED: {e}", file=sys.stderr)
+            return 1
+        print(f"[4/4] DONE: {len(res['written'])} written, {len(res['unchanged'])} unchanged, backups: {', '.join(res['backups']) or 'none'}")
+        if res["not_in_project_file"]:
+            print(f"      Next: add to the project in the Solution Explorer (Add > Existing Item), or run again with --register: "
+                  f"{', '.join(res['not_in_project_file'])}")
+    elif cmd == "examples":
+        from .te2000.examples import ENV_EXAMPLES, Library
+        st = Library().status()
+        for x in st["sources"]:
+            print(f"{x['source']}: {x['pages']} pages, {x['controls']} controls  ({x['folder']})")
+        for m in st["missing_folders"]:
+            print(f"folder in {ENV_EXAMPLES} does not exist: {m}")
+    elif cmd == "examples-fetch":
+        from .common import corpus
+        dest = Path(args.folder).expanduser().resolve()
+        try:
+            n = len(corpus.repositories(args.category, args.version))
+            print(f"[start] {args.limit or n} of {n} listed repositories -> {dest}", flush=True)
+            res = corpus.fetch(dest, args.category, args.version, args.limit, progress=lambda line: print(line, flush=True))
+        except ValueError as e:
+            print(f"FAILED: {e}", file=sys.stderr)
+            return 1
+        print(f"DONE: {res['fetched']} fetched, {res['skipped']} already there, {res['failed']} failed.")
+        print(f"Next: add this folder to the server's TWINCAT_VISU_EXAMPLES setting: {dest}")
+        print("These files are for reference on this PC. Most repositories have no licence: do not copy from them or publish them again.")
+    elif cmd == "patterns":
+        from .te2000 import patterns
+        for x in patterns.all_patterns():
+            print(f"{x['name']:28} {x['origin']:9} {x['kind']:8} {'verified' if x['designer_verified'] else 'UNVERIFIED':10} {x['title']}")
+    elif cmd in ("pattern-verify", "pattern-unverify"):
+        from .te2000 import patterns
+        try:
+            x = patterns.set_verified(args.name, cmd == "pattern-verify")
+        except ValueError as e:
+            print(f"FAILED: {e}", file=sys.stderr)
+            return 1
+        print(f"{x['name']} -> designer_verified = {x['designer_verified']}")
     elif cmd == "lessons":
         for x in ls.list_lessons(None, args.status):
             print(f"{x['id']:5} {x['status']:9} {x['evidence']:8} {x['title']}")

@@ -12,7 +12,10 @@ from conftest import BTN, SYS, page_src
 from twincat_visu_mcp.te2000 import schema
 
 EXPECTED = {"te2000_schema_status", "te2000_schema_get", "te2000_schema_search", "te2000_type_get", "te2000_scan_project",
-            "te2000_lint_files", "te2000_build_page", "te2000_binding_manifest", "te2000_lessons_list", "te2000_lessons_add_pending"}
+            "te2000_lint_files", "te2000_build_page", "te2000_binding_manifest", "te2000_lessons_list", "te2000_lessons_add_pending",
+            "te2000_apply_bundle", "te2000_examples_status", "te2000_find_examples", "te2000_example_get", "te2000_pattern_list",
+            "te2000_pattern_get", "te2000_pattern_save", "te2000_design_check", "tf1800_scan_files", "tf1800_find_elements",
+            "tf1800_diff_files"}
 
 
 def failed(res) -> bool:
@@ -39,8 +42,9 @@ def run(env, coro_fn):
     return asyncio.run(go())
 
 
-def call(s, name, **params):
-    return s.call_tool(name, {"params": params})
+def call(s, tool, /, **params):
+    """`tool` is positional-only: several tools have a parameter called `name`."""
+    return s.call_tool(tool, {"params": params})
 
 
 def test_tools_and_resources_are_listed(env):
@@ -161,3 +165,151 @@ def test_unknown_parameter_is_refused(env):
     async def body(s):
         return await call(s, "te2000_lessons_list", nonsense=1)
     assert failed(run(env, body))
+
+
+# ------------------------------------------------------------------- 0.3: engine, examples, patterns, design, tf1800
+
+def run_with(env, extra, coro_fn):
+    """Like run(), with extra environment variables for the server process."""
+    async def go():
+        e = session_env(env)
+        e.pop("TWINCAT_VISU_EXAMPLES", None)
+        e.update(extra)
+        params = StdioServerParameters(command=sys.executable, args=["-m", "twincat_visu_mcp"], env=e)
+        async with stdio_client(params) as (r, w):
+            async with ClientSession(r, w) as s:
+                await s.initialize()
+                return await coro_fn(s)
+    return asyncio.run(go())
+
+
+UC_SPEC = {"file_name": "Valve.usercontrol", "parameters": [{"name": "Title", "type": "String"}],
+           "controls": [{"type": "TcHmiTextblock", "id": "Valve_Title", "props": {"text": "%pp%Title%/pp%"}}]}
+HOST_PAGE = {"file_name": "Valves.content", "controls": [{"type": "TcHmiUserControlHost", "id": "vlv_One", "props": {
+    "target-user-control": "UserControls/Valve.usercontrol", "Title": "Valve 1", "width": 200, "height": 80}}]}
+BUNDLE = {"name": "valves", "files": [{"dir": "Pages", "spec": HOST_PAGE}, {"dir": "UserControls", "spec": UC_SPEC}]}
+
+
+def test_apply_bundle_plans_then_writes_everything(env, mini_packages):
+    schema.ingest([mini_packages])
+    root = env["roots"] / "Hmi"
+    root.mkdir()
+    (root / "Hmi.hmiproj").write_text('<Project>\n  <ItemGroup>\n    <Content Include="Desktop.view">\n      <SubType>Content</SubType>\n    </Content>\n  </ItemGroup>\n</Project>', encoding="utf-8")
+
+    async def body(s):
+        plan = await call(s, "te2000_apply_bundle", project_root=str(root), bundle=BUNDLE, response_format="json")
+        exists_after_plan = (root / "Pages").exists()
+        written = await call(s, "te2000_apply_bundle", project_root=str(root), bundle=BUNDLE, write=True, register_in_project=True, response_format="json")
+        again = await call(s, "te2000_apply_bundle", project_root=str(root), bundle=BUNDLE, write=True)
+        bad = dict(BUNDLE, files=[{"dir": "Pages", "spec": dict(HOST_PAGE, controls=[dict(HOST_PAGE["controls"][0], props={"target-user-control": "UserControls/Valve.usercontrol", "Nope": 1})])},
+                                  BUNDLE["files"][1]])
+        refused = await call(s, "te2000_apply_bundle", project_root=str(root), bundle=bad, write=True, overwrite=True)
+        outside = await call(s, "te2000_apply_bundle", project_root=str(env["tmp"]), bundle=BUNDLE)
+        return plan, exists_after_plan, written, again, refused, outside
+    plan, exists_after_plan, written, again, refused, outside = run(env, body)
+    p = json.loads(text(plan))
+    assert p["ok"] and p["applied"] is None and exists_after_plan is False
+    assert [(o["path"], o["action"]) for o in p["outputs"]] == [("Pages/Valves.content", "create"), ("UserControls/Valve.usercontrol", "create"),
+                                                               ("UserControls/Valve.usercontrol.json", "create")]
+    assert "text" not in p["outputs"][0] and len(p["registration"]["missing"]) == 3
+    w = json.loads(text(written))["applied"]
+    assert len(w["written"]) == 3 and len(w["registered"]) == 3 and w["not_in_project_file"] == []
+    assert (root / "UserControls" / "Valve.usercontrol.json").is_file() and "Valves.content" in (root / "Hmi.hmiproj").read_text(encoding="utf-8")
+    assert (env["data"] / "bundles" / "valves.bundle.json").is_file()
+    assert "unchanged: 3" in text(again)
+    assert failed(refused) and "'Nope' is not a parameter" in text(refused)
+    assert failed(outside) and "outside the allowed folders" in text(outside)
+
+
+def test_build_page_writes_the_parameter_file_of_a_user_control(env, mini_packages):
+    schema.ingest([mini_packages])
+
+    async def body(s):
+        return await call(s, "te2000_build_page", project_root=str(env["roots"]), relative_dir="UserControls", spec=UC_SPEC, write=True, response_format="json")
+    r = json.loads(text(run(env, body)))
+    assert r["parameter_file"]["name"] == "Valve.usercontrol.json" and r["parameter_file"]["written"] is True
+    doc = json.loads((env["roots"] / "UserControls" / "Valve.usercontrol.json").read_text(encoding="utf-8"))
+    assert doc["parameters"][0]["propertyName"] == "Title"
+
+
+def test_example_and_pattern_tools(env, mini_packages):
+    schema.ingest([mini_packages])
+    extra = env["tmp"] / "mine"
+    extra.mkdir()
+    (extra / "Own.content").write_text(page_src(f'<div id="Go" data-tchmi-type="{BTN}" data-tchmi-text="Start"></div>', root_id="Own"), encoding="utf-8")
+
+    async def body(s):
+        return (await call(s, "te2000_examples_status", response_format="json"),
+                await call(s, "te2000_find_examples", control="TcHmiButton", source="mine", response_format="json"),
+                await call(s, "te2000_find_examples", text="WriteToSymbol", limit=2, response_format="json"),
+                await call(s, "te2000_find_examples"),
+                await call(s, "te2000_example_get", source="mine", file="Own.content", id_prefix="pg", file_name="Copy.content", response_format="json"),
+                await call(s, "te2000_example_get", source="mine", file="../secret.txt"),
+                await call(s, "te2000_pattern_list", response_format="json"),
+                await call(s, "te2000_pattern_get", name="house-card", id_prefix="ovw", response_format="json"),
+                await call(s, "te2000_pattern_get", name="no-such"),
+                await call(s, "te2000_pattern_save", name="go-button", title="A go button", use_when="When something has to go.", kind="snippet",
+                           controls=[{"type": "TcHmiButton", "id": "Go", "props": {"text": "Go"}}]),
+                await call(s, "te2000_pattern_save", name="bad-one", title="A bad one", use_when="Never, it does not build.", kind="snippet",
+                           controls=[{"type": "TcHmiButton", "id": "Go", "props": {"nope": 1}}]),
+                await call(s, "te2000_pattern_list", origin="user", response_format="json"))
+    status, find, find2, find_none, get, get_bad, plist, pget, pget_bad, psave, psave_bad, puser = run_with(env, {"TWINCAT_VISU_EXAMPLES": str(extra)}, body)
+    assert [x["source"] for x in json.loads(text(status))["sources"]] == ["beckhoff-te2000-client-samples", "mine"]
+    assert [h["control_id"] for h in json.loads(text(find))["hits"]] == ["Go"]
+    f2 = json.loads(text(find2))
+    assert f2["total"] > 2 and f2["shown"] == 2 and f2["hits"][0]["licence"]["name"] == "0BSD"
+    assert failed(find_none) and "at least one" in text(find_none)
+    g = json.loads(text(get))
+    assert g["spec"]["file_name"] == "Copy.content" and g["spec"]["root"]["id"] == "Copy" and g["spec"]["controls"][0]["id"] == "pg_Go"
+    assert g["rebuild"]["status"] == "identical" and g["licence"]["copy_allowed"] is False and "markup" not in g
+    assert failed(get_bad) and "outside the example source" in text(get_bad)
+    names = [p["name"] for p in json.loads(text(plist))]
+    assert "event-grid-page" in names and "house-dosing-valve" in names
+    assert [c["id"] for c in json.loads(text(pget))["spec"]["controls"]] == ["ovw_Card"]
+    assert failed(pget_bad) and "not known" in text(pget_bad)
+    assert not failed(psave) and "pattern-verify go-button" in text(psave)
+    assert failed(psave_bad) and "is not a property" in text(psave_bad)
+    assert [(p["name"], p["designer_verified"]) for p in json.loads(text(puser))] == [("go-button", False)]
+
+
+def test_design_check_tool(env):
+    (env["roots"] / "Small.content").write_text(page_src(f'<div id="b" data-tchmi-type="{BTN}" data-tchmi-width="100" data-tchmi-height="20"></div>'), encoding="utf-8")
+
+    async def body(s):
+        return (await call(s, "te2000_design_check", paths=[str(env["roots"])], response_format="json"),
+                await call(s, "te2000_design_check", paths=[str(env["roots"])], profile="strict", panel_diagonal_inch=15.6, panel_width_px=1920, panel_height_px=1080),
+                await call(s, "te2000_design_check", paths=[str(env["tmp"])]),
+                await s.read_resource("visu://te2000/design-profiles"))
+    r, strict, outside, profiles = run(env, body)
+    d = json.loads(text(r))
+    assert (d["profile"], d["files"], d["counts"]["WARN"]) == ("balanced", 1, 1) and d["findings"][0]["rule"] == "TOUCH"
+    assert d["coverage"]["touch_checked"] == 1 and d["px_per_mm"] is None
+    assert "12 mm = 67 px on this panel" in text(strict)
+    assert failed(outside) and "outside the allowed folders" in text(outside)
+    assert json.loads(profiles.contents[0].text)["strict"]["touch_min_px"] == 48
+
+
+VIS = ('<?xml version="1.0" encoding="utf-8"?><TcPlcObject><Visu Name="Main"><XmlArchive><Data><o t="VisualObject"><o n="VisualElemList">'
+       '<l n="VisualElementList"><o><o n="VisualElemMemberList"><l n="VisualElemMemberList"><o><v n="Id">7L</v><v n="Value" t="Int16">{x}</v></o>'
+       '<o><v n="Id">8L</v><v n="Value">"GVL.bStart"</v></o></l></o><v n="VisualElementName">"Button"</v><v n="VisualElementTypeName">"VisuFbElemButton"</v>'
+       '<v n="VisualElementIdentifier">"GenElemInst_1"</v></o></l><v n="BackgroundColor">0</v></o></o></Data></XmlArchive></Visu></TcPlcObject>')
+
+
+def test_tf1800_tools(env):
+    (env["roots"] / "A.TcVIS").write_text(VIS.format(x=100), encoding="utf-8")
+    (env["roots"] / "B.TcVIS").write_text(VIS.format(x=110), encoding="utf-8")
+
+    async def body(s):
+        return (await call(s, "tf1800_scan_files", paths=[str(env["roots"])], response_format="json"),
+                await call(s, "tf1800_find_elements", paths=[str(env["roots"])], element_type="button", text="bstart", response_format="json"),
+                await call(s, "tf1800_find_elements", element_type="button"),
+                await call(s, "tf1800_diff_files", first=str(env["roots"] / "A.TcVIS"), second=str(env["roots"] / "B.TcVIS"), response_format="json"),
+                await call(s, "tf1800_diff_files", first=str(env["tmp"] / "A.TcVIS"), second=str(env["roots"] / "B.TcVIS")))
+    scan, find, find_nowhere, diff, outside = run_with(env, {}, body)
+    sc = json.loads(text(scan))
+    assert sc["files_read"] == 2 and sc["visualisations"][0]["elements"][0]["expressions"] == ["GVL.bStart"]
+    assert json.loads(text(find))["total"] == 2
+    assert failed(find_nowhere) and "TWINCAT_VISU_EXAMPLES" in text(find_nowhere)
+    assert json.loads(text(diff))["changed"] == [{"identifier": "GenElemInst_1", "type": "VisuFbElemButton",
+                                                  "members": [{"member_id": 7, "before": "100", "after": "110"}]}]
+    assert failed(outside) and "outside the allowed folders" in text(outside)

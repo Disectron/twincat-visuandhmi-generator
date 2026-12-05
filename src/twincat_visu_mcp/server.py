@@ -1,4 +1,4 @@
-"""MCP server: TwinCAT visualisation tooling (TE2000 now; TF1800 later). stdio transport.
+"""MCP server: TwinCAT visualisation tooling (TE2000: build and check; TF1800: read only). stdio transport.
 
 Never print to stdout - it carries the protocol. Diagnostics go to stderr.
 
@@ -10,8 +10,15 @@ Tools (all prefixed te2000_):
   scan_project    pages, ids, regions, TE2000 version of a project
   lint_files      schema-driven check of existing pages
   build_page      spec -> page, validated against the schema; preview by default
+  apply_bundle    the engine: one bundle -> every HMI file it needs (.content, .view, .usercontrol,
+                  .usercontrol.json, project-file entries), checked together, written all or nothing
   binding_manifest  every binding expression in the given pages
+  examples_status / find_examples / example_get   search real Designer-written pages, get one as a spec
+  pattern_list / pattern_get / pattern_save       named reusable pieces (Beckhoff, house, user)
+  design_check    house design rules (touch size, font size, contrast, ...) with three profiles
   lessons_list / lessons_add_pending   mistake log (never changes a rule by itself)
+Tools prefixed tf1800_ (PLC HMI, .TcVIS files, read-only):
+  scan_files / find_elements / diff_files
 
 Version history
   0.1  2026-10-18  First version: L1-L11 linter, four-control generator, corpus manifest.
@@ -19,12 +26,16 @@ Version history
                    Works with MCP Python SDK 1.x and 2.x (2.x renamed FastMCP to MCPServer).
                    Removed: te2000_generate_page, te2000_registry_list, te2000_corpus_scan, te2000_corpus_query
                    (the corpus index returns in a later version as example search).
+  0.3  2026-12-05  Engine (te2000_apply_bundle), example search, pattern library, design check.
+                   te2000_build_page writes the .usercontrol.json beside a user control.
+                   First TF1800 tools: read, search and diff .TcVIS files (no writing).
 """
 
 from __future__ import annotations
 
 import functools
 import json
+from pathlib import Path
 from typing import Any, Literal, Optional
 
 from mcp.types import ToolAnnotations
@@ -40,13 +51,18 @@ except ModuleNotFoundError:  # MCP Python SDK 2.x renamed FastMCP to MCPServer
 from .common import lessons as lessons_store
 from .common.fsio import atomic_write_text
 from .common.registry import load_house, packaged_text, prefix_for
-from .config import AccessError, resolve_in_roots
+from .common.fsio import atomic_write_json
+from .config import AccessError, data_dir, resolve_in_roots
 from .te2000 import build as builder
-from .te2000 import manifest
-from .te2000.lint import collect_files, lint_file
+from .te2000 import design, engine, manifest
+from .te2000 import patterns as pattern_store
+from .te2000 import usercontrol as uc
+from .te2000.examples import Library
+from .te2000.lint import SKIP_DIRS, collect_files, lint_file
 from .te2000.page import parse_file
 from .te2000.project import collect_ids, find_project_files, registered_files, scan_project
 from .te2000.schema import FRAMEWORK_PREFIX, SchemaDB
+from .tf1800 import tcvis
 
 mcp = FastMCP("twincat_visu_mcp")
 
@@ -62,7 +78,7 @@ def _wrap(fn):
     def inner(*a, **k):
         try:
             return fn(*a, **k)
-        except (AccessError, builder.SpecError, ValueError, FileNotFoundError, NotADirectoryError) as e:
+        except (AccessError, builder.SpecError, engine.BundleError, tcvis.TcVisError, ValueError, FileNotFoundError, NotADirectoryError) as e:
             raise ToolError(str(e)) from None
     return inner
 
@@ -249,11 +265,35 @@ class RootSpec(BaseModel):
     props: dict[str, Any] = Field(default_factory=dict, description="Root properties, e.g. width, height, background-color.")
 
 
+class ParamSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(..., description="Property name, e.g. 'FlowRate'. The attribute name (data-tchmi-flowrate) is derived from it; inside the user control it is used as %pp%FlowRate%/pp%.")
+    type: str = Field(..., description="'BOOL', 'REAL', 'String', 'Color', ... or a full reference such as 'tchmi:server#/definitions/PLC1.ST_Valve'.")
+    default: Any = Field(None, description="Default value (optional).")
+    description: str = Field("", max_length=400)
+    category: str = Field("", max_length=80)
+    bindable: bool = True
+    read_only: bool = False
+    display_name: Optional[str] = None
+
+
 class PageSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
     file_name: str = Field(..., description="e.g. Alarms.content, Desktop.view, Valve.usercontrol")
     root: RootSpec = Field(default_factory=RootSpec)
     controls: list[ControlSpec] = Field(default_factory=list, max_length=2000)
+    parameters: list[ParamSpec] = Field(default_factory=list, max_length=200, description="Only for a .usercontrol: its parameters. They become the X.usercontrol.json file beside it.")
+    description: str = Field("", max_length=400, description="Only for a .usercontrol: description stored in its parameter file.")
+
+
+def _spec_dict(spec: PageSpec) -> dict[str, Any]:
+    """Plain spec for the builder. Parameter fields that were not given are left out; empty lists too."""
+    d = spec.model_dump(exclude_none=True, exclude={"parameters"})
+    if spec.parameters:
+        d["parameters"] = [p.model_dump(exclude_unset=True) for p in spec.parameters]
+    if not d.get("description"):
+        d.pop("description", None)
+    return d
 
 
 class BuildIn(_In):
@@ -269,18 +309,21 @@ class BuildIn(_In):
 @mcp.tool(name="te2000_build_page", annotations=_ann("Build TE2000 page", read_only=False))
 @_wrap
 def te2000_build_page(params: BuildIn) -> str:
-    """Build a .content / .view / .usercontrol from a spec. Every control and property is checked against Beckhoff's control schema (unknown property, wrong value type, non-container with children are rejected, all problems listed at once), then the file is written in the Designer's format. Preview by default (write=false); never overwrites without overwrite=true. Returns the markup and the binding manifest."""
+    """Build ONE .content / .view / .usercontrol from a spec. Every control and property is checked against Beckhoff's control schema (unknown property, wrong value type, non-container with children are rejected, all problems listed at once), then the file is written in the Designer's format. A .usercontrol also gets its X.usercontrol.json parameter file. Preview by default (write=false); never overwrites without overwrite=true. Returns the markup and the binding manifest. For several files at once, PLC symbols or project-file entries use te2000_apply_bundle."""
     root = resolve_in_roots(params.project_root)
     if not root.is_dir():
         raise ValueError(f"'{root}' is not a folder.")
     db = SchemaDB.require()
     house = load_house("te2000")
-    spec = params.spec.model_dump(exclude_none=True)
+    spec = _spec_dict(params.spec)
     target = resolve_in_roots(root / params.relative_dir / spec["file_name"])
     size = (params.expected_width, params.expected_height) if params.expected_width and params.expected_height else None
-    res = builder.build(spec, db, collect_ids(root, exclude=target), size, prefix_for(spec["file_name"], house))
+    res = builder.build(spec, db, collect_ids(root, exclude=target), size, prefix_for(spec["file_name"], house),
+                        uc.project_user_controls(root, SKIP_DIRS),
+                        uc.schema_ref_for(params.relative_dir, engine._framework_version(root)))
     errs = [f.dict() for f in res["errors"]]
     written = None
+    companion = target.with_name(target.name + ".json") if res["companion"] is not None else None
     if params.write:
         if errs:
             raise ValueError("Not written - the built page has errors: " + "; ".join(f"[{e['rule']}] {e['control']}: {e['message']}" for e in errs))
@@ -290,6 +333,10 @@ def te2000_build_page(params: BuildIn) -> str:
             atomic_write_text(target.with_suffix(target.suffix + ".bak"), target.read_text(encoding="utf-8-sig"))
         atomic_write_text(target, res["text"])
         written = str(target)
+        if companion is not None:
+            if companion.exists():
+                atomic_write_text(companion.with_suffix(companion.suffix + ".bak"), companion.read_text(encoding="utf-8-sig"))
+            atomic_write_text(companion, res["companion"])
     notes = [f.dict() for f in res["findings"] if f.level != "ERROR"]
     next_step = None
     if written:
@@ -303,7 +350,8 @@ def te2000_build_page(params: BuildIn) -> str:
             next_step = (f"{target.name} is not listed in the project file yet. In the TE2000 Solution Explorer: right-click the "
                          f"folder > Add > Existing Item > {target.name}. Until then the page is not part of the HMI.")
     data = {"written": written, "file": spec["file_name"], "errors": errs, "notes": notes, "bindings": res["bindings"],
-            "next_step": next_step, "text": res["text"]}
+            "next_step": next_step, "text": res["text"],
+            "parameter_file": {"name": companion.name, "written": bool(written), "text": res["companion"]} if companion is not None else None}
     md = [f"**Written:** `{written}`" if written else "**Preview only** (write=false)", f"{len(errs)} error(s), {len(notes)} note(s)"]
     if next_step:
         md.append(f"**Next step:** {next_step}")
@@ -312,6 +360,9 @@ def te2000_build_page(params: BuildIn) -> str:
     if res["bindings"]:
         md += ["", "Bindings in this page:"] + [f"- `{b['control']}`.{b['attribute']} <- {b['kind']} `{b['expression']}`" for b in res["bindings"]]
     md += ["", "```html", res["text"], "```"]
+    if companion is not None:
+        md += ["", f"Parameter file `{companion.name}` ({'written' if written else 'preview'}): add it to the project as well.",
+               "```json", res["companion"], "```"]
     return _out(data, params.response_format, "\n".join(md))
 
 
@@ -329,6 +380,370 @@ def te2000_binding_manifest(params: ManIn) -> str:
             rows.append({"file": f.name, **r})
     md = [f"**{len(rows)} binding(s)**"] + [f"- {r['file']}:{r['line']} `{r['control']}`.{r['attribute']} [{r['kind']}] `{r['expression']}`" for r in rows[:500]]
     return _out({"count": len(rows), "bindings": rows}, params.response_format, "\n".join(md))
+
+
+# ------------------------------------------------------------------------------------------------ engine
+
+class BundleFile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dir: str = Field("", description="Folder inside the HMI project, e.g. 'Pages' or 'UserControls'. Empty = the project folder.")
+    spec: PageSpec
+
+
+class Bundle(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(..., description="Short name of the bundle: letters, digits, _ and -.")
+    files: list[BundleFile] = Field(..., min_length=1, max_length=100)
+
+
+class ApplyIn(_In):
+    project_root: str = Field(..., description="TE2000 project folder (inside TWINCAT_VISU_ROOTS).")
+    bundle: Bundle
+    write: bool = Field(False, description="False = plan only (default): shows every file and finding, writes nothing. True = write all files.")
+    overwrite: bool = Field(False, description="Allow replacing existing files. A .bak copy of each is kept.")
+    register_in_project: bool = Field(False, description="Also add the missing <Content> entries to the .hmiproj (a .bak copy is kept). Not yet tried on a Designer: ask the user before setting it, and have the project closed or reloaded.")
+    include_text: bool = Field(False, description="Include the full text of every output file in the result.")
+
+
+def _bundle_dict(b: Bundle) -> dict[str, Any]:
+    return {"name": b.name, "files": [{"dir": f.dir, "spec": _spec_dict(f.spec)} for f in b.files]}
+
+
+@mcp.tool(name="te2000_apply_bundle", annotations=_ann("Apply a bundle (engine)", read_only=False))
+@_wrap
+def te2000_apply_bundle(params: ApplyIn) -> str:
+    """The engine: turn ONE bundle into every TwinCAT 3 HMI file it needs, in one step. A bundle holds any mix of .content / .view / .usercontrol specs. All of it is checked together (ids across files, user-control parameters, targets of regions and hosts); then all files are written or none: pages, X.usercontrol.json parameter files and, only with register_in_project=true, the project-file entries. Plan only by default (write=false). The result lists every binding, i.e. the PLC symbols the pages expect. Use this instead of several te2000_build_page calls whenever more than one file belongs together."""
+    root = resolve_in_roots(params.project_root)
+    if not root.is_dir():
+        raise ValueError(f"'{root}' is not a folder.")
+    db = SchemaDB.require()
+    house = load_house("te2000")
+    bundle = _bundle_dict(params.bundle)
+    pl = engine.plan(bundle, root, db, lambda fn: prefix_for(fn, house), resolve_in_roots)
+    result = None
+    if params.write:
+        result = engine.apply(pl, params.overwrite, params.register_in_project)
+        saved = data_dir() / "bundles" / f"{pl['name']}.bundle.json"
+        atomic_write_json(saved, bundle)
+        result["bundle_saved_as"] = str(saved)
+    data = {**engine.public_plan(pl, params.include_text), "applied": result}
+    counts = {lv: sum(f.level == lv for f in pl["findings"]) for lv in ("ERROR", "WARN", "INFO")}
+    md = [f"**Bundle '{pl['name']}': {'applied' if result else 'plan only (write=false)'}** - {len(pl['outputs'])} file(s), "
+          f"{len(pl['problems'])} problem(s), {counts['ERROR']} error(s), {counts['WARN']} warning(s), {counts['INFO']} info"]
+    md += [f"- {o.action:9} `{o.path}` ({o.kind}, {len(o.text.encode('utf-8'))} bytes)" for o in pl["outputs"]]
+    md += [f"- PROBLEM {x}" for x in pl["problems"]]
+    md += [f"- {f.level} {f.file}:{f.line} [{f.rule}] {f.control}: {f.message}" for f in pl["findings"] if f.level != "INFO"]
+    reg = pl["registration"]
+    if result:
+        md.append(f"Written: {len(result['written'])}, unchanged: {len(result['unchanged'])}, backups: {', '.join(result['backups']) or 'none'}")
+        if result["registered"]:
+            md.append(f"Added to {reg['project_file']}: {', '.join(result['registered'])}. Reload the project in TcXaeShell.")
+        if result["not_in_project_file"]:
+            md.append(f"**Next step:** not yet in the project file: {', '.join(result['not_in_project_file'])}. Add them in the Solution Explorer "
+                      f"(Add > Existing Item), or apply again with register_in_project=true.")
+    elif reg["missing"]:
+        md.append(f"Not yet in {reg['project_file']}: {', '.join(m['path'] for m in reg['missing'])}")
+    if reg["note"]:
+        md.append(f"note: {reg['note']}")
+    symbols = sorted({b["expression"].split("|")[0].strip() for b in pl["bindings"] if b["marker"] == "s"})
+    if symbols:
+        md.append(f"PLC / server symbols the bundle binds to ({len(symbols)}): " + ", ".join(f"`{x}`" for x in symbols[:60]))
+    if params.include_text:
+        for o in pl["outputs"]:
+            md += ["", f"`{o.path}`", "```", o.text, "```"]
+    return _out(data, params.response_format, "\n".join(md))
+
+
+# ---------------------------------------------------------------------------------------------- examples
+
+_LIB: Optional[Library] = None
+
+
+def _lib() -> Library:
+    global _LIB
+    if _LIB is None:
+        _LIB = Library()
+    return _LIB
+
+
+class ExStatusIn(_In):
+    refresh: bool = Field(False, description="Read the example folders again (after adding files or changing TWINCAT_VISU_EXAMPLES).")
+
+
+@mcp.tool(name="te2000_examples_status", annotations=_ann("Example sources"))
+@_wrap
+def te2000_examples_status(params: ExStatusIn) -> str:
+    """List the example sources: the built-in Beckhoff sample pages (Designer-written, free to copy) and every folder named in TWINCAT_VISU_EXAMPLES (own projects, a downloaded corpus). Shows pages, controls and control types per source, and which control types are not in the ingested schema. Read-only."""
+    global _LIB
+    if params.refresh:
+        _LIB = None
+    s = _lib().status(SchemaDB.load())
+    md = []
+    for x in s["sources"]:
+        top = ", ".join(f"{k} {v}" for k, v in list(x["control_types"].items())[:12])
+        md.append(f"- **{x['source']}**{' (built in)' if x['built_in'] else ''}: {x['pages']} pages, {x['controls']} controls. Most used: {top}"
+                  + (f". Not in the schema: {len(x['types_not_in_schema'])} type(s)" if x["types_not_in_schema"] else ""))
+    md += [f"- folder in {s['env']} does not exist: {m}" for m in s["missing_folders"]]
+    md.append(f"Add folders with the {s['env']} environment variable of the MCP server.")
+    return _out(s, params.response_format, "\n".join(md))
+
+
+class FindIn(_In):
+    control: str = Field("", max_length=120, description="Control type, short or full: 'TcHmiEventGrid'. Part of a name works when nothing matches exactly.")
+    attribute: str = Field("", max_length=120, description="Attribute the control sets, with or without 'data-tchmi-': 'box-shadow', 'trigger'.")
+    text: str = Field("", max_length=120, description="Text inside a value, JSON block or free HTML: 'WriteToSymbol', '%pp%', 'stopPoints'.")
+    source: str = Field("", max_length=120, description="Search one source only (see te2000_examples_status).")
+    limit: int = Field(20, ge=1, le=100)
+
+
+@mcp.tool(name="te2000_find_examples", annotations=_ann("Find examples in real pages"))
+@_wrap
+def te2000_find_examples(params: FindIn) -> str:
+    """Find how something is done in real, Designer-written pages: controls of a type, controls that set an attribute, or any text in values and JSON blocks (trigger actions, gradients, bindings). All given filters must match the same control. Each hit names source, file, control id and the licence of its source. Follow up with te2000_example_get to get a hit as a spec. Read-only."""
+    r = _lib().find(params.control, params.attribute, params.text, params.source, params.limit, SchemaDB.load())
+    md = [f"**{r['total']} hit(s)**, showing {r['shown']}" + (" (type matched by part of its name)" if r["type_matched_by_part_of_name"] else "")
+          + "; per source: " + (", ".join(f"{k} {v}" for k, v in r["by_source"].items()) or "none")]
+    for h in r["hits"]:
+        lic = h["licence"]
+        md.append(f"- `{h['source']}` `{h['file']}` id `{h['control_id']}` ({h['type'].rsplit('.', 1)[-1]}, {h['children']} inside)"
+                  f" - licence: {lic['name'] or 'none found'}{'' if lic['copy_allowed'] else ' (reference only)'}")
+        md += [f"    {m}" for m in h["match"]]
+    return _out(r, params.response_format, "\n".join(md))
+
+
+class ExGetIn(_In):
+    source: str = Field(..., max_length=120, description="Example source, from te2000_find_examples.")
+    file: str = Field(..., max_length=400, description="File path inside the source, from te2000_find_examples.")
+    control_id: str = Field("", max_length=200, description="Return only this control and everything inside it. Empty = the whole page.")
+    id_prefix: str = Field("", max_length=20, description="Rename every control id to '<prefix>_<id>' and rewrite the references to them, so the copy cannot clash with the original.")
+    file_name: str = Field("", max_length=120, description="Whole page only: file name of the page you will build from it, e.g. 'Alarms.content'.")
+    include_markup: bool = Field(False, description="Also return the original markup.")
+
+
+@mcp.tool(name="te2000_example_get", annotations=_ann("Get an example as a spec"))
+@_wrap
+def te2000_example_get(params: ExGetIn) -> str:
+    """Return a real page, or one control of it, as a spec for te2000_build_page / te2000_apply_bundle. Reports everything the spec could not carry ('losses'), whether building the spec again reproduces the original ('rebuild'), ids the lifted control still depends on, and the licence of the source. A source without a licence file is a reference: study it, do not copy it. Read-only."""
+    db = SchemaDB.require()
+    g = _lib().get(params.source, params.file, db, params.control_id, params.id_prefix, params.file_name)
+    if not params.include_markup:
+        g.pop("markup", None)
+    lic = g["licence"]
+    blocking = [x for x in g["losses"] if x["blocking"]]
+    md = [f"**{g['source']} / {g['file']}**" + (f" control `{g['control_id']}`" if g["control_id"] else ""),
+          f"Licence: {lic['name'] or 'none found'} - {lic['note']}"]
+    if g["rebuild"]:
+        md.append(f"Rebuild check: {g['rebuild']['status']}" + ("" if g["rebuild"]["status"] == "identical" else " - " + "; ".join(g["rebuild"]["differences"][:6])))
+    md += [f"- cannot be carried over: {x['control']}: {x['what']}" for x in blocking[:30]]
+    if len(g["losses"]) > len(blocking):
+        md.append(f"- {len(g['losses']) - len(blocking)} harmless omission(s) (Designer-only attributes, empty values)")
+    if g.get("depends_on"):
+        md.append(f"- depends on controls outside it: {', '.join(g['depends_on'])}")
+    if g["renamed"]:
+        md.append(f"- {len(g['renamed'])} id(s) renamed with prefix '{params.id_prefix}'")
+    md += [f"- check by hand, still mentions an old id: {x['control']} {x['where']}: {x['text']}" for x in g["check_by_hand"][:20]]
+    md += ["", "```json", json.dumps(g["spec"], indent=1, ensure_ascii=False), "```"]
+    if params.include_markup:
+        md += ["", "```html", g["markup"], "```"]
+    return _out(g, params.response_format, "\n".join(md))
+
+
+# ---------------------------------------------------------------------------------------------- patterns
+
+class PatListIn(_In):
+    origin: Optional[Literal["beckhoff", "house", "user"]] = None
+
+
+@mcp.tool(name="te2000_pattern_list", annotations=_ann("List patterns"))
+@_wrap
+def te2000_pattern_list(params: PatListIn) -> str:
+    """List the named patterns: pages and controls from Beckhoff's samples (Designer-written), house patterns (schema-checked, not yet loaded in a Designer unless marked), and patterns the user saved. Read-only."""
+    ps = [pattern_store.summary(p) for p in pattern_store.all_patterns() if not params.origin or p["origin"] == params.origin]
+    md = [f"- **{p['name']}** ({p['origin']}, {p['kind']}{'' if p['designer_verified'] else ', NOT yet loaded in a Designer'}): {p['title']} - {p['use_when']}"
+          for p in ps]
+    return _out(ps, params.response_format, "\n".join(md) or "No patterns.")
+
+
+class PatGetIn(_In):
+    name: str = Field(..., max_length=64)
+    id_prefix: str = Field("", max_length=20, description="Rename every control id to '<prefix>_<id>' (references are rewritten).")
+    file_name: str = Field("", max_length=120, description="For a page pattern: file name of the page you will build, e.g. 'Alarms.content'.")
+
+
+@mcp.tool(name="te2000_pattern_get", annotations=_ann("Get a pattern"))
+@_wrap
+def te2000_pattern_get(params: PatGetIn) -> str:
+    """Return a pattern ready to adapt: a spec (page, control or snippet of controls) for te2000_build_page, or a bundle for te2000_apply_bundle, with what to change ('adapt'), what it needs on the server / PLC side ('needs') and, for patterns taken from a real page, losses and the rebuild check. Read-only."""
+    r = pattern_store.resolve(params.name, _lib(), SchemaDB.require(), params.id_prefix, params.file_name)
+    p = r["pattern"]
+    md = [f"## {p['name']} - {p['title']}", f"Origin: {p['origin']}; kind: {p['kind']}; loaded in a Designer: {'yes' if p['designer_verified'] else 'NO - treat as unproven'}",
+          p["use_when"]]
+    md += [f"- adapt: {a}" for a in p.get("adapt", [])] + [f"- needs: {n}" for n in p.get("needs", [])]
+    if r["rebuild"]:
+        md.append(f"- rebuild check: {r['rebuild']['status']}")
+    md += [f"- cannot be carried over: {x['control']}: {x['what']}" for x in r["losses"] if x["blocking"]][:20]
+    md += [f"- check by hand: {x['control']} {x['where']}: {x['text']}" for x in r["check_by_hand"][:20]]
+    body = r["bundle"] if r["bundle"] is not None else r["spec"]
+    md += ["", f"{'Bundle for te2000_apply_bundle' if r['bundle'] is not None else 'Spec for te2000_build_page'}:", "```json",
+           json.dumps(body, indent=1, ensure_ascii=False), "```"]
+    return _out(r, params.response_format, "\n".join(md))
+
+
+class PatSaveIn(_In):
+    name: str = Field(..., max_length=63, description="Lower-case letters, digits and '-', e.g. 'valve-card'.")
+    title: str = Field(..., min_length=4, max_length=120)
+    use_when: str = Field(..., min_length=8, max_length=600)
+    kind: Literal["page", "snippet", "bundle"] = Field(..., description="'page' = a whole page spec, 'snippet' = controls without a page, 'bundle' = several files.")
+    spec: Optional[PageSpec] = Field(None, description="For kind 'page'.")
+    controls: Optional[list[ControlSpec]] = Field(None, description="For kind 'snippet'.")
+    bundle: Optional[Bundle] = Field(None, description="For kind 'bundle'.")
+    adapt: list[str] = Field(default_factory=list, max_length=12, description="What to change when reusing it.")
+    needs: list[str] = Field(default_factory=list, max_length=12, description="What it needs on the server / PLC side.")
+
+
+@mcp.tool(name="te2000_pattern_save", annotations=_ann("Save a pattern", read_only=False))
+@_wrap
+def te2000_pattern_save(params: PatSaveIn) -> str:
+    """Save a page, a group of controls or a bundle as a named user pattern for reuse. It is checked against the control schema first and refused when it does not build. It is stored as NOT loaded in a Designer; only a human marks it verified ('twincat-visu-mcp pattern-verify <name>'). Saving again under the same name replaces the pattern."""
+    db = SchemaDB.require()
+    given = {"page": params.spec, "snippet": params.controls, "bundle": params.bundle}[params.kind]
+    if given is None:
+        raise ValueError({"page": "kind 'page' needs 'spec'", "snippet": "kind 'snippet' needs 'controls'", "bundle": "kind 'bundle' needs 'bundle'"}[params.kind])
+    spec = bundle = None
+    if params.kind == "page":
+        spec = _spec_dict(params.spec)
+        builder.build(spec, db)
+    elif params.kind == "snippet":
+        spec = {"controls": [c.model_dump(exclude_none=True) for c in params.controls]}
+        builder.build({"file_name": "Snippet.content", "controls": spec["controls"]}, db)
+    else:
+        bundle = _bundle_dict(params.bundle)
+        problems: list[str] = []
+        known: set[str] = set()
+        ucs = {engine._rel(f["dir"], f["spec"]["file_name"]).lower(): {p["name"] for p in uc.normalise(f["spec"].get("parameters"), db)[0]}
+               for f in bundle["files"] if f["spec"]["file_name"].endswith(".usercontrol")}
+        for f in bundle["files"]:
+            try:
+                known |= set(builder.build(f["spec"], db, known, user_controls=ucs)["ids"])
+            except builder.SpecError as e:
+                problems += [f"{f['spec']['file_name']}: {x}" for x in e.problems]
+        if problems:
+            raise ValueError("Not saved - the bundle does not build:\n- " + "\n- ".join(problems))
+    e = pattern_store.save(params.name, params.title, params.use_when, params.kind, spec=spec, bundle=bundle, adapt=params.adapt, needs=params.needs)
+    return _out(pattern_store.summary(e), params.response_format,
+                f"Saved pattern **{e['name']}** (user, not yet loaded in a Designer). After it has been checked in the Designer, "
+                f"a human marks it: `twincat-visu-mcp pattern-verify {e['name']}`")
+
+
+# ------------------------------------------------------------------------------------------------ design
+
+class DesignIn(_In):
+    paths: list[str] = Field(..., min_length=1, max_length=200, description="Files or folders inside TWINCAT_VISU_ROOTS.")
+    profile: Literal["strict", "balanced", "showcase"] = Field("balanced", description="strict = plain operator screens; balanced = modern but disciplined; showcase = demo screens, only hard readability limits.")
+    page_width: Optional[int] = Field(None, ge=1, le=20000, description="Pixel width of the area the pages are shown in. Lets sizes in % and by anchors be checked.")
+    page_height: Optional[int] = Field(None, ge=1, le=20000)
+    panel_diagonal_inch: Optional[float] = Field(None, gt=1, le=100, description="Diagonal of the panel. With panel_width_px / panel_height_px the touch minimum is also applied in millimetres.")
+    panel_width_px: Optional[int] = Field(None, ge=1, le=20000)
+    panel_height_px: Optional[int] = Field(None, ge=1, le=20000)
+    min_level: Literal["WARN", "INFO"] = Field("WARN")
+
+
+@mcp.tool(name="te2000_design_check", annotations=_ann("Design check"))
+@_wrap
+def te2000_design_check(params: DesignIn) -> str:
+    """Check pages against house design rules: touch target size, font size, text contrast (WCAG ratio), controls reaching beyond their parent, overlapping operable controls, alarm colours used as decoration, gradients / shadows, number of colours and font sizes. Three profiles. These are house rules, not a standards certificate; 'coverage' says how much could be checked (sizes in %, theme colours and bound values cannot). Read-only."""
+    prof = design.load_profile(params.profile)
+    size = (params.page_width, params.page_height) if params.page_width and params.page_height else None
+    ppm = None
+    if params.panel_diagonal_inch and params.panel_width_px and params.panel_height_px:
+        ppm = design.panel_px_per_mm(params.panel_width_px, params.panel_height_px, params.panel_diagonal_inch)
+    files = collect_files([resolve_in_roots(p) for p in params.paths])
+    findings, cov = [], {}
+    for f in files:
+        r = design.check_file(f, prof, size, ppm)
+        findings += r["findings"]
+        for k, v in r["coverage"].items():
+            cov[k] = cov.get(k, 0) + v
+    counts = {lv: sum(x.level == lv for x in findings) for lv in ("WARN", "INFO")}
+    shown = [x for x in findings if params.min_level == "INFO" or x.level == "WARN"]
+    data = {"profile": params.profile, "thresholds": prof, "files": len(files), "px_per_mm": ppm, "counts": counts, "coverage": cov,
+            "findings": [x.dict() for x in shown]}
+    md = [f"**Design check, profile '{params.profile}': {len(files)} file(s), {counts['WARN']} warning(s), {counts['INFO']} info**",
+          f"Coverage: touch size checked on {cov.get('touch_checked', 0)} of {cov.get('operable', 0)} operable controls; "
+          f"contrast on {cov.get('contrast_checked', 0)} texts ({cov.get('contrast_unknown_background', 0)} more have a theme-defined background); "
+          f"{cov.get('font_checked', 0)} font sizes; bounds on {cov.get('bounds_checked', 0)} controls."
+          + ("" if size else " Give page_width / page_height to check sizes set in % or by anchors.")]
+    md += [f"- `{x.level}` {x.file}:{x.line} [{x.rule}] {x.control}: {x.message}" for x in shown[:400]] or ["Nothing at this level."]
+    return _out(data, params.response_format, "\n".join(md))
+
+
+# ------------------------------------------------------------------------------------------------ tf1800
+
+class VisScanIn(_In):
+    paths: list[str] = Field(..., min_length=1, max_length=100, description="Files or folders inside TWINCAT_VISU_ROOTS; folders are searched for .TcVIS.")
+    include_members: bool = Field(False, description="Also return every element's raw (member id, value) pairs. Long.")
+    max_files: int = Field(40, ge=1, le=400)
+
+
+@mcp.tool(name="tf1800_scan_files", annotations=_ann("Read TF1800 visualisations"))
+@_wrap
+def tf1800_scan_files(params: VisScanIn) -> str:
+    """Read TF1800 PLC HMI visualisations (.TcVIS): per file the element types and, per element, its type, name, texts, PLC variable expressions and colours. Positions and sizes are NOT reported: the file stores properties under numeric ids whose meaning is not decoded yet. Read-only; this server does not write .TcVIS files."""
+    files = tcvis.collect([resolve_in_roots(p) for p in params.paths])
+    out, bad = [], []
+    for f in files[:params.max_files]:
+        try:
+            out.append(tcvis.summary(tcvis.parse_file(f), params.include_members))
+        except tcvis.TcVisError as e:
+            bad.append(str(e))
+    data = {"files_found": len(files), "files_read": len(out), "unreadable": bad, "visualisations": out}
+    md = [f"**{len(out)} of {len(files)} visualisation(s) read**" + (f", {len(bad)} unreadable" if bad else "")]
+    for v in out:
+        md.append(f"- **{v['name']}** ({Path(v['file']).name}): {v['element_count']} element(s), background {v['background_color']}: "
+                  + ", ".join(f"{k} {n}" for k, n in list(v["element_types"].items())[:10]))
+        for e in v["elements"][:60]:
+            bits = ([f"variables {', '.join(e['expressions'][:4])}"] if e["expressions"] else []) + ([f"texts {', '.join(repr(t) for t in e['texts'][:4])}"] if e["texts"] else [])
+            md.append(f"    {e['identifier']} {e['type']}" + (": " + "; ".join(bits) if bits else ""))
+    return _out(data, params.response_format, "\n".join(md))
+
+
+class VisFindIn(_In):
+    paths: list[str] = Field(default_factory=list, max_length=100, description="Files or folders inside TWINCAT_VISU_ROOTS. Empty = the folders of TWINCAT_VISU_EXAMPLES.")
+    element_type: str = Field("", max_length=80, description="Part of the element type or name: 'Button', 'Lamp', 'Textfield'.")
+    text: str = Field("", max_length=120, description="Text or variable name the element holds.")
+    limit: int = Field(30, ge=1, le=200)
+
+
+@mcp.tool(name="tf1800_find_elements", annotations=_ann("Find TF1800 elements"))
+@_wrap
+def tf1800_find_elements(params: VisFindIn) -> str:
+    """Find elements in TF1800 visualisations (.TcVIS) by element type and / or by a text or PLC variable they hold, in the given folders or in the example folders. Read-only."""
+    from .te2000.examples import source_roots
+    roots = [resolve_in_roots(p) for p in params.paths] if params.paths else [p for n, p in source_roots().items() if n != "beckhoff-te2000-client-samples"]
+    if not roots:
+        raise ValueError("No folders to search: give paths, or set TWINCAT_VISU_EXAMPLES to folders that hold .TcVIS files.")
+    r = tcvis.find(tcvis.collect(roots), params.element_type, params.text, params.limit)
+    md = [f"**{r['total']} element(s)** in {r['files']} file(s)" + (f" ({r['unreadable']} unreadable)" if r["unreadable"] else "")]
+    md += [f"- {Path(h['file']).name} `{h['identifier']}` {h['type']}: variables {h['expressions'] or '-'}, texts {h['texts'] or '-'}" for h in r["hits"]]
+    return _out(r, params.response_format, "\n".join(md))
+
+
+class VisDiffIn(_In):
+    first: str = Field(..., description=".TcVIS file before the change (inside TWINCAT_VISU_ROOTS).")
+    second: str = Field(..., description=".TcVIS file after the change.")
+
+
+@mcp.tool(name="tf1800_diff_files", annotations=_ann("Diff two TF1800 visualisations"))
+@_wrap
+def tf1800_diff_files(params: VisDiffIn) -> str:
+    """Compare two .TcVIS files element by element and list the numeric member ids whose value differs. Purpose: find out which id is which property - save a visualisation, change ONE property of ONE element in TcXaeShell (for example X from 100 to 110), save under another name, and diff the two. Read-only."""
+    a, b = tcvis.parse_file(resolve_in_roots(params.first)), tcvis.parse_file(resolve_in_roots(params.second))
+    d = tcvis.diff(a, b)
+    md = [f"**{len(d['changed'])} element(s) changed**, {d['same_elements']} the same, {len(d['only_in_first'])} only in the first, {len(d['only_in_second'])} only in the second"]
+    for c in d["changed"]:
+        md.append(f"- `{c['identifier']}` {c['type']}")
+        md += [f"    member {m['member_id']}: {m['before']} -> {m['after']}" for m in c["members"][:40]]
+    return _out(d, params.response_format, "\n".join(md))
 
 
 # ----------------------------------------------------------------------------------------------- lessons
@@ -375,6 +790,12 @@ def res_rules() -> str:
 def res_palette() -> str:
     """House colour palette."""
     return json.dumps(load_house("te2000")["palette"], indent=2)
+
+
+@mcp.resource("visu://te2000/design-profiles")
+def res_design() -> str:
+    """Thresholds of the three design profiles (with the user's overrides)."""
+    return json.dumps({n: design.load_profile(n) for n in design.PROFILES}, indent=2)
 
 
 @mcp.resource("visu://te2000/lessons")

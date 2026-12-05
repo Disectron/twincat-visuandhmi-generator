@@ -101,3 +101,110 @@ def test_build_a_styled_page_with_the_real_schema(real):
 def test_build_rejects_what_the_real_schema_does_not_know(real):
     with pytest.raises(build.SpecError):
         build.build({"file_name": "X.content", "controls": [{"type": "TcHmiRectangle", "id": "r", "props": {"text": "no text on shapes"}}]}, real)
+
+
+# ------------------------------------------------- 0.3: examples, patterns, engine, design, 3D control (real packages)
+
+from twincat_visu_mcp.te2000 import design, engine  # noqa: E402
+from twincat_visu_mcp.te2000 import patterns as pattern_store  # noqa: E402
+from twincat_visu_mcp.te2000.examples import BUILTIN, Library, builtin_root  # noqa: E402
+
+# Built-in pages whose controls are all in Beckhoff's Controls and Framework packages.
+REBUILDABLE = ["event-grid-page", "event-grid-with-details", "recipe-select-page", "recipe-buttons-page", "settings-page",
+               "datagrid-filter-sort", "region-with-slides", "user-control-cylinder", "user-control-info-card"]
+SCENE3D = Path(__file__).parent.parent / "controls"
+
+
+@pytest.fixture(scope="module")
+def lib():
+    return Library({BUILTIN: builtin_root()})
+
+
+def test_no_built_in_example_page_rebuilds_to_something_else(real, lib):
+    """Page -> spec -> page must give the same page or say why it cannot: never a silently different page."""
+    from twincat_visu_mcp.te2000.spec import rebuild_check
+    status = {}
+    for f in lib.files(BUILTIN):
+        status.setdefault(rebuild_check(lib.page(f), real)["rebuild"]["status"], []).append(f.name)
+    assert "differs" not in status, status.get("differs")
+    assert len(status.get("identical", [])) >= 30
+
+
+@pytest.mark.parametrize("name", REBUILDABLE)
+def test_page_patterns_from_beckhoff_rebuild_identically(real, lib, name):
+    r = pattern_store.resolve(name, lib, real)
+    assert r["rebuild"] == {"status": "identical", "differences": []}
+    assert [x for x in r["losses"] if x["blocking"]] == []
+
+
+@pytest.mark.parametrize("name", REBUILDABLE)
+def test_page_patterns_build_again_under_a_new_name_and_prefix(real, lib, name):
+    ext = pattern_store.find(name)["file"].rsplit(".", 1)[1]
+    r = pattern_store.resolve(name, lib, real, id_prefix="zz", file_name=f"Copy.{ext}")
+    res = build.build(r["spec"], real)
+    assert res["errors"] == [] and res["text"].startswith('<div id="Copy" ')
+
+
+@pytest.mark.parametrize("name", ["datagrid-paging", "symbol-lamp", "house-card", "house-kpi-tile"])
+def test_control_and_snippet_patterns_build_inside_a_page(real, lib, name):
+    r = pattern_store.resolve(name, lib, real, id_prefix="zz")
+    res = build.build({"file_name": "Host.content", "root": {"props": {"width": 1280, "height": 720}}, "controls": r["spec"]["controls"]}, real)
+    assert res["errors"] == []
+
+
+def test_the_valve_bundle_plans_cleanly_and_applies(real, lib, tmp_path):
+    project = tmp_path / "Hmi"
+    project.mkdir()
+    (project / "Hmi.hmiproj").write_text('<Project>\n  <ItemGroup>\n    <Content Include="Desktop.view">\n      <SubType>Content</SubType>\n    </Content>\n  </ItemGroup>\n</Project>', encoding="utf-8")
+    (project / "packages.config").write_text('<packages><package id="Beckhoff.TwinCAT.HMI.Framework" version="14.7.23" /></packages>', encoding="utf-8")
+    pl = engine.plan(pattern_store.resolve("house-dosing-valve", lib, real)["bundle"], project, real)
+    assert pl["ok"] and pl["problems"] == [] and [f.text() for f in pl["findings"] if f.level != "INFO"] == []
+    assert [o.path for o in pl["outputs"]] == ["UserControls/DosingValve.usercontrol", "UserControls/DosingValve.usercontrol.json", "Pages/Valves.content"]
+    symbols = sorted({b["expression"] for b in pl["bindings"] if b["marker"] == "s"})
+    assert symbols == ["PLC1.GVL_HMI.bValve1BulkOpen", "PLC1.GVL_HMI.bValve1FineOpen", "PLC1.GVL_HMI.bValve2BulkOpen", "PLC1.GVL_HMI.bValve2FineOpen"]
+    res = engine.apply(pl, register=True)
+    assert len(res["written"]) == 3 and len(res["registered"]) == 3
+    for f in ("UserControls/DosingValve.usercontrol", "Pages/Valves.content"):
+        assert [x for x in lint_file(project / f, real, {}) if x.level == "ERROR"] == []
+    assert engine.plan(pattern_store.resolve("house-dosing-valve", lib, real)["bundle"], project, real)["registration"]["missing"] == []
+
+
+@pytest.mark.parametrize("name", ["house-card", "house-kpi-tile"])
+def test_house_snippets_pass_the_balanced_design_check_on_the_house_page_colour(real, lib, name):
+    spec = {"file_name": "T.content", "root": {"props": {"width": 800, "height": 480, "background-color": {"color": "rgba(28, 30, 34, 1)"}}},
+            "controls": pattern_store.resolve(name, lib, real)["spec"]["controls"]}
+    r = design.check_page(pg.parse_text(build.build(spec, real)["text"], "T.content"), design.load_profile("balanced"))
+    assert r["findings"] == [] and r["coverage"]["contrast_checked"] >= 1
+
+
+def test_the_valve_bundle_passes_the_balanced_design_check(real, lib, tmp_path):
+    pl = engine.plan(pattern_store.resolve("house-dosing-valve", lib, real)["bundle"], tmp_path, real)
+    for o in pl["outputs"]:
+        if o.kind != "user-control-parameters":
+            assert design.check_page(pg.parse_text(o.text, o.path), design.load_profile("balanced"))["findings"] == [], o.path
+
+
+def test_the_3d_control_can_be_ingested_and_used_in_a_page(tmp_path_factory):
+    old = os.environ.get("TWINCAT_VISU_DATA")
+    os.environ["TWINCAT_VISU_DATA"] = str(tmp_path_factory.mktemp("data3d"))
+    try:
+        db = schema.SchemaDB(schema.ingest([Path(PKG), SCENE3D]))
+    finally:
+        if old is None:
+            os.environ.pop("TWINCAT_VISU_DATA", None)
+        else:
+            os.environ["TWINCAT_VISU_DATA"] = old
+    full = db.resolve_control("Scene3d")
+    assert full == "TcHmi.Controls.Transflo.Scene3d" and db.chain_complete(full)
+    own = [k for k, v in db.attributes(full).items() if v["definedIn"] == full]
+    assert own == ["data-tchmi-scene", "data-tchmi-values", "data-tchmi-max-fps", "data-tchmi-interactive"]
+    assert {".onSceneLoaded", ".onSceneError", ".onPartPressed"} <= set(db.events(full))
+    scene = {"parts": [{"name": "tank", "shape": "cylinder", "size": [100, 300]}],
+             "motions": [{"part": "tank", "property": "scale.y", "channel": "fLevel", "in": [0, 100], "out": [0.01, 1]}]}
+    spec = {"file_name": "Tank3d.content", "controls": [{"type": "Scene3d", "id": "t3d_View", "props": {
+        "left": 0, "top": 0, "width": 800, "height": 600, "scene": scene, "values": "%s%PLC1.GVL_HMI.stTank%/s%", "max-fps": 15, "interactive": True,
+        "trigger": [{"event": "t3d_View.onPartPressed", "actions": []}]}}]}
+    res = build.build(spec, db)
+    assert res["findings"] == [] and 'data-tchmi-max-fps="15"' in res["text"]
+    with pytest.raises(build.SpecError, match="does not fit"):
+        build.build({"file_name": "Bad.content", "controls": [{"type": "Scene3d", "id": "x", "props": {"scene": {"parts": "none"}}}]}, db)
