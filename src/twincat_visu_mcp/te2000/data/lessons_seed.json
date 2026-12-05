@@ -1,0 +1,123 @@
+[
+ {
+  "id": "L1",
+  "status": "rejected",
+  "evidence": "VERIFIED",
+  "date": "2026-05-06",
+  "source": "Notion Lessons page; working Settings.content",
+  "title": "Position and size are paired numeric + unit attributes, not CSS",
+  "wrong": "<div style=\"left: 16px; top: 8px; width: 400px\">",
+  "right": "data-tchmi-left=\"16\" data-tchmi-left-unit=\"px\" (every dimension is a pair, bare number)",
+  "note_2026_12_05": "Wrong for 1.14. Position and size are data-tchmi-* attributes (never CSS), but the -unit attribute is optional: the schema default is px and Beckhoff's own samples omit it."
+ },
+ {
+  "id": "L2",
+  "status": "rejected",
+  "evidence": "VERIFIED",
+  "date": "2026-05-06",
+  "source": "Notion Lessons page; working Settings.content",
+  "title": "Colours are nested <script> JSON blocks with rgba() or \"None\"",
+  "wrong": "style=\"background-color: #2A2A2A\" or {\"color\": \"#2A2A2A\"} or \"transparent\"",
+  "right": "<script data-tchmi-target-attribute=\"data-tchmi-background-color\" type=\"application/json\">{\"color\": \"rgba(40, 44, 50, 1)\"}</script>; transparent is the string \"None\"",
+  "note_2026_12_05": "Half wrong for 1.14. Colours are JSON script blocks, but the SolidColor schema accepts hex, rgb(), rgba(), hsl(), keywords, none and transparent; gradients are {angle, stopPoints}."
+ },
+ {
+  "id": "L3",
+  "status": "promoted",
+  "evidence": "VERIFIED",
+  "date": "2026-05-06",
+  "source": "Notion Lessons page",
+  "title": "Colour attribute names differ by control type (shapes use fill/stroke)",
+  "wrong": "background-color on a TcHmiRectangle (renders silently without colour)",
+  "right": "Rectangle: fill-color + stroke-color. Button/Textblock: background-color, text-color, border-color. Region: background-color, border-color",
+  "note_2026_12_05": "Confirmed by the schema: shapes define fill-color / stroke-color; other controls background-color / border-color / text-color. The linter now reports any attribute a control does not define."
+ },
+ {
+  "id": "L4",
+  "status": "promoted",
+  "evidence": "VERIFIED",
+  "date": "2026-05-06",
+  "source": "Notion Lessons page",
+  "title": "Font weight is a string enum; font size has no unit",
+  "wrong": "data-tchmi-text-font-weight=\"600\" data-tchmi-text-font-size=\"13px\"",
+  "right": "data-tchmi-text-font-weight=\"Bold\" (omit for normal) data-tchmi-text-font-size=\"13\"",
+  "note_2026_12_05": "Confirmed by the schema: FontWeight is the enum Normal / Bold / Auto; font size is a number with an optional -unit attribute."
+ },
+ {
+  "id": "L5",
+  "status": "rejected",
+  "evidence": "VERIFIED",
+  "date": "2026-05-06",
+  "source": "Notion Lessons page",
+  "title": "CSS classes do not style TE2000 controls",
+  "wrong": "a Dark.css with .brand/.state-pill hooks via data-tchmi-class-names",
+  "right": "set every visual property explicitly per control via the script-block pattern; class-names only resolve against theme-editor Classes",
+  "note_2026_12_05": "Wrong for 1.14. data-tchmi-class-names (ClassNameList) is a real attribute of every control and Beckhoff's samples style with it; the classes must exist in the project's theme or CSS."
+ },
+ {
+  "id": "L6",
+  "status": "rejected",
+  "evidence": "VERIFIED",
+  "date": "2026-05-06",
+  "source": "Notion Lessons page; working file",
+  "title": "TcHmiRegion lives in the Beckhoff namespace, not System",
+  "wrong": "TcHmi.Controls.System.TcHmiRegion",
+  "right": "TcHmi.Controls.Beckhoff.TcHmiRegion (overrides the docs' namespace map)",
+  "note_2026_12_05": "Wrong for 1.14. Framework 14.3.500 defines TcHmi.Controls.System.TcHmiRegion; 26 of 26 repos on 1.14 use the System namespace and none the Beckhoff one."
+ },
+ {
+  "id": "L7",
+  "status": "rejected",
+  "evidence": "VERIFIED",
+  "date": "2026-05-06",
+  "source": "Notion Lessons page",
+  "title": "Cards/panels are flat siblings, never nested containers",
+  "wrong": "a TcHmiContainer holding the card's Textblock and Button",
+  "right": "a Rectangle at the card position plus sibling controls positioned on top, all direct children of the root",
+  "note_2026_12_05": "Wrong for 1.14. TcHmiContainer and TcHmiGrid take child controls and Beckhoff's samples nest them. Only container controls may have children."
+ },
+ {
+  "id": "L8",
+  "status": "promoted",
+  "evidence": "VERIFIED",
+  "date": "2026-05-06",
+  "source": "Notion Lessons page",
+  "title": "Use id=, not data-tchmi-id",
+  "wrong": "data-tchmi-id=\"myButton\"",
+  "right": "id=\"myButton\"",
+  "note_2026_12_05": "Confirmed: the id is the plain id attribute. data-tchmi-id is not a TE2000 attribute."
+ },
+ {
+  "id": "L9",
+  "status": "promoted",
+  "evidence": "VERIFIED",
+  "date": "2026-05-06",
+  "source": "Notion Lessons page (error: duplicate control names found)",
+  "title": "IDs must be unique across ALL .view and .content files; page-prefix every control",
+  "wrong": "lblPageTitle used in two files",
+  "right": "dsk_ lgn_ ovw_ stn_ rcp_ set_ alm_ eml_ man_ sys_; only MainRegion and BreadcrumbInvisible stay unprefixed",
+  "note_2026_12_05": "Still holds: ids must be unique across the project. Page prefixes are our own convention, reported as INFO."
+ },
+ {
+  "id": "L10",
+  "status": "rejected",
+  "evidence": "VERIFIED",
+  "date": "2026-05-06",
+  "source": "Notion Lessons page",
+  "title": "Do not invent PLC binding syntax in raw HTML",
+  "wrong": "data-tchmi-text=\"%s%ADS.PLC1.PRG_Cyclic.x%/s%\" written from training data",
+  "right": "static default in the attribute (0, a dash, IDLE) + symbol in a binding manifest; wire in the Designer. PRECAUTION: no verified bound file was available when this was written; revisit once the corpus contains one",
+  "note_2026_12_05": "Superseded. Binding expressions in attributes are the normal Designer format: %s%PLC1.MAIN.x%/s%, %ctrl%Id::Property%/ctrl%, %l%KEY%/l%, %f%...%/f%, %i%...%/i%, %pp%...%/pp%. The builder writes them and checks they are well formed."
+ },
+ {
+  "id": "L11",
+  "status": "promoted",
+  "evidence": "VERIFIED",
+  "date": "2026-05-06",
+  "source": "Notion Lessons page",
+  "title": "Confirm the real viewport and MainRegion size before laying out",
+  "wrong": "laying out for 1280x800, then 800x600, when the target was 1920x1080",
+  "right": ".content files must match MainRegion's inner size exactly",
+  "note_2026_12_05": "Still holds, refined: many 1.14 projects size regions by anchors or %, so there is not always one fixed pixel size; te2000_scan_project lists every region."
+ }
+]

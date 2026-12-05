@@ -1,0 +1,5 @@
+* text=auto
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+# Beckhoff's reference pages are test fixtures: keep them byte-for-byte.
+tests/golden/** -text

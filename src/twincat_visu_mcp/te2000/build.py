@@ -1,0 +1,169 @@
+"""Spec -> page builder.
+
+The model never writes TE2000 markup by hand. It writes a spec (controls + properties); this module checks
+every control and property against the ingested schema and then writes the file in the Designer's format.
+
+Spec
+  {
+    "file_name": "Alarms.content",
+    "root":  { "id": "Alarms", "props": {"width": 1720, "height": 1008} },      # type implied by the extension
+    "controls": [
+      { "type": "TcHmiTextblock", "id": "alm_title",
+        "props": { "left": 24, "top": 16, "width": 300, "height": 28, "text": "Active alarms",
+                   "text-font-size": 20, "text-font-weight": "Bold",
+                   "text-color": {"color": "rgba(240, 240, 240, 1)"} } },
+      { "type": "TcHmiContainer", "id": "alm_card", "props": {...}, "children": [ ...controls... ] },
+      { "type": "TcHmiHtmlHost", "id": "alm_note", "props": {...}, "html": "<p>free HTML</p>" }
+    ]
+  }
+
+Property keys may be the attribute name ("data-tchmi-text"), its short form ("text"), or the property name
+("Text"). Scalars become attribute text (booleans as True/False); objects and arrays become JSON script
+blocks; a string holding a binding expression (%s%PLC1.MAIN.x%/s%) is written as attribute text.
+
+Every problem is collected and reported together; nothing is written unless the spec is clean.
+
+Version history
+  2.0  2026-12-05  Replaces generate.py (four hard-coded control types) with a schema-driven builder for
+                   every control in the ingested packages.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any, Optional
+
+from .lint import ROOT_FOR_EXT, Finding, lint_page, malformed_binding
+from .page import Control, Page, Raw, Script, emit, parse_text
+from .schema import BINDING, SchemaDB, to_literal
+
+FILE_NAME = re.compile(r"^[A-Za-z0-9_\-]+\.(content|view|usercontrol)$")
+ID = re.compile(r"^[A-Za-z_][A-Za-z0-9_\-]*$")
+HTML_HOSTS = {"TcHmi.Controls.System.TcHmiHtmlHost"}
+
+
+class SpecError(ValueError):
+    """Raised with every problem found in the spec, one per line."""
+
+    def __init__(self, problems: list[str]):
+        self.problems = problems
+        super().__init__("Spec rejected:\n- " + "\n- ".join(problems))
+
+
+def _props(db: SchemaDB, full: str, cid: str, props: dict[str, Any], problems: list[str],
+           attrs_out: dict[str, str], scripts_out: list[Script]) -> None:
+    attrs = db.attributes(full)
+    stype = full.rsplit(".", 1)[-1]
+    for key, value in props.items():
+        name = db.attr_by_any_name(full, key)
+        if name is None:
+            import difflib
+            near = difflib.get_close_matches("data-tchmi-" + key.lower().replace("data-tchmi-", ""), list(attrs), n=3, cutoff=0.6)
+            problems.append(f"{cid}: '{key}' is not a property of {stype}" + (f" (closest: {', '.join(near)})" if near else ""))
+            continue
+        if name in ("id", "data-tchmi-type"):
+            problems.append(f"{cid}: set '{key}' with the control's own id/type fields, not in props")
+            continue
+        d = attrs[name]
+        if name in attrs_out or any(s.target == name for s in scripts_out):
+            problems.append(f"{cid}: property {name} is given twice")
+            continue
+        if value is None:
+            continue  # unset: leave the control's default
+        tname = d["type"].rsplit("/", 1)[-1]
+        if isinstance(value, str) and malformed_binding(value):
+            problems.append(f"{cid}: {name} has a malformed binding expression: {value[:80]}")
+            continue
+        if isinstance(value, str) and BINDING.search(value):
+            if not d["bindable"]:
+                problems.append(f"{cid}: {name} is not bindable")
+            else:
+                attrs_out[name] = value
+            continue
+        if isinstance(value, (dict, list)):
+            schema, known = db.type_schema(d["type"])
+            if name == "data-tchmi-trigger":
+                errs = db.check_trigger_list(value)   # Beckhoff's TriggerList schema does not match Designer output
+            else:
+                errs = db.validate(value, schema) if known else []
+            if errs:
+                problems.append(f"{cid}: {name} does not fit {tname}: {errs[0]}")
+            elif known and not (db.kinds(d["type"]) & {"object", "array", "any"}):
+                problems.append(f"{cid}: {name} is a {tname} and takes a plain value, not an object/array")
+            else:
+                scripts_out.append(Script.of(name, value))
+            continue
+        literal = to_literal(value)
+        errs = db.check_literal(literal, d["type"])
+        if errs:
+            problems.append(f"{cid}: {name}={literal!r} does not fit {tname}: {errs[0].replace('$: ', '')}")
+        else:
+            attrs_out[name] = literal
+
+
+def _control(db: SchemaDB, spec: dict[str, Any], problems: list[str], seen: dict[str, str], known_ids: set[str],
+             parent: Optional[Control], forced_type: Optional[str] = None) -> Optional[Control]:
+    cid = spec.get("id")
+    if not isinstance(cid, str) or not ID.match(cid or ""):
+        problems.append(f"control id {cid!r} is missing or invalid (letters, digits, _ and -, not starting with a digit)")
+        cid = str(cid)
+    elif cid in seen:
+        problems.append(f"{cid}: id is used twice in this spec")
+    elif cid in known_ids:
+        problems.append(f"{cid}: id already exists in another file of the project")
+    seen[cid] = "spec"
+    try:
+        full = db.resolve_control(forced_type or spec.get("type") or "")
+    except ValueError as e:
+        problems.append(f"{cid}: {e} Ingest the package that provides it, or check the name.")
+        return None
+    unknown = set(spec) - {"type", "id", "props", "children", "html"}
+    if unknown:
+        problems.append(f"{cid}: unknown spec key(s) {sorted(unknown)} (allowed: type, id, props, children, html)")
+    c = Control({"id": cid, "data-tchmi-type": full}, parent=parent)
+    scripts: list[Script] = []
+    props = spec.get("props") or {}
+    if not isinstance(props, dict):
+        problems.append(f"{cid}: props must be an object")
+        props = {}
+    _props(db, full, cid, props, problems, c.attrs, scripts)
+    c.items.extend(scripts)
+    if spec.get("html") is not None:
+        if full not in HTML_HOSTS:
+            problems.append(f"{cid}: 'html' is only allowed on TcHmiHtmlHost")
+        elif "data-tchmi-type" in str(spec["html"]):
+            problems.append(f"{cid}: 'html' must not contain TE2000 controls; use children on a container instead")
+        else:
+            c.items.append(Raw(str(spec["html"]).strip()))
+    kids = spec.get("children") or []
+    if kids and "TcHmi.Controls.System.TcHmiContainerControl" not in db.base_chain(full):
+        problems.append(f"{cid}: {full.rsplit('.', 1)[-1]} is not a container and cannot have children")
+    for k in kids:
+        child = _control(db, k, problems, seen, known_ids, c) if isinstance(k, dict) else None
+        if child is not None:
+            c.items.append(child)
+    return c
+
+
+def build(spec: dict[str, Any], db: SchemaDB, known_ids: Optional[set[str]] = None,
+          expected_size: Optional[tuple[int, int]] = None, prefix: Optional[str] = None) -> dict[str, Any]:
+    """Validate the spec and return {"text", "findings", "errors", "bindings"}. Raises SpecError. Never writes."""
+    problems: list[str] = []
+    name = spec.get("file_name")
+    if not isinstance(name, str) or not FILE_NAME.match(name):
+        raise SpecError(["file_name must look like Alarms.content, Desktop.view or Valve.usercontrol"])
+    ext = "." + name.rsplit(".", 1)[1]
+    root_spec = dict(spec.get("root") or {})
+    root_spec.setdefault("id", Path(name).stem)
+    root_spec["children"] = list(spec.get("controls") or []) + list(root_spec.get("children") or [])
+    seen: dict[str, str] = {}
+    root = _control(db, root_spec, problems, seen, known_ids or set(), None, forced_type=ROOT_FOR_EXT[ext])
+    if problems or root is None:
+        raise SpecError(problems or ["root control could not be built"])
+    text = emit(Page(name, [root]))
+    page = parse_text(text, name)
+    findings: list[Finding] = lint_page(page, ext, db, {}, prefix, expected_size)
+    errors = [f for f in findings if f.level == "ERROR"]
+    from .manifest import extract
+    return {"text": text, "findings": findings, "errors": errors, "bindings": extract(page)}

@@ -1,0 +1,33 @@
+{
+  "note": "House style for Transflo HMIs. Not Beckhoff rules: these are our own conventions. Override per PC in <data dir>/te2000.house.user.json.",
+  "palette": {
+    "page":   "rgba(28, 30, 34, 1)",
+    "card":   "rgba(40, 44, 50, 1)",
+    "btn":    "rgba(50, 55, 62, 1)",
+    "accent": "rgba(60, 130, 200, 1)",
+    "border": "rgba(74, 74, 74, 1)",
+    "text":   "rgba(230, 230, 230, 1)",
+    "title":  "rgba(240, 240, 240, 1)",
+    "muted":  "rgba(176, 176, 176, 1)",
+    "foot":   "rgba(112, 112, 112, 1)",
+    "white":  "rgba(255, 255, 255, 1)",
+    "idle":   "rgba(158, 158, 158, 1)",
+    "run":    "rgba(46, 125, 50, 1)",
+    "pause":  "rgba(249, 168, 37, 1)",
+    "fault":  "rgba(198, 40, 40, 1)",
+    "hint":   "rgba(79, 195, 247, 1)"
+  },
+  "id_prefixes": {
+    "dsk": "Desktop.view",
+    "lgn": "Login.content",
+    "ovw": "Overview.content",
+    "stn": "StationDetail.content",
+    "rcp": "RecipeManager.content",
+    "set": "StationSettings.content",
+    "alm": "ActiveAlarms.content",
+    "eml": "EmailConfig.content",
+    "man": "ManualMaintenance.content",
+    "sys": "SystemAbout.content"
+  },
+  "unprefixed_ids": ["MainRegion", "BreadcrumbInvisible"]
+}
