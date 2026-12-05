@@ -243,7 +243,7 @@ def test_strict_mode_enforces_required_null_and_extra_keys(db):
     assert V(db, {"topLeft": None, "topRight": 1, "bottomLeft": 1, "bottomRight": 1}, "BorderRadius", strict=True)
 
 
-@pytest.mark.parametrize("expr", ["%s%PLC1.MAIN.x%/s%", "%ctrl%Other::Text%/ctrl%", "%l%KEY%/l%", "%f%%s%A%/s% + 1%/f%", "prefix %i%X%/i% suffix"])
+@pytest.mark.parametrize("expr", ["%s%PLC1.MAIN.x%/s%", "%ctrl%Other::Text%/ctrl%", "%l%KEY%/l%", "%f%%s%A%/s% + 1%/f%", " %i%X%/i% ", "%f%%/f%"])
 def test_binding_expressions_are_accepted_anywhere(db, expr):
     assert V(db, expr, "MeasurementValue") == [] and V(db, expr, "Color") == []
     assert V(db, [{"color": expr, "blur": expr}], "BoxShadowList") == []

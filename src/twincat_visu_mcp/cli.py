@@ -2,7 +2,9 @@
 
   serve                      run the MCP server on stdio (default)
   paths                      show data dir and allowed roots
-  schema-ingest <folder>...  read Beckhoff's HMI packages into the control schema (run once per TE2000 update)
+  schema-ingest <folder>...  read Beckhoff's HMI packages into the control schema (run once per TE2000 update;
+                             --add keeps what is already ingested)
+  backups / restore <run>    list the backup runs; put the files of one run back into its project
   schema-status              what is ingested
   check <path>...            lint pages from the command line
   design <path>...           design check from the command line (--profile strict|balanced|showcase)
@@ -21,6 +23,7 @@ Version history
                    modules they belonged to.
   0.3  2026-12-05  apply (engine), design, examples, examples-fetch, patterns, pattern-verify added.
   0.4  2026-12-05  tf1800-map, tf1800-probe added.
+  0.5  2026-12-06  backups, restore; schema-ingest --add (adversarial review 2026-12-06).
 """
 
 from __future__ import annotations
@@ -47,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("paths", help="show data dir and allowed roots")
     si = sub.add_parser("schema-ingest", help="read Beckhoff HMI packages (Description.json, Types.Schema.json) into the control schema")
     si.add_argument("folders", nargs="+", help="folder(s) holding the Beckhoff.TwinCAT.HMI.* packages")
+    si.add_argument("--add", action="store_true", help="keep what is already ingested; replace only the packages found now")
     sub.add_parser("schema-status", help="show the ingested packages")
     ck = sub.add_parser("check", help="lint pages")
     ck.add_argument("paths", nargs="+")
@@ -99,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
         from .te2000 import schema
         print(f"[1/2] reading packages from {len(args.folders)} folder(s) ...", flush=True)
         try:
-            idx = schema.ingest([Path(f) for f in args.folders])
+            idx = schema.ingest([Path(f) for f in args.folders], add=args.add)
         except ValueError as e:
             print(f"FAILED: {e}", file=sys.stderr)
             return 1
@@ -109,6 +113,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"      {p['name']}: {p['controls']} controls, version {', '.join(p['versions'])}")
         print(f"DONE: {s['controls']} controls, {s['attributes']} attributes, {s['value_types']} value types"
               + (f"; {len(idx['skipped'])} unreadable file(s) skipped" if idx["skipped"] else ""))
+        if idx.get("skipped_versions"):
+            print(f"      older versions found and not read: {', '.join(idx['skipped_versions'])}")
+        if idx.get("note"):
+            print(f"      NOTE: {idx['note']}")
     elif cmd == "schema-status":
         from .te2000.schema import SchemaDB
         db = SchemaDB.load()

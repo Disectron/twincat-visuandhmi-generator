@@ -39,6 +39,9 @@ Version history
                    asks for overwrite before replacing a parameter file too, and copies replaced files (bytes) to
                    the run's backup folder instead of X.bak; te2000_apply_bundle reports the project folder it
                    chose and the backup folder; OSError inside a tool is reported as a tool error.
+                   Batch 2: te2000_schema_ingest (a plugin-only install had no way to follow "ingest first");
+                   te2000_lint_files says in its headline when no schema was there to check against; any other
+                   exception inside a tool is reported with its type instead of a bare "Error executing tool".
 """
 
 from __future__ import annotations
@@ -69,6 +72,7 @@ from .te2000 import build as builder
 from .te2000 import design, engine, manifest
 from .te2000 import formats as fm
 from .te2000 import patterns as pattern_store
+from .te2000 import schema as schema_mod
 from .te2000 import usercontrol as uc
 from .te2000.examples import Library
 from .te2000.lint import SKIP_DIRS, collect_files, lint_file
@@ -94,6 +98,11 @@ def _wrap(fn):
             return fn(*a, **k)
         except (AccessError, builder.SpecError, engine.BundleError, tcvis.TcVisError, ValueError, OSError) as e:
             raise ToolError(str(e)) from None
+        except ToolError:
+            raise
+        except Exception as e:      # a defect in this server: say what it was instead of a bare "Error executing tool"
+            raise ToolError(f"Internal error in {fn.__name__} ({type(e).__name__}: {e}). Nothing more was done; "
+                            "report this with the arguments of the call.") from None
     return inner
 
 
@@ -121,6 +130,33 @@ def te2000_schema_status(params: NoArgs) -> str:
     md = [f"**{s['controls']} controls, {s['attributes']} attributes, {s['value_types']} value types** (ingested {s['generated']})"]
     md += [f"- {p['name']}: {p['controls']} controls, version {', '.join(p['versions'])}" for p in s["packages"]]
     return _out(s, params.response_format, "\n".join(md))
+
+
+class IngestIn(_In):
+    folders: list[str] = Field(..., min_length=1, max_length=20, description="Folder(s) that hold the Beckhoff.TwinCAT.HMI.* package folders, e.g. the 'Packages' folder of the HMI project, or the folder of an own framework control.")
+    add: bool = Field(False, description="True = keep what is already ingested and replace only the packages found now (to add an own control or one more package). False = the schema is replaced by what these folders hold.")
+
+
+@mcp.tool(name="te2000_schema_ingest", annotations=_ann("Ingest control schema", read_only=False))
+@_wrap
+def te2000_schema_ingest(params: IngestIn) -> str:
+    """Read Beckhoff's HMI packages (every control's Description.json and the Types.Schema.json files) into the control schema that all build and check tools use. Needed once per PC and again after a TE2000 package update. One version per package is read: when a folder holds two versions the newest is used as a whole and the other is listed as skipped. Only reads the package folders; writes one index file into the server's data folder."""
+    idx = schema_mod.ingest([resolve_in_roots(f) for f in params.folders], add=params.add)
+    s = SchemaDB(idx).summary()
+    data = {**s, "index": str(schema_mod.index_path()), "skipped_versions": idx.get("skipped_versions", []),
+            "unreadable_files": len(idx.get("skipped", [])), "framework_events": idx.get("framework_events", []), "note": idx.get("note")}
+    md = [f"**Schema ingested: {s['controls']} controls, {s['attributes']} attributes, {s['value_types']} value types** -> `{schema_mod.index_path()}`"]
+    md += [f"- {p['name']}: {p['controls']} controls, version {', '.join(p['versions'])}" for p in s["packages"]]
+    if idx.get("skipped_versions"):
+        md.append(f"Older versions found and not read: {', '.join(idx['skipped_versions'])}")
+    if not idx.get("framework_events"):
+        md.append("note: no framework event list in these folders (no framework package, or one that lists no events); "
+                  "code-behind events are checked against a built-in list")
+    if idx.get("note"):
+        md.append(f"**note:** {idx['note']}")
+    if idx.get("skipped"):
+        md.append(f"{len(idx['skipped'])} unreadable file(s) skipped")
+    return _out(data, params.response_format, "\n".join(md))
 
 
 class SchemaGetIn(_In):
@@ -258,6 +294,12 @@ def te2000_lint_files(params: LintIn) -> str:
     data = {"files": len(files), "ids": len(ids), "schema": db.summary() if db else None, "counts": counts,
             "findings": [f.dict() for f in shown]}
     md = [f"**{len(files)} file(s), {len(ids)} ids: {counts['ERROR']} error(s), {counts['WARN']} warning(s), {counts['INFO']} info**"]
+    if db is None:
+        data["not_checked"] = "no control schema ingested: attributes, values and types were NOT checked"
+        md.insert(0, "**NO CONTROL SCHEMA: only the page structure was checked, not attributes, values or types.** "
+                     "Call te2000_schema_ingest with the project's Packages folder, then lint again.")
+    if not files:
+        md.append("No page files (.content, .view, .usercontrol, .partial) found under the given paths.")
     md += [f"- `{f.level}` {f.file}:{f.line} [{f.rule}] {f.control}: {f.message}" for f in shown[:400]] or ["Nothing at this level."]
     return _out(data, params.response_format, "\n".join(md))
 
@@ -738,7 +780,9 @@ def te2000_design_check(params: DesignIn) -> str:
     shown = [x for x in findings if params.min_level == "INFO" or x.level == "WARN"]
     data = {"profile": params.profile, "thresholds": prof, "files": len(files), "px_per_mm": ppm, "counts": counts, "coverage": cov,
             "findings": [x.dict() for x in shown]}
-    md = [f"**Design check, profile '{params.profile}': {len(files)} file(s), {counts['WARN']} warning(s), {counts['INFO']} info**",
+    md = [f"**Design check, profile '{params.profile}'" + (f" ({len(prof['_overrides'])} setting(s) overridden in te2000.design.user.json: "
+                                                              f"{', '.join(prof['_overrides'])})" if prof.get("_overrides") else "")
+          + f": {len(files)} file(s), {counts['WARN']} warning(s), {counts['INFO']} info**",
           f"Coverage: touch size checked on {cov.get('touch_checked', 0)} of {cov.get('operable', 0)} operable controls; "
           f"contrast on {cov.get('contrast_checked', 0)} texts ({cov.get('contrast_unknown_background', 0)} more have a theme-defined background); "
           f"{cov.get('font_checked', 0)} font sizes; bounds on {cov.get('bounds_checked', 0)} controls."

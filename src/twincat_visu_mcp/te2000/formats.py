@@ -30,6 +30,19 @@ What is checked, and what is not
 Version history
   1.0  2026-12-05  First version.
   1.1  2026-12-06  read_localization() accepts only objects that have "localizedText" (review A-F3 / B-F8).
+  1.2  2026-12-06  Adversarial review 2026-12-06, batch 2:
+                   - FRAMEWORK_EVENTS is the list of Beckhoff's Framework 14.3.500 Description.json. 1.0 held
+                     three names I had made up (onConnectionLost, onConnectionRestored, onThemeChanged) and
+                     lacked the real ones; the engine now prefers the list ingested with the schema (D-F2).
+                   - Text that goes into a comment is made safe first: a description with a line break or
+                     "*/" became running code (B-F5, D-F3).
+                   - A control attribute or function whose name collides with a member of the base class or
+                     with a generated getter / setter is refused; the attribute-name rule is no longer called
+                     Beckhoff's rule: 13.8 % of their attributes do not follow it (C-F8, D-F3, D-F15).
+                   - Names are matched to their end (B-F10); an unbalanced handler body is reported by the
+                     engine as a warning, not refused: the bracket check does not know regex literals (D-F15).
+                   - A framework name is imported only when the body uses it as a name of its own, not as a
+                     member (TcHmi.Symbol.x) (E-F10).
 """
 
 from __future__ import annotations
@@ -44,16 +57,29 @@ from typing import Any, Optional
 from .schema import FRAMEWORK_PREFIX, GENERAL_PREFIX, GENERAL_TYPES, SchemaDB
 
 SCHEMA_DIR = "runtimes/native1.12-tchmi/Schema/"
-LOCALE = re.compile(r"^[a-z]{2,3}(-[A-Z]{2})?$")
-KEY = re.compile(r"^[A-Za-z0-9_.\-]{1,120}$")
+LOCALE = re.compile(r"^[a-z]{2,3}(-[A-Z]{2})?\Z")
+# Unicode keys occur in real projects (LÍQUIDOS, TAMAÑO); "Control::..." keys belong to a package (review C-F12)
+KEY = re.compile(r"^[^\s%|]{1,120}\Z")
 LOC_EXPR = re.compile(r"%l%\s*([^%|]+?)\s*(?:\|[^%]*)?%/l%")
-IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-PROPERTY = re.compile(r"^[A-Z][A-Za-z0-9]*$")
-NAMESPACE = re.compile(r"^TcHmi\.Controls\.[A-Z][A-Za-z0-9]*$")
-THEME_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9\-]{0,40}$")
-CLASS_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_\-]{0,60}$")
-CODE_FILE = re.compile(r"^[A-Za-z][A-Za-z0-9_\-]*\.(ts|js)$")
-FRAMEWORK_EVENTS = {"onInitialized", "onLocaleChanged", "onThemeChanged", "onUserChanged", "onConnectionLost", "onConnectionRestored"}
+IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\Z")
+PROPERTY = re.compile(r"^[A-Z][A-Za-z0-9]*\Z")
+NAMESPACE = re.compile(r"^TcHmi\.Controls\.[A-Z][A-Za-z0-9]*\Z")
+THEME_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9\-]{0,40}\Z")
+CLASS_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_\-]{0,60}\Z")
+CODE_FILE = re.compile(r"^[A-Za-z][A-Za-z0-9_\-]*\.(ts|js)\Z")
+# Events of the framework itself, from Beckhoff.TwinCAT.HMI.Framework 14.3.500 runtimes/native1.12-tchmi/Description.json.
+# Used only when the ingested schema holds no list of its own (SchemaDB.framework_events()).
+FRAMEWORK_EVENTS = {"onInitialized", "onLocaleChanged", "onThemeDataChanged", "onUserChanged", "onUserDataChanged",
+                    "onUserInGroupChanged", "onConfigChanged", "onSystemKeyboardOpened", "onSystemKeyboardClosed",
+                    "onWebsocketOpened", "onWebsocketClosed", "onServerReady", "onServerNotReady"}
+# Members every generated control class has or inherits; an attribute or function must not take their names.
+LIFECYCLE = {"constructor", "destroy", "__previnit", "__init", "__attach", "__detach"}
+
+
+def comment_text(text: str) -> str:
+    """Text made safe for a // or /* */ comment: one line (CR, LF, U+2028 and U+2029 end a // comment in
+    JavaScript), and no "*/" that would end a block comment."""
+    return " ".join(str(text).replace("\u2028", " ").replace("\u2029", " ").split()).replace("*/", "* /")
 FRAMEWORK_API = ("Controls", "EventProvider", "Symbol", "Log", "Errors", "Server", "Functions", "Locale", "Theme", "ValueConverter", "Environment", "Engineering")
 
 
@@ -101,7 +127,7 @@ def check_localization(section: Any) -> tuple[dict[str, dict[str, str]], list[st
         clean: dict[str, str] = {}
         for k, v in texts.items():
             if not isinstance(k, str) or not KEY.match(k):
-                problems.append(f"localization.{locale}: key {k!r} may hold only letters, digits, '_', '-' and '.' (1-120)")
+                problems.append(f"localization.{locale}: key {k!r} may hold no space, '%' or '|' (1-120 characters)")
             elif not isinstance(v, str):
                 problems.append(f"localization.{locale}.{k}: the text must be a string")
             else:
@@ -187,10 +213,8 @@ def check_code_behind(items: Any) -> tuple[list[dict[str, Any]], list[str]]:
             if "</script" in body.lower():
                 problems.append(f"{where}.handlers[{j}]: the body must not contain '</script'")
                 continue
-            if not balanced(body):
-                problems.append(f"{where}.handlers[{j}]: brackets in the body do not balance")
-                continue
-            clean.append({"event": h["event"].strip(), "body": body, "once": bool(h.get("once", h["event"].strip() == "onInitialized"))})
+            clean.append({"event": h["event"].strip(), "body": body, "once": bool(h.get("once", h["event"].strip() == "onInitialized")),
+                          "unbalanced": not balanced(body)})
         out.append({"file_name": fn, "dir": str(c.get("dir") or ""), "description": str(c.get("description") or ""), "handlers": clean})
     return out, problems
 
@@ -229,11 +253,11 @@ def balanced(code: str) -> bool:
     return not stack
 
 
-def split_event(event: str) -> tuple[Optional[str], str]:
+def split_event(event: str, framework_events: Optional[set[str]] = None) -> tuple[Optional[str], str]:
     """'vlv_One.onAttached' -> ('vlv_One', '.onAttached'); 'onInitialized' -> (None, 'onInitialized')."""
-    if event in FRAMEWORK_EVENTS:
+    if event in (framework_events or FRAMEWORK_EVENTS):
         return None, event
-    m = re.match(r"^([A-Za-z_][\w\-]*)(\.on[A-Za-z0-9]+)$", event)
+    m = re.match(r"^([A-Za-z_][\w\-]*)(\.on[A-Za-z0-9]+)\Z", event)
     return (m.group(1), m.group(2)) if m else (None, event)
 
 
@@ -243,13 +267,14 @@ def code_behind_text(item: dict[str, Any], bundle: str) -> str:
     Beckhoff's samples keep destroy functions and call them in an onDetached handler; write that into the bodies
     when a page is detached and attached again."""
     ts = item["file_name"].endswith(".ts")
-    used = sorted({"EventProvider"} | {w for w in FRAMEWORK_API for h in item["handlers"] if re.search(rf"\b{w}\.", h["body"])})
+    used = sorted({"EventProvider"} | {w for w in FRAMEWORK_API for h in item["handlers"] if re.search(rf"(?<![\w.$]){w}\.", h["body"])})
+    bundle = comment_text(bundle)
     lines = [f"// {item['file_name']}: code-behind generated by the twincat-visu-mcp engine from bundle '{bundle}'.",
              "// It is loaded as an ES module (\"dependencyFiles\" in Properties/tchmiconfig.json, type EsModule).",
              "// \"Beckhoff.TwinCAT.HMI.Framework/*\" is mapped to the package folder at runtime (import map) and in tsconfig.json (paths).",
              "// The handler bodies were written by hand or by Claude and have NOT been compiled or checked by the engine."]
     if item["description"]:
-        lines.append("// " + item["description"].replace("\n", " "))
+        lines.append("// " + comment_text(item["description"]))
     lines += ["//", "// Version history", "//   1.0  generated", "",
               f"import {{ {', '.join(used)} }} from 'Beckhoff.TwinCAT.HMI.Framework/index.esm.js';", ""]
     for h in item["handlers"]:
@@ -258,8 +283,8 @@ def code_behind_text(item: dict[str, Any], bundle: str) -> str:
         # without relying on the name of the framework's event type.
         args = "(e, data)" if not ts else "(e: { destroy: () => void }, data?: unknown)"
         body = "\n".join("    " + ln if ln.strip() else "" for ln in h["body"].strip("\n").splitlines())
-        lines.append(f"// {name}")
-        lines.append(f"EventProvider.register('{name}', {args} => {{")
+        lines.append(f"// {comment_text(name)}")
+        lines.append(f"EventProvider.register({json.dumps(name)}, {args} => {{")
         if h["once"]:
             lines.append("    e.destroy();   // run once")
         if body:
@@ -338,6 +363,7 @@ def theme_text(theme: dict[str, Any], schema: Optional[str]) -> str:
 
 
 def theme_css_text(theme: dict[str, Any], bundle: str) -> str:
+    bundle = comment_text(bundle)
     head = (f"/* Theme {theme['name']}: style sheet generated by the twincat-visu-mcp engine from bundle '{bundle}'.\n"
             f"   Control values per class are in {theme['name']}.theme; this file is for CSS the attributes cannot express.\n"
             "   Version history\n     1.0  generated */\n")
@@ -370,7 +396,9 @@ CONTROL_KEYS = {"dir", "name", "namespace", "base", "description", "display_name
 
 
 def property_attribute(prop: str) -> str:
-    """'MaxFps' -> 'data-tchmi-max-fps' (the rule Beckhoff's controls follow)."""
+    """'MaxFps' -> 'data-tchmi-max-fps'. This is OUR rule for new controls: a dash before each capital that
+    follows a lower-case letter or digit. Most of Beckhoff's attributes look like this, but 192 of 1,387 do not
+    ('ShowXAxis' is 'data-tchmi-show-x-axis' there), so a base control's names are never derived with it."""
     return "data-tchmi-" + re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", prop).lower()
 
 
@@ -383,11 +411,14 @@ def check_control(spec: Any, db: Optional[SchemaDB]) -> tuple[Optional[dict[str,
         problems.append(f"control: unknown key(s) {sorted(unknown)} (allowed: {sorted(CONTROL_KEYS)})")
     name, ns = spec.get("name"), spec.get("namespace", "TcHmi.Controls.Transflo")
     label = f"control {name!r}"
-    if not isinstance(name, str) or not re.match(r"^[A-Z][A-Za-z0-9]{1,60}$", name):
+    if not isinstance(name, str) or not re.match(r"^[A-Z][A-Za-z0-9]{1,60}\Z", name):
         problems.append(f"{label}: name must start with a capital letter and hold letters and digits")
     if not isinstance(ns, str) or not NAMESPACE.match(ns):
         problems.append(f"{label}: namespace must look like TcHmi.Controls.Transflo")
     base = spec.get("base") or "TcHmi.Controls.System.TcHmiControl"
+    if not isinstance(base, str):
+        problems.append(f"{label}: base must be a control type name")
+        base = "TcHmi.Controls.System.TcHmiControl"
     base_full = base
     base_attrs: dict[str, Any] = {}
     if db is not None:
@@ -398,6 +429,11 @@ def check_control(spec: Any, db: Optional[SchemaDB]) -> tuple[Optional[dict[str,
             problems.append(f"{label}: base {e}")
     attrs_out: list[dict[str, Any]] = []
     seen: set[str] = set()
+    for key in ("attributes", "events", "functions"):
+        if spec.get(key) is not None and not isinstance(spec[key], list):
+            problems.append(f"{label}: {key} must be a list")
+            spec = {**spec, key: []}
+    base_props = {str(a.get("propertyName", "")).lower() for a in base_attrs.values() if a.get("propertyName")}
     for i, a in enumerate(spec.get("attributes") or []):
         where = f"{label}.attributes[{i}]"
         if not isinstance(a, dict) or not isinstance(a.get("name"), str) or not PROPERTY.match(a["name"]):
@@ -408,6 +444,10 @@ def check_control(spec: Any, db: Optional[SchemaDB]) -> tuple[Optional[dict[str,
         attr = property_attribute(a["name"])
         if attr in seen or attr in base_attrs:
             problems.append(f"{where}: {attr} is {'given twice' if attr in seen else 'already an attribute of the base control'}")
+            continue
+        if a["name"].lower() in base_props or a["name"].lower() == "id":
+            problems.append(f"{where}: '{a['name']}' is already a property of the base control (its get{a['name']} / set{a['name']} "
+                            "would be overridden); choose another name")
             continue
         seen.add(attr)
         ref = _type_ref(str(a.get("type") or ""), db)
@@ -425,15 +465,21 @@ def check_control(spec: Any, db: Optional[SchemaDB]) -> tuple[Optional[dict[str,
     events: list[dict[str, str]] = []
     for i, e in enumerate(spec.get("events") or []):
         ename = e.get("name") if isinstance(e, dict) else e
-        if not isinstance(ename, str) or not re.match(r"^\.?on[A-Z][A-Za-z0-9]*$", ename):
+        if not isinstance(ename, str) or not re.match(r"^\.?on[A-Z][A-Za-z0-9]*\Z", ename):
             problems.append(f"{label}.events[{i}]: an event name looks like onValueChanged")
             continue
         events.append({"name": "." + ename.lstrip("."), "description": str(e.get("description", "")) if isinstance(e, dict) else ""})
     functions: list[dict[str, str]] = []
     for i, f in enumerate(spec.get("functions") or []):
         fname = f.get("name") if isinstance(f, dict) else f
-        if not isinstance(fname, str) or not re.match(r"^[a-z][A-Za-z0-9]*$", fname):
+        if not isinstance(fname, str) or not re.match(r"^[a-z][A-Za-z0-9]*\Z", fname):
             problems.append(f"{label}.functions[{i}]: a function name looks like resetCamera (no parameters in this version)")
+            continue
+        generated = {m + a["property"] for a in attrs_out for m in ("get", "set", "__process")}
+        inherited = {m + str(a.get("propertyName", "")) for a in base_attrs.values() for m in ("get", "set")}
+        if fname in LIFECYCLE or fname in generated or fname in inherited or any(f["name"] == fname for f in functions):
+            problems.append(f"{label}.functions[{i}]: '{fname}' is already a member of the control class "
+                            "(a lifecycle method, a getter / setter, or given twice); choose another name")
             continue
         functions.append({"name": fname, "description": str(f.get("description", "")) if isinstance(f, dict) else ""})
     for k in ("width", "height"):
@@ -489,7 +535,7 @@ def control_files(c: dict[str, Any], bundle: str) -> dict[str, str | bytes]:
     types = {"$schema": "http://json-schema.org/draft-04/schema", "definitions": {f"{c['namespace']}.{c['name']}": {
         "type": "object", "frameworkInstanceOf": c["base"], "frameworkControlType": c["name"], "frameworkControlNamespace": c["namespace"]}}}
     template = f'<div class="{css}-Template tchmi-box">\n</div>\n'
-    style = (f"/* {c['name']}: theme independent style. Generated by the twincat-visu-mcp engine from bundle '{bundle}'.\n"
+    style = (f"/* {c['name']}: theme independent style. Generated by the twincat-visu-mcp engine from bundle '{comment_text(bundle)}'.\n"
              "   Version history\n     1.0  generated */\n\n"
              f".{css} {{\n    overflow: hidden;\n}}\n\n.{css}-Template {{\n    width: 100%;\n    height: 100%;\n}}\n")
     return {"Description.json": dumps(desc) + "\n", "Schema/Types.Schema.json": dumps(types) + "\n", "Template.html": template,
@@ -509,6 +555,7 @@ def _converter(type_ref: str) -> str:
 
 def control_script(c: dict[str, Any], bundle: str) -> str:
     css = _css(c)
+    bundle = comment_text(bundle)
     L = [f"// {c['name']}.js - TwinCAT HMI framework control {c['namespace']}.{c['name']}.",
          f"// Generated by the twincat-visu-mcp engine from bundle '{bundle}'. Plain JavaScript ES module with the global",
          "// TcHmi object, after Beckhoff's sample ModuleImportsJs (TE2000_Client_Samples/ExampleControls).",
@@ -546,7 +593,7 @@ def control_script(c: dict[str, Any], bundle: str) -> str:
               f"    /** Processor function for '{a['attribute']}' attribute: update what the control shows. */",
               f"    __process{a['property']}() {{", "    }"]
     for f in c["functions"]:
-        L += ["", f"    /** Function of the control. {f['description']} */", f"    {f['name']}() {{", "    }"]
+        L += ["", f"    /** Function of the control. {comment_text(f['description'])} */", f"    {f['name']}() {{", "    }"]
     L += ["}", "", "/*", " * Register Control class object for control", " */",
           f"TcHmi.Controls.registerEx('{c['name']}', '{c['namespace']}', {c['name']});", ""]
     return "\n".join(L)

@@ -165,3 +165,29 @@ def test_tf1800_map_and_probe_commands(env, capsys):
     assert cli.main(["tf1800-probe", str(f), "--sheet", "nope"]) == 1
     assert cli.main(["tf1800-probe", str(f), "--sheet", "button"]) == 1
     assert "give identifier" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------ review 2026-12-06, batch 2 (cli 0.5)
+
+def test_schema_ingest_add_and_replace_notes(env, mini_packages, tmp_path, capsys):
+    from conftest import SYS, _write, desc
+    own = tmp_path / "own"
+    _write(own / "Transflo.Controls.1.0.0" / "Gauge" / "Description.json", desc("Gauge", "TcHmi.Controls.Transflo", f"{SYS}.TcHmiControl", version="1.0.0.0"))
+    older = mini_packages / "Beckhoff.TwinCAT.HMI.Controls.13.0.0" / "runtimes" / "x" / "TcHmiButton" / "Description.json"
+    _write(older, desc("TcHmiButton", "TcHmi.Controls.Beckhoff", f"{SYS}.TcHmiControl", version="13.0.0.0"))
+    assert cli.main(["schema-ingest", str(mini_packages)]) == 0
+    out = capsys.readouterr().out
+    assert "[1/2] reading packages from 1 folder(s)" in out and "[2/2] written to" in out and "DONE: 14 controls" in out
+    assert "older versions found and not read: Beckhoff.TwinCAT.HMI.Controls.13.0.0" in out and "NOTE:" not in out
+    assert cli.main(["schema-ingest", "--add", str(own)]) == 0
+    out = capsys.readouterr().out
+    assert "DONE: 15 controls" in out and "Transflo.Controls.1.0.0: 1 controls, version 1.0.0.0" in out and "NOTE:" not in out
+    assert cli.main(["schema-ingest", str(own)]) == 0
+    out = capsys.readouterr().out
+    assert "DONE: 1 controls" in out and "NOTE: the index was REPLACED and no longer holds: Beckhoff.TwinCAT.HMI.Controls, Beckhoff.TwinCAT.HMI.Framework." in out
+
+
+def test_schema_ingest_failure_is_reported(env, tmp_path, capsys):
+    assert cli.main(["schema-ingest", str(tmp_path / "nope")]) == 1
+    err = capsys.readouterr().err
+    assert "FAILED:" in err and "not a folder" in err

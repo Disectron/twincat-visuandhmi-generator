@@ -111,10 +111,13 @@ and start the server with `twincat-visu-mcp`.
 * `schema-ingest` takes the folder that holds `Beckhoff.TwinCAT.HMI.Framework.*` and
   `Beckhoff.TwinCAT.HMI.Controls.*` (add BaseTemplate, ResponsiveNavigation, your own framework controls such
   as `controls/` the same way). Run it again after every TE2000 update. Nothing from Beckhoff's packages is
-  shipped with this server.
+  shipped with this server. When a folder holds two versions of one package, the newest is read whole and the
+  other is named in the output. A second call REPLACES the schema unless `--add` is given (tool: `add`), which
+  keeps what is there and replaces only the packages found now. The tool `te2000_schema_ingest` does the same
+  from inside Claude; a plugin install can also run `python <plugin folder>\plugin\launch.py schema-ingest <folder>`.
 * `TWINCAT_VISU_ROOTS` is optional. Unset: no folder restriction, the server reads and writes wherever it is
-  pointed (protection then rests on write=false by default, overwrite=true to replace, `.bak` copies and the
-  all-or-nothing engine). Set: only those folders (several separated with `;`). The plugin does not set it.
+  pointed (protection then rests on write=false by default, overwrite=true to replace, writes confined to the
+  HMI project folder, a backup folder per run in the data folder, and the all-or-nothing engine). Set: only those folders (several separated with `;`). The plugin does not set it.
 * `TWINCAT_VISU_DATA` holds the ingested schema, lessons, your patterns, design overrides and house-style
   overlay. Default `~/twincat-visu-mcp-data`. Use the same value for `schema-ingest` and for the server.
 * `TWINCAT_VISU_EXAMPLES` (optional): folders to search for examples, separated with `;`. Your own projects,
@@ -143,6 +146,7 @@ are Zero-Clause BSD and free to copy.
 
 | Tool | Writes? | Purpose |
 |---|---|---|
+| `te2000_schema_ingest` | data folder | read Beckhoff's packages into the control schema (`add` keeps what is there); needed once per PC and after a TE2000 update |
 | `te2000_schema_status` | no | which packages and versions are ingested |
 | `te2000_schema_get` | no | one control: every attribute (exact name, type, default, bindable), events, functions |
 | `te2000_schema_search` | no | find controls, attributes, value types by keyword |
@@ -217,8 +221,10 @@ identical, 204 are blocked (controls from packages not ingested), 24 are rejecte
 
 ## Human-only commands
 
-    twincat-visu-mcp schema-ingest <folder>...
+    twincat-visu-mcp schema-ingest [--add] <folder>...
     twincat-visu-mcp schema-status
+    twincat-visu-mcp backups [--project <name>]                 backup runs: what each run replaced and created
+    twincat-visu-mcp restore <run folder> [--remove-created]    put the files of one run back
     twincat-visu-mcp check <file-or-folder>...                  lint from the command line
     twincat-visu-mcp design <file-or-folder>... --profile ...   design check from the command line
     twincat-visu-mcp apply <bundle.json> --project <folder> [--write] [--overwrite] [--register]

@@ -86,9 +86,21 @@ def load_profile(name: str) -> dict[str, Any]:
     if name not in PROFILES:
         raise ValueError(f"Unknown profile '{name}'. Available: {', '.join(PROFILES)}.")
     prof = copy.deepcopy(PROFILES[name])
-    over = read_json(data_dir() / "te2000.design.user.json", {})
+    path = data_dir() / "te2000.design.user.json"
+    over = read_json(path, {})
     if isinstance(over, dict) and isinstance(over.get(name), dict):
-        prof.update({k: v for k, v in over[name].items() if k in prof})
+        # A wrong value must not switch a rule off without a trace (review Y-F4: "warn" in lower case gave
+        # findings a level nothing counted or showed; "48px" crashed the tool).
+        for k, v in over[name].items():
+            if k not in prof:
+                raise ValueError(f"{path}: '{k}' is not a setting of profile '{name}' (settings: {', '.join(sorted(prof))})")
+            if isinstance(PROFILES[name][k], str) or PROFILES[name][k] is None:
+                if v not in ("WARN", "INFO", None):
+                    raise ValueError(f"{path}: {name}.{k} must be \"WARN\", \"INFO\" or null (rule off), not {v!r}")
+            elif isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
+                raise ValueError(f"{path}: {name}.{k} must be a number of 0 or more, not {v!r}")
+            prof[k] = v
+        prof["_overrides"] = sorted(over[name])
     return prof
 
 

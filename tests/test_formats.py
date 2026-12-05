@@ -2,6 +2,8 @@
 
 Version history
   1.0  2026-12-05  First version.
+  1.1  2026-12-06  Adversarial review 2026-12-06, batch 2 (formats.py 1.2): real framework events, comment text,
+                   member collisions of a control, names matched to their end, unbalanced bodies flagged.
 """
 import json
 import struct
@@ -99,7 +101,8 @@ def test_check_localization_none_is_empty():
     ({"EN": {"A": "a"}}, "not a locale"),
     ({"en": {}}, "non-empty object"),
     ({"en": "text"}, "non-empty object"),
-    ({"en": {"A B": "a"}}, "may hold only"),
+    ({"en": {"A B": "a"}}, "may hold no space"),
+    ({"en": {"A%B": "a"}}, "may hold no space"),
     ({"en": {"A": 5}}, "must be a string"),
 ])
 def test_check_localization_rejects(section, fragment):
@@ -180,7 +183,6 @@ def test_check_code_behind_clean():
     ([{"file_name": "A.cs", "handlers": [{"event": "onInitialized"}]}], "file_name must look like"),
     ([{"file_name": "A.ts", "handlers": []}], "non-empty list"),
     ([{"file_name": "A.ts", "handlers": [{"body": "x"}]}], "must be"),
-    ([{"file_name": "A.ts", "handlers": [{"event": "onInitialized", "body": "f("}]}], "do not balance"),
     ([{"file_name": "A.ts", "handlers": [{"event": "onInitialized", "body": "'</script>'"}]}], "</script"),
     ([{"file_name": "A.ts", "handlers": [{"event": "onInitialized"}], "colour": 1}], "unknown key"),
 ])
@@ -201,7 +203,7 @@ def test_code_behind_text_typescript():
                                                    {"event": "onInitialized", "body": ""}]}])
     text = fm.code_behind_text(items[0], "b1")
     assert "import { Controls, EventProvider, Log } from 'Beckhoff.TwinCAT.HMI.Framework/index.esm.js';" in text
-    assert "EventProvider.register('btn.onPressed', (e: { destroy: () => void }, data?: unknown) => {" in text
+    assert 'EventProvider.register("btn.onPressed", (e: { destroy: () => void }, data?: unknown) => {' in text
     assert "    Log.info('x');\n    Controls.get('a');" in text
     assert "e.destroy();   // run once" in text and "NOT been compiled" in text and "// valves" in text
     assert "Version history" in text and text.endswith("\n") and fm.balanced(text)
@@ -610,7 +612,7 @@ def test_code_behind_text_keeps_blank_lines_without_indent():
 
 def test_code_behind_explicit_once_false_for_initialized():
     items, _ = fm.check_code_behind([{"file_name": "A.js", "handlers": [{"event": " onInitialized ", "body": "", "once": False}]}])
-    assert items[0]["handlers"][0] == {"event": "onInitialized", "body": "", "once": False}
+    assert items[0]["handlers"][0] == {"event": "onInitialized", "body": "", "once": False, "unbalanced": False}
     assert "e.destroy()" not in fm.code_behind_text(items[0], "b1")
 
 
@@ -741,3 +743,112 @@ def test_read_localization_needs_localized_text(tmp_path):
     p = tmp_path / "settings.json"
     p.write_text('{"permissions": {"allow": []}}', encoding="utf-8")
     assert fm.read_localization(p) is None
+
+
+# ------------------------------------------------------------ review 2026-12-06, batch 2 (formats.py 1.2)
+
+def test_framework_events_are_the_real_ones():
+    assert {"onInitialized", "onLocaleChanged", "onThemeDataChanged", "onUserChanged", "onServerReady", "onWebsocketClosed"} <= fm.FRAMEWORK_EVENTS
+    assert len(fm.FRAMEWORK_EVENTS) == 13
+    assert not fm.FRAMEWORK_EVENTS & {"onConnectionLost", "onConnectionRestored", "onThemeChanged"}      # 1.0 had made these up
+
+
+def test_split_event_with_the_frameworks_own_list():
+    assert fm.split_event("onServerReady") == (None, "onServerReady")
+    assert fm.split_event("onCustom", {"onCustom"}) == (None, "onCustom")
+    assert fm.split_event("btn.onPressed", {"onCustom"}) == ("btn", ".onPressed")
+    assert fm.split_event("btn.onPressed\n") == (None, "btn.onPressed\n")
+
+
+@pytest.mark.parametrize("text,want", [("a\nb", "a b"), ("x */ y", "x * / y"), ("a\u2028b\u2029c", "a b c"),
+                                       ("  many   spaces\t\r\n here ", "many spaces here"), (5, "5"), ("", "")])
+def test_comment_text(text, want):
+    assert fm.comment_text(text) == want
+
+
+def test_check_localization_accepts_keys_real_projects_use():
+    clean, problems = fm.check_localization({"es": {"LÍQUIDOS": "x", "Control::A::B": "y", "a.b-c_d": "z"}})
+    assert problems == [] and set(clean["es"]) == {"LÍQUIDOS", "Control::A::B", "a.b-c_d"}
+
+
+@pytest.mark.parametrize("section,fragment", [
+    ({"en": {"A|B": "a"}}, "may hold no space"), ({"en": {"": "a"}}, "may hold no space"), ({"en": {"A" * 121: "a"}}, "(1-120 characters)"),
+    ({"en": {"A\n": "a"}}, "may hold no space"), ({"en\n": {"A": "a"}}, "is not a locale"),
+])
+def test_check_localization_rejects_batch2(section, fragment):
+    assert any(fragment in p for p in fm.check_localization(section)[1])
+
+
+def test_unbalanced_body_is_flagged_not_refused():
+    items, problems = fm.check_code_behind([{"file_name": "A.ts", "handlers": [{"event": "b.onPressed", "body": "ok();"},
+                                                                               {"event": "onInitialized", "body": "f("}]}])
+    assert problems == []
+    assert [(h["event"], h["once"], h["unbalanced"]) for h in items[0]["handlers"]] == [("b.onPressed", False, False), ("onInitialized", True, True)]
+
+
+def test_code_behind_text_cannot_be_broken_out_of_its_comments():
+    items, _ = fm.check_code_behind([{"file_name": "A.ts", "description": "line1\r\nconsole.log('INJ'); */",
+                                      "handlers": [{"event": "b.onPressed", "body": "x();"}]}])
+    text = fm.code_behind_text(items[0], "b\n*/x")
+    head = text.split("\nimport {")[0]
+    assert all(ln.startswith("//") for ln in head.splitlines() if ln)            # 1.0: the second line of the description was code
+    assert "// line1 console.log('INJ'); * /" in head and "from bundle 'b * /x'." in head
+
+
+def test_code_behind_text_imports_a_framework_name_only_when_it_stands_alone():
+    items, _ = fm.check_code_behind([{"file_name": "A.js", "handlers": [
+        {"event": "b.onPressed", "body": "TcHmi.Symbol.writeEx(1); Log.info(2); my.Server.x(); $Theme.y(); myLocale.z(); Locale.get();"}]}])
+    text = fm.code_behind_text(items[0], "b1")
+    assert "import { EventProvider, Locale, Log } from 'Beckhoff.TwinCAT.HMI.Framework/index.esm.js';" in text
+    assert 'EventProvider.register("b.onPressed", (e, data) => {' in text
+
+
+def test_theme_and_control_comments_are_made_safe(db):
+    css = fm.theme_css_text({"name": "D", "classes": {}, "css": "", "activate": False}, "b*/1\nalert(1)")
+    assert css.count("*/") == 1 and css.splitlines()[0].endswith("from bundle 'b* /1 alert(1)'.")
+    c, problems = fm.check_control({"name": "Gg", "functions": [{"name": "reset", "description": "x */ static { console.log(1); } /**"}]}, db)
+    assert problems == []
+    js = fm.control_script(c, "b\n*/")
+    assert "    /** Function of the control. x * / static { console.log(1); } /** */" in js
+    assert js.splitlines()[1].startswith("// Generated by the twincat-visu-mcp engine from bundle 'b * /'.")
+    assert fm.control_files(c, "b\n*/")["Style.css"].splitlines()[0].endswith("from bundle 'b * /'.")
+
+
+@pytest.mark.parametrize("kw,fragment", [
+    ({"base": 5}, "base must be a control type name"),
+    ({"attributes": {"name": "Value"}}, "attributes must be a list"),
+    ({"events": "onX"}, "events must be a list"),
+    ({"functions": "reset"}, "functions must be a list"),
+    ({"attributes": [{"name": "Backgroundcolor", "type": "String"}]}, "'Backgroundcolor' is already a property of the base control"),
+    ({"attributes": [{"name": "Id", "type": "String"}]}, "'Id' is already a property of the base control"),
+    ({"functions": ["destroy"]}, "'destroy' is already a member of the control class"),
+    ({"functions": ["getValue"]}, "'getValue' is already a member of the control class"),
+    ({"functions": ["setOpacity"]}, "'setOpacity' is already a member of the control class"),
+    ({"functions": ["resetView", {"name": "resetView"}]}, "functions[1]: 'resetView' is already a member of the control class"),
+    ({"name": "DosingGauge\n"}, "capital letter"),
+    ({"namespace": "TcHmi.Controls.Transflo\n"}, "namespace"),
+    ({"events": ["onX\n"]}, "event name"),
+    ({"functions": ["reset\n"]}, "function name"),
+    ({"attributes": [{"name": "Value\n", "type": "REAL"}]}, "property name"),
+])
+def test_check_control_rejects_batch2(db, kw, fragment):
+    c, problems = fm.check_control(gauge(**kw), db)
+    assert c is None and any(fragment in p for p in problems), problems
+
+
+def test_check_control_collisions_without_a_schema():
+    assert any("'Id' is already a property" in p for p in fm.check_control(gauge(attributes=[{"name": "Id", "type": "String"}]), None)[1])
+    assert any("'constructor' is already a member" in p for p in fm.check_control(gauge(functions=["constructor"]), None)[1])
+    c, problems = fm.check_control(gauge(functions=["setOpacity"]), None)       # the base control's members are not known without a schema
+    assert problems == [] and c["functions"] == [{"name": "setOpacity", "description": ""}]
+
+
+def test_check_control_none_for_the_three_lists(db):
+    c, problems = fm.check_control(gauge(attributes=None, events=None, functions=None), db)
+    assert problems == [] and (c["attributes"], c["events"], c["functions"]) == ([], [], [])
+
+
+def test_property_attribute_is_our_rule_not_beckhoffs():
+    """'ShowXAxis' is data-tchmi-show-x-axis in Beckhoff's line chart; our rule gives another name, so the names
+    of a base control are never derived with it."""
+    assert fm.property_attribute("ShowXAxis") == "data-tchmi-show-xaxis"

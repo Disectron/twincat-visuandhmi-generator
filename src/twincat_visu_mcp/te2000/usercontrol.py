@@ -19,6 +19,9 @@ tchmi:project#/...).
 
 Version history
   1.0  2026-12-05  First version.
+  1.1  2026-12-06  Review X-N1: a parameter's "allowSymbolExpressionsInObject" and "visible" are carried
+                   (spec keys allow_symbol_expressions / visible) instead of being reset; a source file's
+                   virtualRights are reported as not carried. PROPERTY_NAME no longer accepts a trailing newline.
 """
 
 from __future__ import annotations
@@ -30,8 +33,9 @@ from typing import Any, Optional
 
 from .schema import FRAMEWORK_PREFIX, GENERAL_PREFIX, GENERAL_TYPES, SchemaDB
 
-PROPERTY_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
-PARAM_KEYS = {"name", "type", "default", "description", "category", "bindable", "read_only", "display_name"}
+PROPERTY_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*\Z")
+PARAM_KEYS = {"name", "type", "default", "description", "category", "bindable", "read_only", "display_name",
+              "allow_symbol_expressions", "visible"}
 SCHEMA_TAIL = "runtimes/native1.12-tchmi/Schema/UserControlConfig.Schema.json"
 USER_CONTROL = "TcHmi.Controls.System.TcHmiUserControl"
 
@@ -99,8 +103,10 @@ def normalise(params: Any, db: Optional[SchemaDB]) -> tuple[list[dict[str, Any]]
             problems.append(f"parameter '{pn}': {prob}")
             continue
         d: dict[str, Any] = {
-            "name": an, "displayName": str(p.get("display_name") or pn), "allowSymbolExpressionsInObject": False,
-            "visible": True, "type": ref, "category": str(p.get("category") or ""), "description": str(p.get("description") or ""),
+            "name": an, "displayName": str(p.get("display_name") or pn),
+            # the Designer's default is false; a copied user control keeps what its file says (review X-N1)
+            "allowSymbolExpressionsInObject": bool(p.get("allow_symbol_expressions", False)),
+            "visible": p.get("visible", True) is not False, "type": ref, "category": str(p.get("category") or ""), "description": str(p.get("description") or ""),
         }
         if "default" in p and p["default"] is not None:
             if db is not None:
@@ -164,6 +170,13 @@ def to_spec_parameters(companion: Path) -> tuple[list[dict[str, Any]], list[str]
         return [], []
     out: list[dict[str, Any]] = []
     notes: list[str] = []
+    try:
+        rights = json.loads(companion.read_text(encoding="utf-8-sig")).get("virtualRights")
+    except (OSError, ValueError, AttributeError):
+        rights = None
+    if rights:
+        notes.append(f"virtualRights ({len(rights)} entr{'y' if len(rights) == 1 else 'ies'}: access rights of the user control) are "
+                     "not carried; the rebuilt parameter file has none - add them in the Designer")
     for attr, p in listed.items():
         pn = p.get("propertyName")
         if not isinstance(pn, str) or not PROPERTY_NAME.match(pn) or attribute_name(pn) != attr:
@@ -180,6 +193,10 @@ def to_spec_parameters(companion: Path) -> tuple[list[dict[str, Any]], list[str]
             q["bindable"] = False
         if p.get("readOnly") is True:
             q["read_only"] = True
+        if p.get("allowSymbolExpressionsInObject") is True:
+            q["allow_symbol_expressions"] = True
+        if p.get("visible") is False:
+            q["visible"] = False
         if p.get("displayName") not in (None, "", pn):
             q["display_name"] = str(p["displayName"])
         if p.get("propertySetterName") not in (None, "set" + pn) or p.get("propertyGetterName") not in (None, "get" + pn):

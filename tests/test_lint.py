@@ -53,7 +53,7 @@ def test_valid_attributes_produce_nothing(db, attrs):
     ("data-tchmi-box-shadow", '[{"color": {"color": "black"}, "offsetX": 0, "offsetY": 4, "blur": 8, "inset": false}]'),
     ("data-tchmi-class-names", '["a", "b"]'),
     ("data-tchmi-class-names", ''),
-    ("data-tchmi-trigger", '[{"event": "b1.onPressed", "actions": [{"objectType": "WriteToSymbol"}]}]'),
+    ("data-tchmi-trigger", '[{"event": "b1.onPressed", "actions": [{"objectType": "WriteToSymbol", "symbolExpression": "%s%PLC1.MAIN.b%/s%", "value": 1}]}]'),
     ("data-tchmi-text", '"text may also be given as JSON"'),
 ])
 def test_valid_script_blocks_produce_nothing(db, target, payload):

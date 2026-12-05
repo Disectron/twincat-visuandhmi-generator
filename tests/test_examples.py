@@ -10,7 +10,7 @@ from twincat_visu_mcp.te2000.examples import BUILTIN, Library, classify_licence,
 MIT = "MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy ..."
 SHADOW = '<script data-tchmi-target-attribute="data-tchmi-box-shadow" type="application/json">\n[{"blur": 8, "offsetY": 2}]\n</script>'
 TRIGGER = ('<script data-tchmi-target-attribute="data-tchmi-trigger" type="application/json">\n'
-           '[{"event": "Go.onPressed", "actions": [{"objectType": "WriteToSymbol", "symbolExpression": "%ctrl%Info::Text%/ctrl%"}]}]\n</script>')
+           '[{"event": "Go.onPressed", "actions": [{"objectType": "WriteToSymbol", "symbolExpression": "%ctrl%Info::Text%/ctrl%", "value": 1}]}]\n</script>')
 
 
 @pytest.fixture

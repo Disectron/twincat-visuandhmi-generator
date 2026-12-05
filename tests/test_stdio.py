@@ -9,14 +9,14 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from conftest import BTN, SYS, page_src
+from conftest import BTN, SYS, page_src, write_packages
 from twincat_visu_mcp.te2000 import schema
 
 EXPECTED = {"te2000_schema_status", "te2000_schema_get", "te2000_schema_search", "te2000_type_get", "te2000_scan_project",
             "te2000_lint_files", "te2000_build_page", "te2000_binding_manifest", "te2000_lessons_list", "te2000_lessons_add_pending",
             "te2000_apply_bundle", "te2000_examples_status", "te2000_find_examples", "te2000_example_get", "te2000_pattern_list",
             "te2000_pattern_get", "te2000_pattern_save", "te2000_design_check", "tf1800_scan_files", "tf1800_find_elements",
-            "tf1800_diff_files", "tf1800_member_map", "tf1800_probe_sheet", "tf1800_probe_check", "te2000_house_theme"}
+            "tf1800_diff_files", "tf1800_member_map", "tf1800_probe_sheet", "tf1800_probe_check", "te2000_house_theme", "te2000_schema_ingest"}
 
 
 def failed(res) -> bool:
@@ -63,7 +63,7 @@ def test_schema_tools_explain_missing_ingest(env):
     async def body(s):
         return await call(s, "te2000_schema_status")
     r = run(env, body)
-    assert failed(r) and "schema-ingest" in text(r)
+    assert failed(r) and "schema-ingest" in text(r) and "te2000_schema_ingest" in text(r)
 
 
 def test_schema_tools(env, mini_packages):
@@ -374,3 +374,99 @@ def test_house_theme_and_bundle_sections_over_stdio(env, mini_packages):
     assert p["registration"]["config"] == [{"path": "Properties/tchmiconfig.json", "changes": ["languages: de -> Localization/de.localization"]}]
     assert "Configuration changed: Properties/tchmiconfig.json" in text(applied)
     assert json.loads((root / "Properties" / "tchmiconfig.json").read_text(encoding="utf-8"))["languages"] == {"de": "Localization/de.localization"}
+
+
+# ------------------------------------------------------------ review 2026-12-06, batch 2 (server 0.5)
+
+def test_schema_ingest_tool(env):
+    """A plugin-only install has no command line: the schema is ingested through a tool."""
+    packages = write_packages(env["roots"] / "Packages")
+    own = env["roots"] / "Own"
+    from conftest import _write, desc
+    _write(own / "Transflo.Controls.1.0.0" / "Gauge" / "Description.json", desc("Gauge", "TcHmi.Controls.Transflo", f"{SYS}.TcHmiControl", version="1.0.0.0"))
+
+    async def body(s):
+        return (await call(s, "te2000_schema_status"),
+                await call(s, "te2000_schema_ingest", folders=[str(packages)]),
+                await call(s, "te2000_schema_ingest", folders=[str(own)], add=True, response_format="json"),
+                await call(s, "te2000_schema_ingest", folders=[str(own)], response_format="json"),
+                await call(s, "te2000_schema_ingest", folders=[str(env["roots"] / "Nope")]),
+                await call(s, "te2000_schema_ingest", folders=[str(env["tmp"])]),
+                await call(s, "te2000_schema_ingest", folders=[]),
+                await call(s, "te2000_schema_status", response_format="json"))
+    before, first, added, replaced, missing, outside, empty, after = run(env, body)
+    assert failed(before)
+    assert not failed(first) and "**Schema ingested: 14 controls" in text(first) and "Beckhoff.TwinCAT.HMI.Controls.14.1.0: 4 controls" in text(first)
+    assert "checked against a built-in list" in text(first) and "1 unreadable file(s) skipped" in text(first)
+    a = json.loads(text(added))
+    assert a["controls"] == 15 and a["note"] is None and a["index"].endswith("te2000.schema.json") and a["unreadable_files"] == 0
+    r = json.loads(text(replaced))
+    assert r["controls"] == 1 and r["note"].startswith("the index was REPLACED and no longer holds: Beckhoff.TwinCAT.HMI.Controls")
+    assert failed(missing) and "not a folder" in text(missing)
+    assert failed(outside) and "outside the allowed folders" in text(outside)
+    assert failed(empty)
+    assert json.loads(text(after))["controls"] == 1
+
+
+def test_lint_says_when_there_was_no_schema_to_check_against(env):
+    (env["roots"] / "A.content").write_text(page_src(f'<div id="b" data-tchmi-type="{BTN}" data-tchmi-nonsense="1"></div>'), encoding="utf-8")
+    (env["roots"] / "Empty").mkdir()
+
+    async def body(s):
+        return (await call(s, "te2000_lint_files", paths=[str(env["roots"])]),
+                await call(s, "te2000_lint_files", paths=[str(env["roots"])], response_format="json"),
+                await call(s, "te2000_lint_files", paths=[str(env["roots"] / "Empty")]))
+    md, js, empty = run(env, body)
+    assert text(md).startswith("**NO CONTROL SCHEMA: only the page structure was checked") and "te2000_schema_ingest" in text(md)
+    d = json.loads(text(js))
+    assert d["schema"] is None and "NOT checked" in d["not_checked"] and d["counts"]["ERROR"] == 0
+    assert "No page files (.content, .view, .usercontrol, .partial) found under the given paths." in text(empty)
+
+
+def test_lint_with_a_schema_has_no_such_headline(env, mini_packages):
+    schema.ingest([mini_packages])
+    (env["roots"] / "A.content").write_text(page_src(f'<div id="b" data-tchmi-type="{BTN}" data-tchmi-text="Level %s%PLC1.x%/s% mm"></div>'), encoding="utf-8")
+
+    async def body(s):
+        return (await call(s, "te2000_lint_files", paths=[str(env["roots"])]),
+                await call(s, "te2000_lint_files", paths=[str(env["roots"])], response_format="json"))
+    md, js = run(env, body)
+    assert text(md).startswith("**1 file(s), ") and "NO CONTROL SCHEMA" not in text(md) and "[BIND]" in text(md)
+    d = json.loads(text(js))
+    assert "not_checked" not in d and [f["rule"] for f in d["findings"] if f["level"] == "WARN"] == ["BIND"]
+
+
+def test_design_check_names_overridden_settings_and_refuses_a_wrong_override(env):
+    (env["roots"] / "Small.content").write_text(page_src(f'<div id="b" data-tchmi-type="{BTN}" data-tchmi-width="100" data-tchmi-height="20"></div>'), encoding="utf-8")
+    env["data"].mkdir(parents=True, exist_ok=True)
+    user = env["data"] / "te2000.design.user.json"
+    user.write_text(json.dumps({"balanced": {"touch_min_px": 10, "overlap": "INFO"}, "strict": {"overlap": "warn"}}), encoding="utf-8")
+
+    async def body(s):
+        return (await call(s, "te2000_design_check", paths=[str(env["roots"])]),
+                await call(s, "te2000_design_check", paths=[str(env["roots"])], profile="showcase"),
+                await call(s, "te2000_design_check", paths=[str(env["roots"])], profile="strict"))
+    balanced, showcase, strict = run(env, body)
+    assert text(balanced).startswith("**Design check, profile 'balanced' (2 setting(s) overridden in te2000.design.user.json: overlap, touch_min_px): "
+                                     "1 file(s), 0 warning(s)")
+    assert text(showcase).startswith("**Design check, profile 'showcase': 1 file(s)")
+    assert failed(strict) and 'strict.overlap must be "WARN", "INFO" or null' in text(strict) and "te2000.design.user.json" in text(strict)
+
+
+def test_server_started_through_the_plugin_launcher(env, mini_packages):
+    """plugin/launch.py is what Claude Code starts; the dependencies are importable here, so it installs nothing."""
+    schema.ingest([mini_packages])
+    launcher = Path(__file__).resolve().parent.parent / "plugin" / "launch.py"
+
+    async def go():
+        e = session_env(env)
+        e.pop("TWINCAT_VISU_ROOTS")                      # the plugin sets no folder restriction
+        e["TWINCAT_VISU_DEPS"] = str(env["tmp"] / "deps")
+        params = StdioServerParameters(command=sys.executable, args=[str(launcher)], env=e)
+        async with stdio_client(params) as (r, w):
+            async with ClientSession(r, w) as s:
+                await s.initialize()
+                return {t.name for t in (await s.list_tools()).tools}, await call(s, "te2000_schema_status", response_format="json")
+    names, status = asyncio.run(go())
+    assert names == EXPECTED and json.loads(text(status))["controls"] == 14
+    assert not (env["tmp"] / "deps").exists()            # nothing was installed

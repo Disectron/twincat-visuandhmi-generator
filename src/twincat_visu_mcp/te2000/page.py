@@ -22,6 +22,7 @@ from __future__ import annotations
 import bisect
 import html
 import json
+import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
@@ -288,6 +289,11 @@ def _emit_script(s: Script) -> str:
     head = f'<script {_attr(TARGET, s.target)} type="{html.escape(s.attrs.get("type", "application/json"), quote=True)}"'
     head += "".join(" " + _attr(k, v) for k, v in extra.items()) + ">"
     body = json.dumps(s.value, indent=2, ensure_ascii=False) if s.valid else s.raw.strip("\r\n")
+    if s.valid:
+        # "<!--" followed by "<script" inside a script element puts a browser into a state in which the block's
+        # own </script> is ignored and every control after it is swallowed (reproduced in Chromium, review B-F1);
+        # "</script" would end the block early. \u003c is the same JSON value.
+        body = re.sub(r"<(?=!--|/?script)", r"\\u003c", body, flags=re.I)
     return f"{head}\n{body}\n</script>\n"
 
 

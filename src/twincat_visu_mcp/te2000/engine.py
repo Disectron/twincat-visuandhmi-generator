@@ -68,6 +68,17 @@ Version history
                    - Backups go to one folder per run in the data folder (common/backups.py, decision D2); no
                      .bak files beside project files any more. apply() works out the project-file texts first,
                      then writes outputs, configuration and project files inside ONE rollback.
+  1.3  2026-12-06  Adversarial review 2026-12-06, batch 2 (E-F1, E limit 1, A-F8, D-F2, C-F12):
+                   - REF: every control id a page refers to (%ctrl%Id::..., "Id.onEvent", the "control" of a
+                     ControlApiFunction and its function name) and every file an attribute of a path type
+                     names must exist in the bundle or the project. WARN, not ERROR: 20 of 65 %ctrl%
+                     references in Beckhoff's own samples point into another file, so the check runs against
+                     the whole project and still only warns.
+                   - PARAM: when a bundle replaces a user control, pages of the project that host it are
+                     checked against its new parameters.
+                   - Code-behind events are checked against the framework's own event list (ingested with the
+                     schema); an unbalanced handler body is a warning.
+                   - LOC does not ask for texts of "Control::..." keys: the control's package supplies them.
 """
 
 from __future__ import annotations
@@ -82,7 +93,7 @@ from ..common.backups import BackupRun, _write_bytes
 from . import formats as fm
 from . import usercontrol as uc
 from .build import SpecError, build
-from .lint import SKIP_DIRS, Finding
+from .lint import PARAM_HOSTS, SKIP_DIRS, Finding
 from .page import parse_file, parse_text
 from .project import (add_content_entries, choose_project_file, find_framework_projects, find_project_files, iter_files,
                       read_packages_config, registered_files)
@@ -94,6 +105,9 @@ FILE_KEYS = {"dir", "spec"}
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]{0,63}$")
 FRAMEWORK_PACKAGE = "beckhoff.twincat.hmi.framework"
 TARGET_ATTRS = ("data-tchmi-target-content", "data-tchmi-target-user-control")
+CTRL_REF = re.compile(r"%ctrl%\s*([A-Za-z_][\w\-]*)\s*(?:::|\||%/ctrl%)")
+EVENT_REF = re.compile(r"^([A-Za-z_][\w\-]*)\.on[A-Za-z0-9]+\Z")
+PATH_TYPES = ("Path", "ContentPath", "UserControlPath")
 
 
 class BundleError(ValueError):
@@ -362,6 +376,9 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
                     findings.append(Finding("WARN", "TARGET", e["spec"]["file_name"], c.line, c.label,
                                             f"{a}=\"{v}\" is neither in this bundle nor in the project"))
 
+    _check_references(db, base, built_pages, id_types, on_disk | in_bundle, findings)
+    _check_existing_hosts(db, base, entries, user_controls, target_paths, findings)
+
     for o in outputs:
         o.action = _existing(root, o.path, o.text, o.newline)
 
@@ -419,6 +436,115 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
             "framework_version": fw, "config_edits": config_edits}
 
 
+def _strings(value: Any, key: str = ""):
+    """(key, text) of every string inside a JSON value; `key` is the member name the string sits under."""
+    if isinstance(value, str):
+        yield key, value
+    elif isinstance(value, list):
+        for v in value:
+            yield from _strings(v, key)
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from _strings(v, str(k))
+
+
+def _dicts(value: Any):
+    if isinstance(value, dict):
+        yield value
+        for v in value.values():
+            yield from _dicts(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _dicts(v)
+
+
+def _check_references(db: SchemaDB, base: Path, built_pages: list, id_types: dict[str, str], files: set[str],
+                      findings: list[Finding]) -> None:
+    """REF warnings: control ids and files a page refers to that exist neither in the bundle nor in the project.
+    `id_types` holds every control id of the project and the bundle; `files` every page / user control path
+    (lower case, relative to the project folder)."""
+    for e, res in built_pages:
+        fname = e["spec"]["file_name"]
+        told: set[tuple[str, str]] = set()
+
+        def warn(c, what: str, text: str) -> None:
+            if (c.label, what) not in told:
+                told.add((c.label, what))
+                findings.append(Finding("WARN", "REF", fname, c.line, c.label, text))
+
+        def need_id(c, cid: str, where: str) -> bool:
+            if cid in id_types:
+                return True
+            warn(c, "id:" + cid, f"{where} refers to control '{cid}', which is neither in this bundle nor in the project")
+            return False
+
+        for c in parse_text(res["text"], fname).controls():
+            texts = [("", v) for v in c.attrs.values()]
+            for s in c.scripts:
+                if s.valid:
+                    texts += list(_strings(s.value))
+                    for d in _dicts(s.value):
+                        if d.get("objectType") == "ControlApiFunction" and isinstance(d.get("control"), str) and "%" not in d["control"]:
+                            if need_id(c, d["control"], "a ControlApiFunction action") and isinstance(d.get("fn"), str):
+                                try:
+                                    known = {f["name"] for f in db.functions(db.resolve_control(id_types[d["control"]]))}
+                                except ValueError:
+                                    known = set()
+                                if known and d["fn"] not in known:
+                                    warn(c, "fn:" + d["fn"], f"{id_types[d['control']].rsplit('.', 1)[-1]} '{d['control']}' has no function "
+                                         f"'{d['fn']}' (it has: {', '.join(sorted(known)[:10])})")
+            for key, text in texts:
+                for cid in CTRL_REF.findall(text):
+                    need_id(c, cid, "%ctrl%")
+                m = EVENT_REF.match(text) if key == "event" else None
+                if m:
+                    need_id(c, m.group(1), f"the event '{text}'")
+            # files named by attributes of a path type (images, layout files ...); the two target attributes
+            # have their own TARGET finding
+            try:
+                attrs = db.attributes(db.resolve_control(c.type))
+            except ValueError:
+                continue
+            for k, v in c.attrs.items():
+                d = attrs.get(k)
+                if d is None or k in TARGET_ATTRS or d["type"].rsplit("/", 1)[-1] not in PATH_TYPES:
+                    continue
+                if not v or "%" in v or re.match(r"^(https?:|data:|//)", v, re.I):
+                    continue
+                rel = v.replace("\\", "/").lstrip("./")
+                if rel.lower() not in files and not (base / rel).is_file():
+                    warn(c, "file:" + rel, f"{k}=\"{v}\": no such file in the project (looked for {rel})")
+
+
+def _check_existing_hosts(db: SchemaDB, base: Path, entries: list[dict[str, Any]], user_controls: dict[str, set[str]],
+                          bundle_targets: set[Path], findings: list[Finding]) -> None:
+    """PARAM warnings for pages of the PROJECT that host a user control this bundle replaces: a parameter they
+    set that the new user control no longer declares would silently stop working (review A-F8)."""
+    replaced = {e["rel"].lower(): user_controls.get(e["rel"].lower(), set())
+                for e in entries if e["ext"] == ".usercontrol" and (base / e["rel"]).is_file()}
+    if not replaced:
+        return
+    shown = {e["rel"].lower(): Path(e["rel"]).name for e in entries}       # file names as the bundle writes them
+    for f in iter_files(base):
+        if f.resolve() in bundle_targets:
+            continue
+        for c in parse_file(f).controls():
+            if c.type not in PARAM_HOSTS:
+                continue
+            target = (c.attrs.get("data-tchmi-target-user-control") or "").replace("\\", "/").lstrip("./").lower()
+            hit = next((k for k in replaced if target and (k == target or k.endswith("/" + target))), None)
+            if hit is None:
+                continue
+            own = db.attributes(c.type) if db.has_control(c.type) else {}
+            set_here = [k for k in c.attrs if k.startswith("data-tchmi-") and k not in own] + \
+                       [s.target for s in c.scripts if s.target and s.target not in own]
+            gone = sorted(set(set_here) - replaced[hit])
+            if gone:
+                findings.append(Finding("WARN", "PARAM", f.relative_to(base).as_posix(), c.line, c.label,
+                                        f"sets {', '.join(gone)}, which the new {shown[hit]} of this bundle does not declare "
+                                        f"(it declares: {', '.join(sorted(replaced[hit])) or 'none'}); update this page as well"))
+
+
 def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[str], db: SchemaDB, loc: dict[str, dict[str, str]],
                   code: list[dict[str, Any]], theme: Optional[dict[str, Any]], built_pages: list, id_types: dict[str, str],
                   outputs: list[Output], findings: list[Finding], problems: list[str], config_edits: list[dict[str, Any]],
@@ -473,6 +599,7 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
     for e, res in built_pages:
         for k in fm.used_keys(res["text"]):
             used.setdefault(k, set()).add(e["spec"]["file_name"])
+    used = {k: v for k, v in used.items() if not k.startswith("Control::")}      # texts of a control's own package
     if used and existing_texts:
         for k in sorted(used):
             missing = sorted(l for l, t in existing_texts.items() if k not in t)
@@ -484,15 +611,20 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
                                 f"{len(used)} localisation key(s) used, but the project has no language file and the bundle no 'localization'"))
 
     # ---- code-behind
+    fw_events = db.framework_events() or fm.FRAMEWORK_EVENTS       # the framework's own list when it was ingested
     for c in code:
         rel_base = _rel(c["dir"], c["file_name"])
         allowed(base / rel_base)
         for h in c["handlers"]:
-            cid, ev = fm.split_event(h["event"])
+            if h.get("unbalanced"):
+                findings.append(Finding("WARN", "CODE", c["file_name"], 0, h["event"],
+                                        "brackets or quotes in the body do not seem to balance (a coarse check that does not "
+                                        "know regex literals); look at the body before building"))
+            cid, ev = fm.split_event(h["event"], fw_events)
             if cid is None:
-                if ev not in fm.FRAMEWORK_EVENTS:
+                if ev not in fw_events:
                     findings.append(Finding("ERROR", "CODE", c["file_name"], 0, h["event"],
-                                            "an event is 'ControlId.onEvent' or a framework event (" + ", ".join(sorted(fm.FRAMEWORK_EVENTS)) + ")"))
+                                            "an event is 'ControlId.onEvent' or a framework event (" + ", ".join(sorted(fw_events)) + ")"))
                 continue
             if cid not in id_types:
                 findings.append(Finding("WARN", "CODE", c["file_name"], 0, h["event"], f"no control with id '{cid}' in this bundle or the project"))

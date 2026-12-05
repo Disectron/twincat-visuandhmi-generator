@@ -14,12 +14,19 @@ plugin's data folder (~/.claude/plugins/data/<id>/, kept across plugin updates).
 
 Version history
   1.0  2026-12-05  First version.
+  1.1  2026-12-06  Review D-F9: (a) arguments are passed on, so the launcher is also the command line of a
+                   plugin-only install:  python plugin/launch.py schema-ingest <folder>  (before, every argument
+                   was dropped and the server started); (b) an importable but too old mcp / pydantic (found in
+                   the Python's own site-packages) no longer counts as present: the required versions are
+                   installed into the private folder, which comes first on the import path.
 """
 
 from __future__ import annotations
 
 import importlib
+import importlib.metadata
 import os
+import re
 import runpy
 import subprocess
 import sys
@@ -41,12 +48,35 @@ def deps_folder(env: dict[str, str] | None = None) -> Path:
     return base / f"deps-py{sys.version_info[0]}{sys.version_info[1]}"
 
 
+def version_ok(requirement: str, version_of=importlib.metadata.version) -> bool:
+    """'mcp>=1.2.0' against the installed distribution. True when the version cannot be read: the import
+    then decides."""
+    name, _, minimum = requirement.partition(">=")
+    try:
+        have = version_of(name.strip())
+    except Exception:
+        return True
+
+    def key(v: str) -> tuple[int, ...]:
+        return tuple(int(x) for x in re.findall(r"\d+", v)[:4])
+    return key(have) >= key(minimum)
+
+
+def purge(packages: tuple[str, ...]) -> None:
+    """Forget already imported modules of these packages, so the next import reads the newly installed ones."""
+    for name in [m for m in sys.modules if m.split(".")[0] in packages]:
+        del sys.modules[name]
+
+
 def have_dependencies() -> bool:
     try:
         importlib.invalidate_caches()
         import mcp  # noqa: F401
         import pydantic  # noqa: F401
     except ImportError:
+        return False
+    if not all(version_ok(r) for r in REQUIREMENTS):
+        purge(("mcp", "pydantic", "pydantic_core"))
         return False
     return True
 
@@ -80,7 +110,9 @@ def prepare(env: dict[str, str] | None = None, run=subprocess.run) -> Path:
 
 def main() -> None:
     prepare()
-    sys.argv = ["twincat_visu_mcp"]
+    # arguments go on to the command line of the server: none = serve on stdio; "schema-ingest <folder>",
+    # "backups", "restore <run>" ... work the same way as  python -m twincat_visu_mcp <command>
+    sys.argv = ["twincat_visu_mcp", *sys.argv[1:]]
     runpy.run_module("twincat_visu_mcp", run_name="__main__", alter_sys=True)
 
 

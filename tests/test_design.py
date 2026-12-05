@@ -109,9 +109,47 @@ def test_unknown_profile():
 
 def test_user_overrides_change_only_known_keys(env):
     (env["data"]).mkdir(parents=True, exist_ok=True)
-    (env["data"] / "te2000.design.user.json").write_text(json.dumps({"balanced": {"touch_min_px": 44, "invented": 1}, "strict": "broken"}), encoding="utf-8")
-    assert d.load_profile("balanced")["touch_min_px"] == 44 and "invented" not in d.load_profile("balanced")
+    (env["data"] / "te2000.design.user.json").write_text(json.dumps({"balanced": {"touch_min_px": 44}, "strict": "broken"}), encoding="utf-8")
+    prof = d.load_profile("balanced")
+    assert prof["touch_min_px"] == 44 and prof["_overrides"] == ["touch_min_px"]
     assert d.load_profile("strict") == d.PROFILES["strict"] and d.PROFILES["balanced"]["touch_min_px"] == 40
+
+
+@pytest.mark.parametrize("override,fragment", [
+    ({"strict": {"overlap": "warn"}}, 'strict.overlap must be "WARN", "INFO" or null'),       # lower case switched the rule off silently
+    ({"strict": {"overlap": "ERROR"}}, 'strict.overlap must be "WARN", "INFO" or null'),
+    ({"strict": {"touch_min_px": "48px"}}, "strict.touch_min_px must be a number"),
+    ({"strict": {"font_min_px": None}}, "strict.font_min_px must be a number"),
+    ({"strict": {"font_min_px": True}}, "strict.font_min_px must be a number"),
+    ({"strict": {"contrast_min": -1}}, "strict.contrast_min must be a number"),
+    ({"strict": {"invented": 1}}, "'invented' is not a setting of profile 'strict'"),
+])
+def test_user_override_with_a_wrong_value_is_refused_by_name(env, override, fragment):
+    env["data"].mkdir(parents=True, exist_ok=True)
+    (env["data"] / "te2000.design.user.json").write_text(json.dumps(override), encoding="utf-8")
+    with pytest.raises(ValueError) as e:
+        d.load_profile("strict")
+    assert fragment in str(e.value) and "te2000.design.user.json" in str(e.value)
+
+
+def test_user_override_may_switch_a_rule_off_or_to_info(env):
+    env["data"].mkdir(parents=True, exist_ok=True)
+    (env["data"] / "te2000.design.user.json").write_text(json.dumps({"strict": {"overlap": None, "shadow": "INFO"}}), encoding="utf-8")
+    prof = d.load_profile("strict")
+    assert prof["overlap"] is None and prof["shadow"] == "INFO" and prof["_overrides"] == ["overlap", "shadow"]
+
+
+def test_override_file_with_a_byte_order_mark_is_read(env):
+    env["data"].mkdir(parents=True, exist_ok=True)
+    (env["data"] / "te2000.design.user.json").write_bytes(b"\xef\xbb\xbf" + json.dumps({"strict": {"touch_min_px": 50}}).encode("utf-8"))
+    assert d.load_profile("strict")["touch_min_px"] == 50
+
+
+def test_override_file_that_is_not_json_names_the_file(env):
+    env["data"].mkdir(parents=True, exist_ok=True)
+    (env["data"] / "te2000.design.user.json").write_text("{ broken", encoding="utf-8")
+    with pytest.raises(ValueError, match="te2000.design.user.json is not valid JSON"):
+        d.load_profile("strict")
 
 
 def test_panel_px_per_mm():

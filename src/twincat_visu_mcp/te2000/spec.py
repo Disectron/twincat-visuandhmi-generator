@@ -202,7 +202,13 @@ def prefix_ids(spec: dict[str, Any], prefix: str, keep: tuple[str, ...] = (), ro
         if isinstance(v, list):
             return [fix(x, owner, where) for x in v]
         if isinstance(v, dict):
-            return {k: fix(x, owner, where, is_event=(k == "event")) for k, x in v.items()}
+            out_d = {k: fix(x, owner, where, is_event=(k == "event")) for k, x in v.items()}
+            # {"objectType": "ControlApiFunction", "control": "Old", "fn": "open"}: the Designer writes the
+            # control as a plain id (review C-F6 / E-F3: it stayed behind and the button opened nothing)
+            if v.get("objectType") == "ControlApiFunction" and isinstance(v.get("control"), str) and v["control"] in mapping:
+                out_d["control"] = mapping[v["control"]]
+                check[:] = [c for c in check if not (c["control"] == owner and c["text"] == v["control"])]
+            return out_d
         return v
 
     def control(c: dict[str, Any]) -> None:
