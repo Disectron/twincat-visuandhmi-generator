@@ -71,7 +71,8 @@ def test_plugin_mcp_server_starts_the_launcher():
     assert name == "twincat-visu"
     assert srv["command"] == "${user_config.python}"
     assert srv["args"] == ["${CLAUDE_PLUGIN_ROOT}/plugin/launch.py"]
-    assert set(srv["env"]) == {"TWINCAT_VISU_DATA", "TWINCAT_VISU_ROOTS", "TWINCAT_VISU_EXAMPLES", "TWINCAT_VISU_DEPS"}
+    assert set(srv["env"]) == {"TWINCAT_VISU_DATA", "TWINCAT_VISU_EXAMPLES", "TWINCAT_VISU_DEPS"}
+    assert "TWINCAT_VISU_ROOTS" not in srv["env"]          # no folder restriction in the plugin (Ryan, 2026-12-06)
     assert (REPO / "plugin" / "launch.py").is_file()
 
 
@@ -94,7 +95,7 @@ def test_env_names_match_config_module():
     from twincat_visu_mcp import config
     from twincat_visu_mcp.te2000 import examples
     env = PLUGIN["mcpServers"]["twincat-visu"]["env"]
-    assert config.ENV_DATA in env and config.ENV_ROOTS in env and examples.ENV_EXAMPLES in env
+    assert config.ENV_DATA in env and examples.ENV_EXAMPLES in env and config.ENV_ROOTS not in env
 
 
 def test_component_paths_exist_and_are_relative():

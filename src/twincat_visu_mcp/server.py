@@ -34,6 +34,7 @@ Version history
                    they know; tf1800_member_map, tf1800_probe_sheet, tf1800_probe_check added.
        2026-12-05  te2000_apply_bundle takes localization, code_behind, theme and controls (formats.py);
                    te2000_house_theme returns the house palette as a theme section.
+       2026-12-06  No folder restriction unless TWINCAT_VISU_ROOTS is set (config.py 1.1).
 """
 
 from __future__ import annotations
@@ -193,7 +194,7 @@ def te2000_type_get(params: TypeIn) -> str:
 # ----------------------------------------------------------------------------------------------- project
 
 class ScanIn(_In):
-    root: str = Field(..., description="TE2000 project folder (inside TWINCAT_VISU_ROOTS).")
+    root: str = Field(..., description="TE2000 project folder.")
     include_ids: bool = Field(False, description="Also return the full list of control ids (can be long).")
 
 
@@ -227,7 +228,7 @@ def te2000_scan_project(params: ScanIn) -> str:
 
 class LintIn(_In):
     paths: list[str] = Field(..., min_length=1, max_length=200,
-                             description="Files or folders (inside TWINCAT_VISU_ROOTS). Folders are searched for .view/.content/.usercontrol/.partial; Server/ is skipped.")
+                             description="Files or folders. Folders are searched for .view/.content/.usercontrol/.partial; Server/ is skipped.")
     expected_width: Optional[int] = Field(None, ge=1, le=20000, description="Pixel width of the region .content pages are shown in (optional size check).")
     expected_height: Optional[int] = Field(None, ge=1, le=20000, description="Pixel height of that region.")
     min_level: Literal["ERROR", "WARN", "INFO"] = Field("WARN", description="Lowest severity to list.")
@@ -304,7 +305,7 @@ def _spec_dict(spec: PageSpec) -> dict[str, Any]:
 
 
 class BuildIn(_In):
-    project_root: str = Field(..., description="TE2000 project folder (inside TWINCAT_VISU_ROOTS).")
+    project_root: str = Field(..., description="TE2000 project folder.")
     relative_dir: str = Field("", description="Sub-folder of the project to write into, where the project keeps its pages (see te2000_scan_project).")
     spec: PageSpec
     expected_width: Optional[int] = Field(None, ge=1, le=20000, description="Pixel width of the region this .content is shown in (optional size check).")
@@ -374,7 +375,7 @@ def te2000_build_page(params: BuildIn) -> str:
 
 
 class ManIn(_In):
-    paths: list[str] = Field(..., min_length=1, max_length=200, description="Files or folders inside TWINCAT_VISU_ROOTS.")
+    paths: list[str] = Field(..., min_length=1, max_length=200, description="Files or folders.")
 
 
 @mcp.tool(name="te2000_binding_manifest", annotations=_ann("Binding manifest"))
@@ -408,7 +409,7 @@ class Bundle(BaseModel):
 
 
 class ApplyIn(_In):
-    project_root: str = Field(..., description="TE2000 project folder (inside TWINCAT_VISU_ROOTS).")
+    project_root: str = Field(..., description="TE2000 project folder.")
     bundle: Bundle
     write: bool = Field(False, description="False = plan only (default): shows every file and finding, writes nothing. True = write all files.")
     overwrite: bool = Field(False, description="Allow replacing existing files. A .bak copy of each is kept.")
@@ -681,7 +682,7 @@ def te2000_pattern_save(params: PatSaveIn) -> str:
 # ------------------------------------------------------------------------------------------------ design
 
 class DesignIn(_In):
-    paths: list[str] = Field(..., min_length=1, max_length=200, description="Files or folders inside TWINCAT_VISU_ROOTS.")
+    paths: list[str] = Field(..., min_length=1, max_length=200, description="Files or folders.")
     profile: Literal["strict", "balanced", "showcase"] = Field("balanced", description="strict = plain operator screens; balanced = modern but disciplined; showcase = demo screens, only hard readability limits.")
     page_width: Optional[int] = Field(None, ge=1, le=20000, description="Pixel width of the area the pages are shown in. Lets sizes in % and by anchors be checked.")
     page_height: Optional[int] = Field(None, ge=1, le=20000)
@@ -723,7 +724,7 @@ def te2000_design_check(params: DesignIn) -> str:
 # ------------------------------------------------------------------------------------------------ tf1800
 
 class VisScanIn(_In):
-    paths: list[str] = Field(..., min_length=1, max_length=100, description="Files or folders inside TWINCAT_VISU_ROOTS; folders are searched for .TcVIS.")
+    paths: list[str] = Field(..., min_length=1, max_length=100, description="Files or folders; folders are searched for .TcVIS.")
     include_members: bool = Field(False, description="Also return every element's raw (member id, value) pairs. Long.")
     max_files: int = Field(40, ge=1, le=400)
 
@@ -760,7 +761,7 @@ def tf1800_scan_files(params: VisScanIn) -> str:
 
 
 class VisFindIn(_In):
-    paths: list[str] = Field(default_factory=list, max_length=100, description="Files or folders inside TWINCAT_VISU_ROOTS. Empty = the folders of TWINCAT_VISU_EXAMPLES.")
+    paths: list[str] = Field(default_factory=list, max_length=100, description="Files or folders. Empty = the folders of TWINCAT_VISU_EXAMPLES.")
     element_type: str = Field("", max_length=80, description="Part of the element type or name: 'Button', 'Lamp', 'Textfield'.")
     text: str = Field("", max_length=120, description="Text or variable name the element holds.")
     limit: int = Field(30, ge=1, le=200)
@@ -781,7 +782,7 @@ def tf1800_find_elements(params: VisFindIn) -> str:
 
 
 class VisDiffIn(_In):
-    first: str = Field(..., description=".TcVIS file before the change (inside TWINCAT_VISU_ROOTS).")
+    first: str = Field(..., description=".TcVIS file before the change.")
     second: str = Field(..., description=".TcVIS file after the change.")
 
 
@@ -858,7 +859,7 @@ def tf1800_probe_sheet(params: SheetIn) -> str:
 
 
 class ProbeIn(_In):
-    file: str = Field(..., description="The saved probe .TcVIS (inside TWINCAT_VISU_ROOTS).")
+    file: str = Field(..., description="The saved probe .TcVIS.")
     sheet: str = Field(..., max_length=40, description="Sheet the values were typed from.")
     identifier: str = Field("", max_length=60, description="Element to read (e.g. GenElemInst_1). Empty = the only element of the sheet's type.")
 
