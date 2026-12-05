@@ -156,7 +156,9 @@ def test_find_by_control_type_short_and_full(lib):
 
 
 def test_find_falls_back_to_part_of_the_type_name(lib):
-    r = lib.find(control="gauge")
+    # "gauge" is the short type name of My.Custom.Gauge, an exact match; only a part of the full name is fuzzy
+    assert lib.find(control="gauge")["type_matched_by_part_of_name"] is False
+    r = lib.find(control="custom.gau")
     assert ids(r) == ["Custom1"] and r["type_matched_by_part_of_name"] is True
     assert lib.find(control="TcHmiButton")["type_matched_by_part_of_name"] is False
 

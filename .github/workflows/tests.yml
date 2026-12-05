@@ -18,6 +18,8 @@
 #                    within 45 s, the JavaScript job included, which points at the shared first step. git clone
 #                    takes the object format from the server. core.autocrlf off: files are compared byte for byte.
 #   1.3  2026-12-06  Python 3.11 only, the version on Ryan's PC (was 3.10, 3.12, 3.13).
+#   1.4  2026-12-06  Gate patterns *formats.py, *launch.py: coverage records launch.py relative to its source
+#                    folder ("launch.py"), which "*plugin/launch.py" would not match.
 
 name: tests (windows)
 
@@ -79,7 +81,7 @@ jobs:
 
       - name: "[5/6] coverage gate: te2000/formats.py and plugin/launch.py must be 100 %"
         run: |
-          python -m coverage report --include="*te2000/formats.py,*te2000\formats.py,*plugin/launch.py,*plugin\launch.py" --show-missing --fail-under=100
+          python -m coverage report --include="*formats.py,*launch.py" --show-missing --fail-under=100
 
       - name: "[6/6] keep the results"
         if: always()

@@ -217,7 +217,7 @@ def test_code_behind_text_javascript_has_no_types():
 
 def test_find_property(db):
     full, a = fm.find_property(db, "BackgroundColor")
-    assert a["name"] == "data-tchmi-background-color" and full in db.controls
+    assert a["propertyName"] == "BackgroundColor" and a["type"].endswith("/Color") and full in db.controls
     assert fm.find_property(db, "NoSuchProperty") is None
 
 

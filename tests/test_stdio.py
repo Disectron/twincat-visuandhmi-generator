@@ -311,7 +311,8 @@ def test_tf1800_tools(env):
     assert json.loads(text(find))["total"] == 2
     assert failed(find_nowhere) and "TWINCAT_VISU_EXAMPLES" in text(find_nowhere)
     assert json.loads(text(diff))["changed"] == [{"identifier": "GenElemInst_1", "type": "VisuFbElemButton",
-                                                  "members": [{"member_id": 7, "before": "100", "after": "110"}]}]
+                                                  "members": [{"member_id": 7, "before": "100", "after": "110",
+                                                                   "name": None, "role": None, "evidence": None}]}]
     assert failed(outside) and "outside the allowed folders" in text(outside)
 
 

@@ -70,7 +70,7 @@ def test_luminance_end_points_and_known_value():
 
 @pytest.mark.parametrize("a,b,want", [
     ("#000000", "#ffffff", 21.0), ("#ffffff", "#000000", 21.0), ("#ffffff", "#ffffff", 1.0), ("#777777", "#ffffff", 4.48),
-    ("#767676", "#ffffff", 4.54), ("#ff0000", "#ffffff", 4.0), ("#0000ff", "#ffffff", 8.59), ("#e6e6e6", "#1c1e22", 13.3),
+    ("#767676", "#ffffff", 4.54), ("#ff0000", "#ffffff", 4.0), ("#0000ff", "#ffffff", 8.59), ("#e6e6e6", "#1c1e22", 13.37),
 ])
 def test_contrast_known_pairs(a, b, want):
     assert abs(d.contrast(d.parse_color(a), d.parse_color(b)) - want) < 0.06
