@@ -247,7 +247,7 @@ from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js i
 been run on the reference PC yet.
 
 **GitHub Actions** (`.github/workflows/tests.yml`, Windows runners only): every push and pull request runs the
-Python tests on 3.10, 3.12 and 3.13 with line and branch coverage, and the 3D control's JavaScript tests on
+Python tests on 3.11 (the version on the reference PC) with line and branch coverage, and the 3D control's JavaScript tests on
 Node.js 20. `te2000/formats.py` and `plugin/launch.py` must be covered 100 %, lines and branches; a third job checks the
 marketplace and plugin files with `claude plugin validate`; the rest of the package is reported,
 not gated. The tests against Beckhoff's real packages are skipped there (the packages are not on GitHub). During development, single functions were called by hand to check expected

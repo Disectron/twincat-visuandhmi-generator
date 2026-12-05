@@ -106,5 +106,5 @@ images, fonts, `.partial`.
 
 0, then T2 (only Ryan can do it, and it unblocks the whole TF1800 track), the E1-E4 Designer proofs, C1, T3, T4, C2-C4, the rest.
 
-CI: `.github/workflows/tests.yml` runs the unit tests on GitHub's Windows runners (Python 3.10, 3.12, 3.13) and
+CI: `.github/workflows/tests.yml` runs the unit tests on GitHub's Windows runners (Python 3.11, the version on Ryan's PC) and
 the 3D control's JavaScript tests; `te2000/formats.py` must be covered 100 % (lines and branches).

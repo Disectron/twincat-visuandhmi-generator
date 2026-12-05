@@ -17,6 +17,7 @@
 #                    ("mismatched algorithms: client sha1; server sha256"). All five jobs of the first run failed
 #                    within 45 s, the JavaScript job included, which points at the shared first step. git clone
 #                    takes the object format from the server. core.autocrlf off: files are compared byte for byte.
+#   1.3  2026-12-06  Python 3.11 only, the version on Ryan's PC (was 3.10, 3.12, 3.13).
 
 name: tests (windows)
 
@@ -40,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.10", "3.12", "3.13"]
+        python: ["3.11"]   # the Python on Ryan's PC (C:\easytime\Python)
     defaults:
       run:
         shell: pwsh
