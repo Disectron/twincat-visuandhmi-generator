@@ -193,6 +193,23 @@ Branch `fix/e2e-2026-12-06` after the merge of `ci/local-full-run` (tree identic
 - Stage 5 (497 JavaScript tests), stage 6 (6a 4 s; 6b installs in 63 s and answers; pywin32 evidence as in
   the third run) and stage 7 (engine proof into a copy, 0 lint errors, 0 design warnings) pass.
 
+### Fifth local run: 0.5.2, RESULT: PASS (2026-12-06 14:39)
+
+Branch `fix/e2e-2026-12-06` at the commit with `run-local-ci.ps1` 1.2 (pytest in
+`%TEMP%\twincat-visu-pytest\<time>-<name>`); all seven stages pass:
+- Stage 3: 1,998 passed, 0 failed, 0 skipped; pytest ends with exit code 0. formats.py and launch.py 100 %
+  (whole package 91 % lines; server.py 55 %: test_stdio.py runs the tools in a server child process,
+  `python -m twincat_visu_mcp`, and coverage does not follow child processes, so `__main__.py` reads 0 %).
+  Sweep of the pinned packages: no offender.
+- Stage 4: 100 of 100 against TcHmiProject6's packages; sweep: no offender, the same notes as before.
+- Stage 5: 497 JavaScript tests. Stage 6: 6a answers in 3 s; 6b installs into an empty dependency folder and
+  answers after 58 s, second start 2.4 s, pywin32 evidence unchanged. Stage 7: engine proof into a copy,
+  0 lint errors, 0 design warnings.
+- The --basetemp change removed the failure of the fourth run; the cause of that "Access is denied" is still
+  not known, and nothing else changed between the two runs.
+- Open: the Designer step (Ryan), the first-start install time against Claude Code's start timeout (58-63 s
+  measured), Function actions not checked against function descriptions.
+
 ### End-to-end test through Claude Code (server 0.5.1, 2026-12-06)
 
 `tools/mcp-e2e-test.md`: Claude Code called every tool, resource and human-only command against a second server
