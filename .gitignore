@@ -10,3 +10,7 @@ _examples/
 *.bak
 .deps-plugin/
 .test-packages/
+local-ci/
+_proof/
+.coverage
+coverage.xml

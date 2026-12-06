@@ -10,12 +10,14 @@
                           e.g. a Python that ships inside another application). Nothing is installed into
                           the Python itself in either case.
   Step 3  unit tests (synthetic packages + Beckhoff's reference pages)
-  Step 4  tests against Beckhoff's real packages: the -Packages folder, or else Framework 14.3.500 and
-          Controls 14.4.64 fetched from nuget.org into .test-packages (tools\fetch_test_packages.py, once)
+  Step 4  tests against Beckhoff's real packages (test_real_packages.py and the package sweep
+          test_package_sweep.py): the -Packages folder, or else Framework 14.3.500 and Controls 14.4.64 fetched
+          from nuget.org into .test-packages (tools\fetch_test_packages.py, once)
   Step 5  unit tests of the 3D control (JavaScript). They need Node.js 18 or newer; without it the step
           FAILS and names the browser alternative (controls\run-3d-tests.cmd).
   No step is skipped: a test that cannot run is a failure (tests\conftest.py turns a skipped test into one).
   A full log is written to test-results.txt (send it back when something fails).
+  The full local CI run (your project's packages, plugin first start, engine proof) is run-local-ci.cmd.
 
 .PARAMETER Packages
   Folder that holds the Beckhoff.TwinCAT.HMI.Framework.* and Beckhoff.TwinCAT.HMI.Controls.* package folders,
@@ -39,6 +41,8 @@
     1.3  2026-12-06  No skipped steps (Ryan): step 4 fetches the packages when none are given, step 5 fails
                      without Node.js, a wrong -Packages path fails. The exit code is 1 for any failure (the
                      largest exit code was used, which is 0 when a step ends with a negative code).
+    1.4  2026-12-06  The package sweep (tests\test_package_sweep.py) needs the packages: step 3 leaves it out,
+                     step 4 runs it with test_real_packages.py.
 #>
 param([string]$Packages = $env:TWINCAT_VISU_PACKAGES)
 
@@ -90,7 +94,7 @@ if (Test-Path $venvPy) {
 Done "using $mode"
 
 Step 3 "Unit tests"
-& $runPy -m pytest tests --ignore=tests\test_real_packages.py -q --tb=short -p no:cacheprovider 2>&1 | Tee-Object -FilePath $log -Append
+& $runPy -m pytest tests --ignore=tests\test_real_packages.py --ignore=tests\test_package_sweep.py -q --tb=short -p no:cacheprovider 2>&1 | Tee-Object -FilePath $log -Append
 $unit = $LASTEXITCODE
 if ($unit -eq 0) { Done "all unit tests passed" } else { Fail "unit tests failed (exit code $unit)" }
 
@@ -108,7 +112,7 @@ if ($Packages -and -not (Test-Path $Packages)) {
 if ($real -eq 0) {
     $env:TWINCAT_VISU_PACKAGES = $Packages
     Write-Host "      packages: $Packages"
-    & $runPy -m pytest tests\test_real_packages.py -q --tb=short -p no:cacheprovider 2>&1 | Tee-Object -FilePath $log -Append
+    & $runPy -m pytest tests\test_real_packages.py tests\test_package_sweep.py -q --tb=short -p no:cacheprovider 2>&1 | Tee-Object -FilePath $log -Append
     $real = $LASTEXITCODE
     if ($real -eq 0) { Done "real-package tests passed" } else { Fail "real-package tests failed (exit code $real)" }
 }
