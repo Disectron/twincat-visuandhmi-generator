@@ -261,8 +261,8 @@ from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js i
 **State of the tests in 0.5.0:** 1,925 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
 (Windows, Python 3.11) with every push. **No test may be skipped:** `tests/conftest.py` reports a skipped test as
 failed, and the workflow checks the result file once more. The tests against Beckhoff's real packages run there
-too: `tools/fetch-test-packages.ps1` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
-versions, SHA-512 checked; nothing from Beckhoff is kept in the repository). `run-tests.cmd` does the same on
+too: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
+versions, every file of each package checked; nothing from Beckhoff is kept in the repository). `run-tests.cmd` does the same on
 the PC when no `-Packages` folder is given, and fails when Node.js is missing instead of skipping the 3D
 control tests.
 

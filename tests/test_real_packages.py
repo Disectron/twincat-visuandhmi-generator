@@ -1,6 +1,6 @@
 """Checks against Beckhoff's real packages. TWINCAT_VISU_PACKAGES must point at the folder that holds
 Beckhoff.TwinCAT.HMI.Framework.* and Beckhoff.TwinCAT.HMI.Controls.*: run-tests.ps1 and the GitHub workflow
-fetch Framework 14.3.500 and Controls 14.4.64 from nuget.org with tools/fetch-test-packages.ps1. Without it
+fetch Framework 14.3.500 and Controls 14.4.64 from nuget.org with tools/fetch_test_packages.py. Without it
 every test here FAILS (no test may be skipped); before 2026-12-06 they were skipped, also on GitHub.
 
 Version history
@@ -25,8 +25,8 @@ def _packages_are_given():
     less helpful message."""
     if not PKG or not Path(PKG).is_dir():
         pytest.fail(f"TWINCAT_VISU_PACKAGES is {'not set' if not PKG else repr(PKG) + ', not a folder'}. Run the tests with "
-                    "run-tests.cmd (it fetches the packages), or: powershell -File tools\\fetch-test-packages.ps1 -Destination "
-                    ".test-packages, then set TWINCAT_VISU_PACKAGES to that folder", pytrace=False)
+                    "run-tests.cmd (it fetches the packages), or: python tools/fetch_test_packages.py .test-packages, then set "
+                    "TWINCAT_VISU_PACKAGES to that folder", pytrace=False)
 
 
 BTN = "TcHmi.Controls.Beckhoff.TcHmiButton"

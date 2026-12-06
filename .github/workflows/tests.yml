@@ -7,7 +7,7 @@
 #
 # No test may be skipped: tests/conftest.py turns a skip into a failure, and step 6 checks the result file
 # once more. The tests against Beckhoff's real packages run here too: step 3 fetches the two packages from
-# nuget.org (tools/fetch-test-packages.ps1, pinned versions and SHA-512) and points TWINCAT_VISU_PACKAGES at
+# nuget.org (tools/fetch_test_packages.py, pinned versions and content) and points TWINCAT_VISU_PACKAGES at
 # them.
 #
 # Version history
@@ -24,6 +24,9 @@
 #                    folder ("launch.py"), which "*plugin/launch.py" would not match.
 #   1.5  2026-12-06  No skipped tests (Ryan): Beckhoff's packages are fetched from nuget.org so the 83 real-package
 #                    tests run on every push, and a step fails the job when the result file holds a skipped test.
+#   1.6  2026-12-06  Packages fetched by tools/fetch_test_packages.py, which checks their content: the PowerShell
+#                    fetcher of 1.5 compared the SHA-512 of the whole file and refused nuget.org's copy, which
+#                    carries nuget.org's repository signature (the first run stopped in step 3).
 
 name: tests (windows)
 
@@ -73,12 +76,12 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
 
-      - name: "[3/8] fetch Beckhoff's packages from nuget.org for the real-package tests (pinned, SHA-512 checked)"
+      - name: "[3/8] fetch Beckhoff's packages from nuget.org for the real-package tests (pinned versions and content)"
         run: |
-          $ErrorActionPreference = "Stop"
-          $folder = & ./tools/fetch-test-packages.ps1 -Destination (Join-Path $env:RUNNER_TEMP "beckhoff-packages") | Select-Object -Last 1
-          "TWINCAT_VISU_PACKAGES=$folder" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Get-ChildItem $folder | ForEach-Object { "      $($_.Name)" }
+          $dest = Join-Path $env:RUNNER_TEMP "beckhoff-packages"
+          python tools/fetch_test_packages.py $dest | Tee-Object -FilePath fetch-log.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "TWINCAT_VISU_PACKAGES=$dest" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: "[4/8] install the package and the test tools"
         run: |
@@ -117,6 +120,7 @@ jobs:
           path: |
             test-results.xml
             coverage.xml
+            fetch-log.txt
           if-no-files-found: warn
 
   scene3d:

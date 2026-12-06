@@ -3,7 +3,7 @@
 The unit tests never depend on Beckhoff's real packages: `mini_packages` writes a small synthetic package
 tree (same file layout and JSON keys as the real one) and `db` ingests it. Tests that use the real packages
 are in test_real_packages.py; they need TWINCAT_VISU_PACKAGES (run-tests.ps1 and the GitHub workflow fetch the
-packages with tools/fetch-test-packages.ps1) and FAIL without it.
+packages with tools/fetch_test_packages.py) and FAIL without it.
 
 No test may be skipped (Ryan, 2026-12-06): a skipped test reads as "fine" in a summary although it proved
 nothing. pytest_runtest_makereport below turns every skip into a failure that names the reason.

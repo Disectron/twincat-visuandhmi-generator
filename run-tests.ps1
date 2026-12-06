@@ -11,7 +11,7 @@
                           the Python itself in either case.
   Step 3  unit tests (synthetic packages + Beckhoff's reference pages)
   Step 4  tests against Beckhoff's real packages: the -Packages folder, or else Framework 14.3.500 and
-          Controls 14.4.64 fetched from nuget.org into .test-packages (tools\fetch-test-packages.ps1, once)
+          Controls 14.4.64 fetched from nuget.org into .test-packages (tools\fetch_test_packages.py, once)
   Step 5  unit tests of the 3D control (JavaScript). They need Node.js 18 or newer; without it the step
           FAILS and names the browser alternative (controls\run-3d-tests.cmd).
   No step is skipped: a test that cannot run is a failure (tests\conftest.py turns a skipped test into one).
@@ -101,13 +101,9 @@ if ($Packages -and -not (Test-Path $Packages)) {
     $real = 1
 } elseif (-not $Packages) {
     Write-Host "      no -Packages folder given: fetching Framework 14.3.500 and Controls 14.4.64 from nuget.org (first run only) ..."
-    try {
-        $Packages = & (Join-Path $root "tools\fetch-test-packages.ps1") -Destination (Join-Path $root ".test-packages") | Select-Object -Last 1
-    } catch {
-        Fail "could not fetch the packages: $_"
-        "fetch-test-packages failed: $_" | Out-File -FilePath $log -Append
-        $real = 1
-    }
+    $Packages = Join-Path $root ".test-packages"
+    & $runPy (Join-Path $root "tools\fetch_test_packages.py") $Packages 2>&1 | Tee-Object -FilePath $log -Append
+    if ($LASTEXITCODE -ne 0) { Fail "could not fetch the packages (see the lines above)"; $real = 1 }
 }
 if ($real -eq 0) {
     $env:TWINCAT_VISU_PACKAGES = $Packages

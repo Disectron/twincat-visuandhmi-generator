@@ -95,11 +95,21 @@ batch 3 code, and corrected:
 ### No skipped tests (Ryan, 2026-12-06)
 
 - `tests/conftest.py` reports every skipped test as failed.
-- The 83 real-package tests run on GitHub: `tools/fetch-test-packages.ps1` fetches Framework 14.3.500 and
-  Controls 14.4.64 from nuget.org (pinned versions, SHA-512 checked) and the workflow points
+- The 83 real-package tests run on GitHub: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and
+  Controls 14.4.64 from nuget.org (pinned versions and content) and the workflow points
   TWINCAT_VISU_PACKAGES at them. Every value these tests assert was measured here first with the same two
   packages: all hold.
 - The workflow fails when its result file holds a skipped test (second guard).
 - `run-tests.ps1` fetches the same packages when no `-Packages` folder is given, fails when Node.js is missing
   instead of skipping the 3D control tests, and returns 1 for any failure.
+
+### Second run: failed in step 3 (2026-12-06)
+
+The job stopped after about 10 seconds, in the package download. The PowerShell fetcher compared the SHA-512 of
+the whole .nupkg with the reference copy. That copy carries only Beckhoff's author signature; nuget.org adds its
+own repository signature to every package, so its file differs although the content is the same. Replaced by
+`tools/fetch_test_packages.py`: it hashes every entry of the package except the signature file (those entries
+are covered by Beckhoff's signature and cannot change). Checked here: a copy with another signature and another
+compression gives the same digest, one changed Description.json does not, and the unpacked folder gives the same
+values for every real-package test as the reference folder.
 
