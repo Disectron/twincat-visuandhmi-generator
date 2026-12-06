@@ -77,6 +77,9 @@ Version history
                    an existing project (pages, navigation, user controls with parameters, languages, themes, code,
                    bound symbols, ids), each section on its own if asked. te2000_schema_search finds the functions
                    of the packages, with the parameters a Function action passes.
+  0.6.1  2026-12-06  A folder with several project files below it means the one its .sln lists (project.py 2.8):
+                   te2000_scan_project, te2000_project_context and te2000_apply_bundle accept TcHmiProject6's
+                   solution folder despite its two backup copies of the project.
 """
 
 from __future__ import annotations

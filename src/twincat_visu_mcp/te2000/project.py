@@ -29,6 +29,11 @@ Version history
   2.6  2026-12-06  choose_project_file(param=...): the refusal names the parameter of the tool that was called.
                    te2000_scan_project's parameter is 'root', and its refusal asked for 'project_root' (second
                    end-to-end test, note 8).
+  2.8  2026-12-06  choose_project_file(): a folder with several project files below it means the one a .sln in the
+                   folder lists, when it lists exactly one of them (sln_projects(), moved here from
+                   tools/engine_proof.py). TcHmiProject6's solution folder holds two backup copies of the project
+                   (TcHmiProject6_backup_2026-12-05, tools/hmi-library/backup_before_register): the context command,
+                   te2000_scan_project and the engine refused it with "holds 3 projects".
   2.7  2026-12-06  Engine stability S4: scan_project() reads the project's code-behind files (.ts, or .js without a
                    .ts of the same name) and checks every control they name - EventProvider.register('id.onEvent')
                    and Controls.get('id') - against the ids of the project's pages ("code_behind", and a note per
@@ -48,6 +53,14 @@ from .lint import SKIP_DIRS
 from .page import EXT, parse_file
 
 PROJECT_EXT = (".hmiproj", ".tchmiproj")
+SLN_PROJECT = re.compile(r'^Project\("\{[^}]*\}"\)\s*=\s*"[^"]*"\s*,\s*"([^"]+)"', re.M)
+
+
+def sln_projects(sln: Path, extensions: tuple[str, ...] = PROJECT_EXT) -> list[str]:
+    """Paths (relative to the solution folder, with /) of the projects with these extensions that the .sln lists.
+    Raises OSError when the file cannot be read."""
+    text = sln.read_text(encoding="utf-8-sig", errors="replace")
+    return [m.replace("\\", "/") for m in SLN_PROJECT.findall(text) if m.lower().endswith(extensions)]
 FRAMEWORK_PROJECT_EXT = (".hmiextproj",)
 REGION = "TcHmi.Controls.System.TcHmiRegion"
 
@@ -189,6 +202,8 @@ def choose_project_file(root: Path, candidates: list[Path], param: str = "projec
 
       a project file directly in `root`       -> that one (deeper ones are ignored, with a note)
       none in root, exactly one below it      -> that one; the note names its folder (the HMI project folder)
+      none in root, several below it, and a .sln in root lists exactly one of them
+                                              -> that one (the others are backup copies or other solutions)
       none in root, several below it          -> ValueError listing them: the caller must name one project
       none at all                             -> (None, None)
     Two project files in the same folder are refused as well: nothing says which is meant."""
@@ -203,6 +218,17 @@ def choose_project_file(root: Path, candidates: list[Path], param: str = "projec
     if len(candidates) == 1:
         return candidates[0], f"project folder: {candidates[0].parent.relative_to(root).as_posix()} (the folder given holds no project file itself)"
     if len(candidates) > 1:
+        by_path = {p.resolve(): p for p in candidates}
+        for sln in sorted(root.glob("*.sln")):
+            try:
+                listed = [by_path[(root / rel).resolve()] for rel in sln_projects(sln) if (root / rel).resolve() in by_path]
+            except OSError:
+                continue
+            if len(listed) == 1:
+                others = [p.relative_to(root).as_posix() for p in candidates if p is not listed[0]]
+                return listed[0], (f"project folder: {listed[0].parent.relative_to(root).as_posix()} (the HMI project {sln.name} lists; "
+                                   f"{len(others)} more project file(s) below the folder are not in it: {', '.join(others[:4])}"
+                                   + (" ..." if len(others) > 4 else "") + ")")
         raise ValueError(f"'{root}' holds {len(candidates)} projects: " + ", ".join(p.relative_to(root).as_posix() for p in candidates[:8])
                          + (" ..." if len(candidates) > 8 else "") + f". Give the folder of ONE project as {param}.")
     return None, None

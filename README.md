@@ -272,7 +272,7 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.6.0:** 2,090 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
+**State of the tests in 0.6.1:** 2,106 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
 (Windows, Python 3.11) with every push. **No test may be skipped:** `tests/conftest.py` reports a skipped test as
 failed, and the workflow checks the result file once more. The tests against Beckhoff's real packages run there
 too: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
@@ -357,6 +357,19 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 ## Version history
 
+* 0.6.1 (2026-12-06) Release gate: the Designer check verified, tested and scored; R1 scored on the real project
+  (9/9). R1 through an agent is on the Pending list (ROADMAP, P1).
+  * A folder with several project files below it means the one its `.sln` lists, when it lists exactly one:
+    TcHmiProject6's solution folder holds two backup copies of the project, and `context`,
+    `te2000_scan_project` and the engine refused it with "holds 3 projects".
+  * `tools/engine_proof.py` 1.2 (stage 7 of `run-local-ci.cmd`): step 7 scores `te2000_project_context` on the
+    copy of the real project after the bundle is written (R1 SCORE, 9 checks); step 8 checks that every
+    `$schema` of the files written resolves (S2) and leaves `.twincat-visu-proof.json` in the copy.
+  * `tools/designer_check.py <proof copy>`: after TcXaeShell opened, built and ran the copy, it checks the files
+    (A1-A5: what TcXaeShell rewrote, the build's JavaScript, the page lists, the schema references) and asks
+    the seven points only a person sees (M1-M7); one point each, PASS only at 12/12; writes designer-check.md
+    and .json.
+  * End-to-end prompt 1.3: B1 takes its page size from the context; report item 8 scores R1 (8 points).
 * 0.6.0 (2026-12-06) Roadmap R1: the project context.
   * `te2000_project_context` (and `context <folder>` on the command line): one call gives what an agent needs
     before it builds for an existing project - project file, versions and whether the ingested schema matches,
