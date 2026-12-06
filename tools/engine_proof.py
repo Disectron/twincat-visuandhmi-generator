@@ -41,6 +41,9 @@ Version history
   1.3  2026-12-06  Designer check M3: the theme check of step 7 asks that the bundle's classes are in the project's
                    active theme and that the active theme did not change (1.2 asked that the bundle's theme was the
                    active one, which scored the cause of the failure as a pass).
+                   Copy: a file in .engineering_servers that another program holds open is left out and named
+                   (Ryan's run with TcXaeShell open: TcHmiSrv.lock, "Permission denied", and 1.2 stopped with the
+                   OneDrive hint). A file held open anywhere else stops the copy with what to close.
 """
 
 from __future__ import annotations
@@ -56,6 +59,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LEAVE_OUT = {".vs", "bin", "obj", "_Boot", "_CompileInfo", ".git"}
+SERVER_STATE = ".engineering_servers"     # the HMI engineering server's working folder: TcXaeShell's running server
+                                          # holds some of its files open (TcHmiSrv.lock)
 CHECKLIST = """\
 Open {sln} in TcXaeShell (a second TcXaeShell window is fine), then:
   1. The project opens without a reload or error prompt; the new files are in the Solution Explorer.
@@ -187,15 +192,23 @@ def sln_projects(sln: Path, extensions: tuple[str, ...]) -> list[str]:
     return listed(sln, extensions)
 
 
-def copy_tree(src: Path, dest: Path) -> int:
-    """Copy src into dest without build output. Prints a line every 500 files. Returns the number of files."""
+def copy_tree(src: Path, dest: Path, held: list[str] | None = None) -> int:
+    """Copy src into dest without build output. Prints a line every 500 files. Returns the number of files.
+    A file in .engineering_servers that another program holds open (the engineering server TcXaeShell runs for
+    the project: TcHmiSrv.lock) is left out and its path added to held; anywhere else the error is raised."""
     n = 0
     for dirpath, dirnames, filenames in os.walk(src):
         dirnames[:] = [d for d in dirnames if d not in LEAVE_OUT]
         rel = Path(dirpath).relative_to(src)
         (dest / rel).mkdir(parents=True, exist_ok=True)
         for f in filenames:
-            shutil.copy2(Path(dirpath) / f, dest / rel / f)
+            try:
+                shutil.copy2(Path(dirpath) / f, dest / rel / f)
+            except PermissionError:
+                if held is None or SERVER_STATE not in rel.parts:
+                    raise
+                held.append((rel / f).as_posix())
+                continue
             n += 1
             if n % 500 == 0:
                 say(f"      {n} files ...")
@@ -222,14 +235,23 @@ def run(project: Path, into: Path, bundle_file: Path, packages: Path | None, hmi
 
     target = into / f"{folder.name}-proof-{time.strftime('%Y%m%d-%H%M%S')}"
     say(f"[2/9] copying it to {target} (build output left out) ...")
+    held: list[str] = []
     try:
-        n = copy_tree(folder, target)
+        n = copy_tree(folder, target, held)
+    except PermissionError as e:
+        # a file another program holds open (in .engineering_servers that is left out, above; here it is not)
+        say(f"FAILED: could not copy {getattr(e, 'filename', '') or ''}: {e}. Another program holds it open: close it there "
+            "(TcXaeShell: close the solution), then run the proof again")
+        return 1
     except OSError as e:
         # a file OneDrive cannot download now, or a path longer than Windows allows (260 characters without
         # long-path support): say which, instead of a traceback
         say(f"FAILED: could not copy {getattr(e, 'filename', '') or ''}: {e}. Use --into with a shorter folder (e.g. D:\\p), "
             "or make the project's files available offline in OneDrive")
         return 1
+    if held:
+        say(f"      left out {len(held)} file(s) the running HMI engineering server holds open (TcXaeShell has the project "
+            f"open; the copy gets its own server when it is opened): {', '.join(held)}")
     say(f"      {n} files copied")
 
     # imports after the copy: the server code reads TWINCAT_VISU_DATA when it is used, so it is set first

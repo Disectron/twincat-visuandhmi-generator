@@ -663,7 +663,7 @@ def test_engine_theme_already_in_the_active_theme_is_unchanged(db, hmi):
     _active(hmi, "Base")
     theme = {"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#111111"}}}}
     (hmi / "Themes/Base").mkdir(parents=True)
-    (hmi / "Themes/Base/Base.theme").write_text(fm.theme_text(fm.check_theme(theme, db)[0], None), encoding="utf-8")
+    (hmi / "Themes/Base/Base.theme").write_bytes(fm.theme_text(fm.check_theme(theme, db)[0], None).encode())   # LF on every OS
     pl = engine.plan(bundle([page(button(**{"class-names": ["tf-card"]}))], theme=theme), hmi, db)
     assert next(o for o in pl["outputs"] if o.kind == "theme").action == "unchanged"
     assert next(o for o in pl["outputs"] if o.kind == "theme").newline == "\n"
