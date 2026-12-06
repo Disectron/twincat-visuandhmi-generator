@@ -3,6 +3,7 @@
 Version history
   1.0  2026-12-05  First version.
   1.1  2026-12-06  launch.py 1.1: arguments are passed on, version check of the dependencies, purge().
+  1.2  2026-12-06  launch.py 1.2: the .pth files of the dependency folder are processed (review item 19).
 """
 import importlib.util
 import json
@@ -161,6 +162,29 @@ def test_prepare_puts_src_and_deps_first_without_installing(launch, tmp_path):
     assert sys.path[0] == str(REPO / "src") and sys.path[1] == str(deps)
     launch.prepare({"TWINCAT_VISU_DEPS": str(tmp_path)}, run=lambda *a, **k: pytest.fail("must not install"))
     assert sys.path.count(str(deps)) == 1 and sys.path.count(str(REPO / "src")) == 1
+
+
+def test_the_pth_files_of_the_dependency_folder_are_processed(launch, tmp_path):
+    """pip --target writes pywin32.pth into the folder; Python reads .pth files only in site-packages."""
+    deps = tmp_path / "deps"
+    (deps / "win32" / "lib").mkdir(parents=True)
+    (deps / "pywin32.pth").write_text("# pywin32\nwin32\nwin32/lib\n", encoding="utf-8")   # pywin32 writes win32\\lib
+    launch.use_site_dir(deps)
+    assert str(deps / "win32") in sys.path and str(deps / "win32" / "lib") in sys.path
+
+
+def test_a_dependency_folder_that_is_not_there_changes_nothing(launch, tmp_path):
+    before = list(sys.path)
+    launch.use_site_dir(tmp_path / "not-there")
+    assert sys.path == before
+
+
+def test_prepare_reads_the_pth_files_pip_has_just_written(launch, tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(launch, "use_site_dir", lambda d: seen.append(d))
+    monkeypatch.setattr(launch, "have_dependencies", iter([False, True]).__next__)
+    launch.prepare({"TWINCAT_VISU_DEPS": str(tmp_path)}, run=lambda cmd, **k: SimpleNamespace(returncode=0))
+    assert len(seen) == 2 and seen[0] == seen[1] == launch.deps_folder({"TWINCAT_VISU_DEPS": str(tmp_path)})
 
 
 def test_prepare_installs_when_missing(launch, tmp_path, monkeypatch):

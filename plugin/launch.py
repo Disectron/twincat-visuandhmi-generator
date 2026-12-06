@@ -19,6 +19,11 @@ Version history
                    was dropped and the server started); (b) an importable but too old mcp / pydantic (found in
                    the Python's own site-packages) no longer counts as present: the required versions are
                    installed into the private folder, which comes first on the import path.
+  1.2  2026-12-06  Review item 19: the .pth files of the dependency folder are processed (site.addsitedir), as
+                   Python does for site-packages at start-up and pip --target does not. On Windows `import mcp`
+                   imports pywintypes (mcp/os/win32/utilities.py), and pywin32 finds its modules and DLLs only
+                   through its pywin32.pth. Seen by reading mcp 2.3's source; run-local-ci.cmd stage 6 shows it on
+                   the Windows PC (tools/plugin_smoke.py --no-site, pywin32 probe with and without addsitedir).
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ import importlib.metadata
 import os
 import re
 import runpy
+import site
 import subprocess
 import sys
 from pathlib import Path
@@ -81,6 +87,14 @@ def have_dependencies() -> bool:
     return True
 
 
+def use_site_dir(deps: Path) -> None:
+    """Process the .pth files in the dependency folder, as Python does for its site-packages at start-up.
+    pip --target installs them but nothing reads them: pywin32 (a Windows dependency of mcp) needs its
+    pywin32.pth to put win32 and win32/lib on the import path and its DLL folder on the DLL search path."""
+    if deps.is_dir():
+        site.addsitedir(str(deps))
+
+
 def install(target: Path, run=subprocess.run) -> None:
     say(f"first start: installing {', '.join(REQUIREMENTS)} into {target} (one time, needs internet) ...")
     target.mkdir(parents=True, exist_ok=True)
@@ -101,8 +115,10 @@ def prepare(env: dict[str, str] | None = None, run=subprocess.run) -> Path:
         if p in sys.path:
             sys.path.remove(p)
     sys.path[0:0] = [str(ROOT / "src"), str(deps)]
+    use_site_dir(deps)
     if not have_dependencies():
         install(deps, run)
+        use_site_dir(deps)              # the .pth files pip has just written
         if not have_dependencies():
             raise SystemExit(f"[twincat-visu launcher] {', '.join(REQUIREMENTS)} still cannot be imported from {deps}")
     return deps

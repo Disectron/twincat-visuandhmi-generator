@@ -10,4 +10,4 @@ Design rules
       *proposed* through MCP tools. Promotion is a CLI action taken by a human.
 """
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"

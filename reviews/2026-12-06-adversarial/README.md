@@ -113,3 +113,64 @@ are covered by Beckhoff's signature and cannot change). Checked here: a copy wit
 compression gives the same digest, one changed Description.json does not, and the unpacked folder gives the same
 values for every real-package test as the reference folder.
 
+
+### Local CI run and package sweep (0.5.1, 2026-12-06)
+
+- Item 19 (launcher `site.addsitedir`): `run-local-ci.cmd` stage 6 (`tools/plugin_smoke.py`) starts the plugin
+  as Claude Code does, with an empty dependency folder, and probes pywin32 with and without `site.addsitedir`.
+  The item is decided by that result: needed only if the handshake fails because of pywin32.
+- The package sweep found one false refusal in the builder: Beckhoff's own default `TcHmiImage src=""` (type
+  Path, minLength 1) was refused. Fixed in build.py 2.4 (an empty text a type does not take is left out, INFO
+  EMPTY). It also lists three slips in Beckhoff's data as notes: `TcHmiTachometer.GaugeAlignment` names the
+  default "Inside", which its own enum does not hold; `ChartYAxisDefinition(List)` is defined differently in
+  TcHmiLineChart and TcHmiTrendLineChart (old aliases nothing refers to).
+- Measured here against Controls 14.4.64 / Framework 14.3.500 by calling every check: no offender. Not run as a
+  test suite here; the sweep runs on GitHub and in `run-local-ci.cmd`.
+
+### First local CI run on the Windows PC (2026-12-06)
+
+- Stage 3 (the GitHub run, locally): 1,979 passed, 0 skipped, formats.py and launch.py 100 %. Package sweep
+  against the pinned packages: no offender (same three notes as measured here).
+- Stage 6 passed but installed nothing: `C:\easytime\Python` imports mcp and pydantic from its own
+  site-packages, so the pip --target path of item 19 was not tried. mcp's source (`mcp/os/win32/utilities.py`)
+  imports `pywintypes` at import time on Windows; pywin32 reaches its modules and DLLs only through
+  `pywin32.pth`, which nothing reads in a `--target` folder. Item 19 is done in launch.py 1.2
+  (`use_site_dir`); `run-local-ci.cmd` 1.1 stage 6b (python -S) tries the install path, and its pywin32
+  probe shows the import with and without `site.addsitedir`, which is the evidence the verdict asked for.
+- Stages 4 and 7 did not run (the example placeholder was passed as -Project); rerun pending.
+
+### Second local run: the project's own packages (2026-12-06)
+
+- Stage 4 against TcHmiProject6\Packages (Controls 14.9.10, Framework 14.7.23, BaseTemplate 14.7.4, Functions
+  14.7.3, ResponsiveNavigation 14.6.4, Alarm / EventLogger / RecipeManagement / EcDiagnostics 25.0.122; 83
+  controls, 1,552 attributes): all 83 real-package tests pass; 15 of 17 sweep checks pass at once.
+- Two sweep checks failed, both from the sweep itself, not the server:
+  - code-behind events (2,129 offenders): two packages have a control named `TcHmiBreadcrumb`, the sweep's page
+    of every visible control gave both the id `swp_TcHmiBreadcrumb`, the page was refused, and every handler then
+    named a control "not in the bundle". Ids now come from the full name (test_package_sweep.py 1.1).
+  - types (12 offenders): function descriptions of Functions 14.7.3 use `tchmi:general` BigInt, Locale,
+    ProjectLocale and TimeZone, which the server's hand-written general table does not hold (the HMI server
+    defines them; no package ships their schema). Nothing in the server reads function descriptions, so these
+    are notes; an attribute with such a type would still be an offender.
+- Stage 7 stopped: the solution folder holds three .hmiproj (the project and two backups). engine_proof.py 1.1
+  takes the one the .sln lists.
+
+### Third local run: RESULT: PASS (2026-12-06)
+
+All seven stages pass on the Windows PC (`local-ci\local-ci-log.txt` of 07:54):
+- Stage 3: 1,990 passed, 0 skipped; formats.py and launch.py 100 % (launch.py 72 statements, 18 branches).
+- Stage 4: the project's packages (84 controls, 1,556 attributes, 556 value types, 62 function descriptions):
+  100 of 100 tests pass. Sweep notes only: the four general types of Functions 14.7.3, three empty-text
+  defaults of TcHmiBreadcrumb (left out by the builder), TcHmiBreadcrumb defined in BaseTemplate and in
+  ResponsiveNavigation (nothing refers to the type name).
+- Stage 6: 6a starts in 3 s with mcp 2.3.0 / pydantic 2.14.3 from `C:\easytime\Python\Lib\site-packages`. 6b
+  (python -S) installs mcp 2.3.0 and pywin32 312 into the dependency folder (51 s) and answers. **Item 19
+  closed with evidence**: `import pywintypes, win32api` fails with `ModuleNotFoundError: No module named
+  'pywintypes'` when the folder is only put on the path, and works with `site.addsitedir`; launch.py 1.2 does
+  the latter and 6b's handshake passes with it.
+- Stage 7: the engine-proof bundle written into a copy of TcHmiProject6 (the project the .sln lists): 8 files,
+  the two language files merged, 6 project-file entries, dependency file and theme registered; 0 lint errors,
+  0 design warnings. The Designer step (open the copy in TcXaeShell, five checks) is Ryan's.
+- Open, not in this branch: a first start that installs takes about a minute; Claude Code may mark the server
+  failed before it answers (MCP_TIMEOUT, default not documented). A one-time install command before the first
+  start would avoid it.
