@@ -174,3 +174,58 @@ All seven stages pass on the Windows PC (`local-ci\local-ci-log.txt` of 07:54):
 - Open, not in this branch: a first start that installs takes about a minute; Claude Code may mark the server
   failed before it answers (MCP_TIMEOUT, default not documented). A one-time install command before the first
   start would avoid it.
+
+### Fourth local run: 0.5.2, every test passes, pytest fails after the last one (2026-12-06 14:17)
+
+Branch `fix/e2e-2026-12-06` after the merge of `ci/local-full-run` (tree identical to the 0.5.2 tested here):
+- Stage 3: 1,998 tests, 0 failed, 0 errors, 0 skipped (`github-run.xml`); formats.py and launch.py 100 %. Sweep
+  of the pinned packages: no offender.
+- Stage 4: 100 of 100 tests pass against TcHmiProject6's packages; sweep: no offender, the same notes as in the
+  third run.
+- Stages 3 and 4 still read FAIL: after the last test, pytest's clean-up of `%TEMP%\pytest-of-cctra`
+  (`cleanup_dead_symlinks`) raised `PermissionError: [WinError 5] Access is denied` on the link
+  `pytest-current`, and pytest ended with exit code 1. Python 3.11's `Path.exists()` passes WinError 5 on
+  instead of returning False. The script reported it as "tests failed", which was wrong. Fixed in
+  `run-local-ci.ps1` 1.2 / `run-tests.ps1` 1.5: every run gets its own `--basetemp` (pytest then makes no
+  such link and checks none outside that folder), and the stage says which kind of failure happened. Why
+  the link refused access on this run and not on the third is not known (a link left by an elevated run or a
+  folder still held open are the likely causes).
+- Stage 5 (497 JavaScript tests), stage 6 (6a 4 s; 6b installs in 63 s and answers; pywin32 evidence as in
+  the third run) and stage 7 (engine proof into a copy, 0 lint errors, 0 design warnings) pass.
+
+### Fifth local run: 0.5.2, RESULT: PASS (2026-12-06 14:39)
+
+Branch `fix/e2e-2026-12-06` at the commit with `run-local-ci.ps1` 1.2 (pytest in
+`%TEMP%\twincat-visu-pytest\<time>-<name>`); all seven stages pass:
+- Stage 3: 1,998 passed, 0 failed, 0 skipped; pytest ends with exit code 0. formats.py and launch.py 100 %
+  (whole package 91 % lines; server.py 55 %: test_stdio.py runs the tools in a server child process,
+  `python -m twincat_visu_mcp`, and coverage does not follow child processes, so `__main__.py` reads 0 %).
+  Sweep of the pinned packages: no offender.
+- Stage 4: 100 of 100 against TcHmiProject6's packages; sweep: no offender, the same notes as before.
+- Stage 5: 497 JavaScript tests. Stage 6: 6a answers in 3 s; 6b installs into an empty dependency folder and
+  answers after 58 s, second start 2.4 s, pywin32 evidence unchanged. Stage 7: engine proof into a copy,
+  0 lint errors, 0 design warnings.
+- The --basetemp change removed the failure of the fourth run; the cause of that "Access is denied" is still
+  not known, and nothing else changed between the two runs.
+- Open: the Designer step (Ryan), the first-start install time against Claude Code's start timeout (58-63 s
+  measured), Function actions not checked against function descriptions.
+
+### End-to-end test through Claude Code (server 0.5.1, 2026-12-06)
+
+`tools/mcp-e2e-test.md`: Claude Code called every tool, resource and human-only command against a second server
+instance (own data folder), built into a copy of TcHmiProject6 and wrote a report: 119 calls, 117 PASS, 2 FAIL,
+plus a realistic page (TestOverview: user controls, %l% texts, code-behind, house theme) written with
+registration, 0 lint errors, 0 design warnings. Triage, each checked against the code before it was fixed:
+- FAIL T6, `te2000_scan_project` on the solution folder merged three projects (27 false duplicate ids): real,
+  the scanner did not follow `choose_project_file` as the engine does. Fixed (project.py 2.5).
+- FAIL T8, binding on zindex accepted: wrong premise of the prompt. `data-tchmi-zindex` is bindable in
+  Beckhoff's packages; the synthetic test schema marks it not bindable. Prompt corrected (access-config).
+- Answers double-encoded (`{"result": "..."}`): real. The SDK infers structured output from `-> str` and sends
+  the text twice. Fixed (structured_output=False where the SDK has it).
+- Theme CSS "replace" on a second bundle: real; the header named the bundle. Fixed (formats.py 1.4).
+- Bindings listed twice: real occurrences (test and branch of a Condition), shown once with `uses` now.
+- "expected string, got number" for "600": real; tie-break of the literal readings. Fixed (schema.py 1.3).
+- "no .hmiproj found" with a framework-control bundle: real; the project was not looked for. Fixed (engine 1.5).
+- Not changed: pattern_get id_prefix leaves file names and root ids as they are (the caller names the files);
+  the Scene3d package shows as "controls" (folder name); built pages have no left/top on the root (the Designer
+  load will show whether that matters); no px/mm line in the design check.

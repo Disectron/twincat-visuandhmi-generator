@@ -51,11 +51,17 @@ Version history
                    characters without saying so; te2000_apply_bundle lists its INFO lines; the design check
                    and the linter say when no page file was found; te2000_pattern_save checks every section
                    of a bundle and does not replace a pattern a human has verified.
+  0.5.2  2026-12-06  End-to-end test on the Windows PC (119 calls): every answer is sent once (SDKs from 1.10 on
+                   also sent the text as structured content {"result": "..."}, which a client shows as JSON in
+                   JSON and which doubled each answer); te2000_scan_project takes one project per call, like
+                   the engine (a solution folder with backup copies gave 27 false duplicate ids); an empty
+                   lesson list says so; "already exists" / "already exist".
 """
 
 from __future__ import annotations
 
 import functools
+import inspect
 import json
 import re
 from pathlib import Path
@@ -92,6 +98,10 @@ from .tf1800 import members as tf_members
 from .tf1800 import tcvis
 
 mcp = FastMCP("twincat_visu_mcp")
+# Every tool returns text (markdown or JSON). SDKs from 1.10 on infer structured output from "-> str" and send the
+# text a second time as {"result": "<the same text>"}: a client then shows JSON inside JSON, and every answer is
+# twice as long (end-to-end test, 2026-12-06). Switched off where the SDK has the switch (1.2-1.9 never send it).
+_TOOL_OPTIONS = {"structured_output": False} if "structured_output" in inspect.signature(mcp.tool).parameters else {}
 
 Fmt = Literal["markdown", "json"]
 
@@ -224,7 +234,7 @@ class NoArgs(_In):
     pass
 
 
-@mcp.tool(name="te2000_schema_status", annotations=_ann("Schema status"))
+@mcp.tool(name="te2000_schema_status", annotations=_ann("Schema status"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_schema_status(params: NoArgs) -> str:
     """Show which Beckhoff HMI packages (name, version, control count) have been ingested as the control schema. If nothing is ingested, says how to do it. Read-only."""
@@ -240,7 +250,7 @@ class IngestIn(_In):
     add: bool = Field(False, description="True = keep what is already ingested and replace only the packages found now (to add an own control or one more package). False = the schema is replaced by what these folders hold.")
 
 
-@mcp.tool(name="te2000_schema_ingest", annotations=_ann("Ingest control schema", read_only=False, destructive=True))
+@mcp.tool(name="te2000_schema_ingest", annotations=_ann("Ingest control schema", read_only=False, destructive=True), **_TOOL_OPTIONS)
 @_wrap
 def te2000_schema_ingest(params: IngestIn) -> str:
     """Read Beckhoff's HMI packages (every control's Description.json and the Types.Schema.json files) into the control schema that all build and check tools use. Needed once per PC and again after a TE2000 package update. One version per package is read: when a folder holds two versions the newest is used as a whole and the other is listed as skipped. Only reads the package folders; writes one index file into the server's data folder."""
@@ -268,7 +278,7 @@ class SchemaGetIn(_In):
     include_inherited: bool = Field(True, description="Include attributes inherited from base controls (position, size, colours, border, shadow...).")
 
 
-@mcp.tool(name="te2000_schema_get", annotations=_ann("Control definition"))
+@mcp.tool(name="te2000_schema_get", annotations=_ann("Control definition"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_schema_get(params: SchemaGetIn) -> str:
     """Return the definition of one TE2000 control from Beckhoff's own package: every attribute (exact data-tchmi-* name, value type, default, bindable), its events and functions, and its base chain. Call this before using a control in te2000_build_page. Read-only."""
@@ -302,7 +312,7 @@ class SearchIn(_In):
     limit: int = Field(40, ge=1, le=200)
 
 
-@mcp.tool(name="te2000_schema_search", annotations=_ann("Search controls and attributes"))
+@mcp.tool(name="te2000_schema_search", annotations=_ann("Search controls and attributes"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_schema_search(params: SearchIn) -> str:
     """Find controls, attributes and value types in the ingested Beckhoff packages by keyword. Use it to discover which control or attribute does a job (e.g. 'shadow', 'gradient', 'event', 'recipe'). Read-only."""
@@ -322,7 +332,7 @@ class TypeIn(_In):
     type: str = Field(..., min_length=2, max_length=200, description="Value type: 'BoxShadowList', 'Color', 'Padding' or the full 'tchmi:framework#/definitions/...' reference.")
 
 
-@mcp.tool(name="te2000_type_get", annotations=_ann("Value type shape"))
+@mcp.tool(name="te2000_type_get", annotations=_ann("Value type shape"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_type_get(params: TypeIn) -> str:
     """Return the JSON Schema of a TE2000 value type (what a colour, gradient, padding, border radius, box shadow or trigger list must look like), as shipped by Beckhoff. Note: the Designer itself writes null for unset members and may omit members the schema marks required. Read-only."""
@@ -357,7 +367,7 @@ class ScanIn(_In):
     include_ids: bool = Field(False, description="Also return the full list of control ids (can be long).")
 
 
-@mcp.tool(name="te2000_scan_project", annotations=_ann("Scan TE2000 project"))
+@mcp.tool(name="te2000_scan_project", annotations=_ann("Scan TE2000 project"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_scan_project(params: ScanIn) -> str:
     """Scan a TE2000 project: TE2000 version and package versions (from the .hmiproj and packages.config), whether the ingested control schema matches those package versions, every page with its size, every TcHmiRegion with size and target content, pages missing from the project file, and ids used more than once. Run this before building or checking a page. Read-only."""
@@ -395,7 +405,7 @@ class LintIn(_In):
     limit: int = Field(200, ge=1, le=2000, description="Most findings to list in one call.")
 
 
-@mcp.tool(name="te2000_lint_files", annotations=_ann("Check TE2000 pages"))
+@mcp.tool(name="te2000_lint_files", annotations=_ann("Check TE2000 pages"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_lint_files(params: LintIn) -> str:
     """Check TE2000 pages against the ingested Beckhoff control schema: unknown attributes, values that do not fit the attribute's type, broken JSON blocks, malformed bindings, duplicate ids, wrong root type. ERROR = the framework rejects or ignores it; WARN = suspicious or not checkable. Read-only."""
@@ -484,7 +494,7 @@ class BuildIn(_In):
     overwrite: bool = Field(False, description="Allow replacing an existing file (the page and, for a user control, its parameter file). The old file is first copied to this run's backup folder in the data folder.")
 
 
-@mcp.tool(name="te2000_build_page", annotations=_ann("Build TE2000 page", read_only=False, destructive=True))
+@mcp.tool(name="te2000_build_page", annotations=_ann("Build TE2000 page", read_only=False, destructive=True), **_TOOL_OPTIONS)
 @_wrap
 def te2000_build_page(params: BuildIn) -> str:
     """Build ONE .content / .view / .usercontrol from a spec. Every control and property is checked against Beckhoff's control schema (unknown property, wrong value type, non-container with children are rejected, all problems listed at once), then the file is written in the Designer's format. A .usercontrol also gets its X.usercontrol.json parameter file. Preview by default (write=false); never replaces a file without overwrite=true, and then first copies it to a backup folder in the data folder. Writes only inside project_root. Returns the markup and the binding manifest. For several files at once, PLC symbols or project-file entries use te2000_apply_bundle."""
@@ -514,7 +524,8 @@ def te2000_build_page(params: BuildIn) -> str:
             raise ValueError("Not written - the built page has errors: " + "; ".join(f"[{e['rule']}] {e['control']}: {e['message']}" for e in errs))
         existing = [p.name for p in (target, companion) if p is not None and p.exists()]
         if existing and not params.overwrite:
-            raise ValueError(f"{', '.join(existing)} already exist(s). Re-run with overwrite=true (the old file is first copied to the backup folder).")
+            raise ValueError(f"{', '.join(existing)} already {'exists' if len(existing) == 1 else 'exist'}. Re-run with overwrite=true "
+                             "(the old file is first copied to the backup folder).")
         run = BackupRun(root, label=f"build_page {spec['file_name']}")
         try:
             for path, text in ((target, res["text"]), (companion, res["companion"])):
@@ -572,7 +583,7 @@ class ManIn(_In):
     limit: int = Field(200, ge=1, le=2000, description="Most bindings to list in one call.")
 
 
-@mcp.tool(name="te2000_binding_manifest", annotations=_ann("Binding manifest"))
+@mcp.tool(name="te2000_binding_manifest", annotations=_ann("Binding manifest"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_binding_manifest(params: ManIn) -> str:
     """List every binding expression in the given pages (attributes and JSON blocks such as triggers): control, attribute, kind (server symbol, control property, localisation, function, ...) and expression. Read-only."""
@@ -622,7 +633,7 @@ def _bundle_dict(b: Bundle) -> dict[str, Any]:
     return d
 
 
-@mcp.tool(name="te2000_apply_bundle", annotations=_ann("Apply a bundle (engine)", read_only=False, destructive=True))
+@mcp.tool(name="te2000_apply_bundle", annotations=_ann("Apply a bundle (engine)", read_only=False, destructive=True), **_TOOL_OPTIONS)
 @_wrap
 def te2000_apply_bundle(params: ApplyIn) -> str:
     """The engine: turn ONE bundle into every TwinCAT 3 HMI file it needs, in one step. A bundle holds any mix of .content / .view / .usercontrol specs, plus optional localization (.localization files), code_behind (.ts/.js ES modules), theme (.theme + style sheet) and controls (framework-control skeletons). All of it is checked together (ids across files, user-control parameters, targets of regions and hosts, %l% keys against the language files, code-behind events against the schema, theme properties against their types); then all files are written or none: pages, X.usercontrol.json parameter files, the extra formats and, only with register_in_project=true, the project-file and tchmiconfig.json / Manifest.json entries. project_root is the folder of ONE HMI project (a folder holding exactly one project below it is accepted and named in the result; several are refused); nothing is written outside that project. Replaced files are first copied to a backup folder in the data folder. With write=true the bundle itself is also kept as <data folder>/bundles/<name>.bundle.json (replacing an earlier one of that name). Plan only by default (write=false). The result lists every binding, i.e. the PLC symbols the pages expect. Use this instead of several te2000_build_page calls whenever more than one file belongs together."""
@@ -696,7 +707,7 @@ class HouseThemeIn(_In):
     activate: bool = Field(False, description="Make it the project's active theme when the bundle is registered.")
 
 
-@mcp.tool(name="te2000_house_theme", annotations=_ann("House palette as a theme section"))
+@mcp.tool(name="te2000_house_theme", annotations=_ann("House palette as a theme section"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_house_theme(params: HouseThemeIn) -> str:
     """The house palette as a 'theme' section for te2000_apply_bundle: classes tf-page, tf-card, tf-title, tf-text, tf-muted, tf-button and tf-accent with BackgroundColor / TextColor / font size / corner radius values. A page uses them through a control's class-names, e.g. "class-names": ["tf-card"]. House convention, not Beckhoff's; checked against the schema when the bundle is planned. Read-only."""
@@ -727,7 +738,7 @@ class ExStatusIn(_In):
     refresh: bool = Field(False, description="Read the example folders again after files were added to them. A changed folder LIST (TWINCAT_VISU_EXAMPLES, or the plugin option 'Example repositories folder') needs a restart of the server.")
 
 
-@mcp.tool(name="te2000_examples_status", annotations=_ann("Example sources"))
+@mcp.tool(name="te2000_examples_status", annotations=_ann("Example sources"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_examples_status(params: ExStatusIn) -> str:
     """List the example sources: the built-in Beckhoff sample pages (Designer-written, free to copy) and every folder named in TWINCAT_VISU_EXAMPLES (own projects, a downloaded corpus). Shows pages, controls and control types per source, and which control types are not in the ingested schema. Read-only."""
@@ -753,7 +764,7 @@ class FindIn(_In):
     limit: int = Field(20, ge=1, le=100)
 
 
-@mcp.tool(name="te2000_find_examples", annotations=_ann("Find examples in real pages"))
+@mcp.tool(name="te2000_find_examples", annotations=_ann("Find examples in real pages"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_find_examples(params: FindIn) -> str:
     """Find how something is done in real, Designer-written pages: controls of a type, controls that set an attribute, or any text in values and JSON blocks (trigger actions, gradients, bindings). All given filters must match the same control. Each hit names source, file, control id and the licence of its source. Follow up with te2000_example_get to get a hit as a spec. Read-only."""
@@ -777,7 +788,7 @@ class ExGetIn(_In):
     include_markup: bool = Field(False, description="Also return the original markup.")
 
 
-@mcp.tool(name="te2000_example_get", annotations=_ann("Get an example as a spec"))
+@mcp.tool(name="te2000_example_get", annotations=_ann("Get an example as a spec"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_example_get(params: ExGetIn) -> str:
     """Return a real page, or one control of it, as a spec for te2000_build_page / te2000_apply_bundle. Reports everything the spec could not carry ('losses'), whether building the spec again reproduces the original ('rebuild'), ids the lifted control still depends on, and the licence of the source. A source without a licence file is a reference: study it, do not copy it. Read-only."""
@@ -812,7 +823,7 @@ class PatListIn(_In):
     origin: Optional[Literal["beckhoff", "house", "user"]] = None
 
 
-@mcp.tool(name="te2000_pattern_list", annotations=_ann("List patterns"))
+@mcp.tool(name="te2000_pattern_list", annotations=_ann("List patterns"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_pattern_list(params: PatListIn) -> str:
     """List the named patterns: pages and controls from Beckhoff's samples (Designer-written), house patterns (schema-checked, not yet loaded in a Designer unless marked), and patterns the user saved. Read-only."""
@@ -828,7 +839,7 @@ class PatGetIn(_In):
     file_name: str = Field("", max_length=120, description="For a page pattern: file name of the page you will build, e.g. 'Alarms.content'.")
 
 
-@mcp.tool(name="te2000_pattern_get", annotations=_ann("Get a pattern"))
+@mcp.tool(name="te2000_pattern_get", annotations=_ann("Get a pattern"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_pattern_get(params: PatGetIn) -> str:
     """Return a pattern ready to adapt: a spec (page, control or snippet of controls) for te2000_build_page, or a bundle for te2000_apply_bundle, with what to change ('adapt'), what it needs on the server / PLC side ('needs') and, for patterns taken from a real page, losses and the rebuild check. Read-only."""
@@ -859,7 +870,7 @@ class PatSaveIn(_In):
     needs: list[str] = Field(default_factory=list, max_length=12, description="What it needs on the server / PLC side.")
 
 
-@mcp.tool(name="te2000_pattern_save", annotations=_ann("Save a pattern", read_only=False, destructive=True))
+@mcp.tool(name="te2000_pattern_save", annotations=_ann("Save a pattern", read_only=False, destructive=True), **_TOOL_OPTIONS)
 @_wrap
 def te2000_pattern_save(params: PatSaveIn) -> str:
     """Save a page, a group of controls or a bundle as a named user pattern for reuse. It is checked against the control schema first and refused when it does not build. It is stored as NOT loaded in a Designer; only a human marks it verified ('twincat-visu-mcp pattern-verify <name>'). A bundle is checked in all its sections (files, localization, code_behind, theme, controls). Saving again under the same name replaces the pattern, except one a human has marked verified: that is refused."""
@@ -914,7 +925,7 @@ class DesignIn(_In):
     min_level: Literal["WARN", "INFO"] = Field("WARN")
 
 
-@mcp.tool(name="te2000_design_check", annotations=_ann("Design check"))
+@mcp.tool(name="te2000_design_check", annotations=_ann("Design check"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_design_check(params: DesignIn) -> str:
     """Check pages against house design rules: touch target size, font size, text contrast (WCAG ratio), controls reaching beyond their parent, overlapping operable controls, alarm colours used as decoration, gradients / shadows, number of colours and font sizes. Three profiles. These are house rules, not a standards certificate; 'coverage' says how much could be checked (sizes in %, theme colours and bound values cannot). Read-only."""
@@ -957,7 +968,7 @@ class VisScanIn(_In):
     max_files: int = Field(10, ge=1, le=400, description="Most files to read in one call. One visualisation is about 30,000 characters of JSON and a result is held to 60,000, so ask for few files or use tf1800_find_elements.")
 
 
-@mcp.tool(name="tf1800_scan_files", annotations=_ann("Read TF1800 visualisations"))
+@mcp.tool(name="tf1800_scan_files", annotations=_ann("Read TF1800 visualisations"), **_TOOL_OPTIONS)
 @_wrap
 def tf1800_scan_files(params: VisScanIn) -> str:
     """Read TF1800 PLC HMI visualisations (.TcVIS): per file the element types and, per element, its type, name, texts, PLC variable expressions, colours, and every member the member map knows (by property path, or by inferred role), each with its evidence level. Read-only; this server does not write .TcVIS files."""
@@ -999,7 +1010,7 @@ class VisFindIn(_In):
     limit: int = Field(30, ge=1, le=200)
 
 
-@mcp.tool(name="tf1800_find_elements", annotations=_ann("Find TF1800 elements"))
+@mcp.tool(name="tf1800_find_elements", annotations=_ann("Find TF1800 elements"), **_TOOL_OPTIONS)
 @_wrap
 def tf1800_find_elements(params: VisFindIn) -> str:
     """Find elements in TF1800 visualisations (.TcVIS) by element type and / or by a text or PLC variable they hold, in the given folders or in the example folders. Read-only."""
@@ -1019,7 +1030,7 @@ class VisDiffIn(_In):
     second: str = Field(..., description=".TcVIS file after the change.")
 
 
-@mcp.tool(name="tf1800_diff_files", annotations=_ann("Diff two TF1800 visualisations"))
+@mcp.tool(name="tf1800_diff_files", annotations=_ann("Diff two TF1800 visualisations"), **_TOOL_OPTIONS)
 @_wrap
 def tf1800_diff_files(params: VisDiffIn) -> str:
     """Compare two .TcVIS files element by element and list the numeric member ids whose value differs. Purpose: find out which id is which property - save a visualisation, change ONE property of ONE element in TcXaeShell (for example X from 100 to 110), save under another name, and diff the two. Read-only."""
@@ -1046,7 +1057,7 @@ class MapIn(_In):
     limit: int = Field(40, ge=1, le=500)
 
 
-@mcp.tool(name="tf1800_member_map", annotations=_ann("TF1800 member map"))
+@mcp.tool(name="tf1800_member_map", annotations=_ann("TF1800 member map"), **_TOOL_OPTIONS)
 @_wrap
 def tf1800_member_map(params: MapIn) -> str:
     """What is known about the members of TF1800 visual elements. A member id is the CRC-32 of the property's path in the element's function block (crc32('m_StaticPosition.iX') = 1649127785). Each entry has an evidence level: DESIGNER > PROBE > DIFF > DECODED (named by the files' own type nodes) > DICTIONARY (guessed path whose hash matches) > INFERRED (role from values, no path). Only DECODED and stronger may ever be written. Read-only."""
@@ -1074,7 +1085,7 @@ class SheetIn(_In):
     sheet: str = Field("", max_length=40, description="Sheet name (rectangle, button, textfield, lamp, image). Empty = list the sheets.")
 
 
-@mcp.tool(name="tf1800_probe_sheet", annotations=_ann("TF1800 probe sheet"))
+@mcp.tool(name="tf1800_probe_sheet", annotations=_ann("TF1800 probe sheet"), **_TOOL_OPTIONS)
 @_wrap
 def tf1800_probe_sheet(params: SheetIn) -> str:
     """The probe sheet for one element kind: the values Ryan types into its properties in TcXaeShell. Every value is unique, so the saved .TcVIS shows which member id holds which property. This is how member ids become PROBE evidence, the level needed before anything is written. Read-only."""
@@ -1097,7 +1108,7 @@ class ProbeIn(_In):
     identifier: str = Field("", max_length=60, description="Element to read (e.g. GenElemInst_1). Empty = the only element of the sheet's type.")
 
 
-@mcp.tool(name="tf1800_probe_check", annotations=_ann("Check a TF1800 probe file"))
+@mcp.tool(name="tf1800_probe_check", annotations=_ann("Check a TF1800 probe file"), **_TOOL_OPTIONS)
 @_wrap
 def tf1800_probe_check(params: ProbeIn) -> str:
     """Read a probe .TcVIS saved in TcXaeShell and report, per property of the sheet, which member id holds the typed value (found / ambiguous / missing), and what the map knew before. Read-only: storing the result is a human step (python -m twincat_visu_mcp tf1800-probe <file> --sheet <name> --save)."""
@@ -1142,13 +1153,15 @@ class LList(_In):
     status: Optional[Literal["pending", "promoted", "suspected", "rejected"]] = None
 
 
-@mcp.tool(name="te2000_lessons_list", annotations=_ann("List lessons"))
+@mcp.tool(name="te2000_lessons_list", annotations=_ann("List lessons"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_lessons_list(params: LList) -> str:
     """List TE2000 lessons (mistakes and what works). 'promoted' lessons hold; 'rejected' ones were disproved by Beckhoff's packages or Designer-written files and are kept for the record. Read-only."""
     ls = lessons_store.list_lessons("te2000", params.status)
     md = [f"- **{x['id']}** [{x['status']}/{x['evidence']}] {x['title']}"
           + (f"\n  note: {x['note_2026_12_05']}" if x.get("note_2026_12_05") else f"\n  wrong: {x['wrong']}\n  right: {x['right']}") for x in ls]
+    if not md:
+        md = [f"No lessons{' with status ' + params.status if params.status else ''}."]
     return _out(ls, params.response_format, "\n".join(md))
 
 
@@ -1160,7 +1173,7 @@ class LAdd(_In):
     source: str = Field(..., min_length=3, max_length=300, description="The file / error text it came from.")
 
 
-@mcp.tool(name="te2000_lessons_add_pending", annotations=_ann("Log a pending lesson", read_only=False, idempotent=False))
+@mcp.tool(name="te2000_lessons_add_pending", annotations=_ann("Log a pending lesson", read_only=False, idempotent=False), **_TOOL_OPTIONS)
 @_wrap
 def te2000_lessons_add_pending(params: LAdd) -> str:
     """Log a mistake as a PENDING lesson. It never changes any rule: a human promotes or rejects it with the CLI ('twincat-visu-mcp lesson-promote <id>'). Duplicate titles are rejected."""

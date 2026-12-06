@@ -81,6 +81,10 @@ Version history
                    - LOC does not ask for texts of "Control::..." keys: the control's package supplies them.
   1.4  2026-12-06  Batch 3: plan() takes the ids that need no page prefix (E-F7); a theme value that fits the
                    property on some controls and not on others is a THEME warning (C-F11, D-F11).
+  1.5  2026-12-06  End-to-end test: a bundle with nothing for the HMI project (framework controls only) no
+                   longer says "no .hmiproj found" (the project was not looked for, not missing); the theme style
+                   sheet no longer names the bundle, so the same theme from another bundle is "unchanged"
+                   instead of a replacement that needs overwrite.
 """
 
 from __future__ import annotations
@@ -414,7 +418,7 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
                     m["extra"] = o.extra
                 registration["missing"].append(m)
         registration["note"] = pf_note
-    else:
+    elif entries or loc or code or theme:
         registration["note"] = "no .hmiproj found under the project folder; nothing can be registered"
 
     # One path, one output; and nothing outside the project it belongs to (decision D3 of the 2026-12-06 review).
@@ -652,7 +656,7 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
         theme_rel, css_rel = f"{folder}/{theme['name']}.theme", f"{folder}/{theme['name']}Style.css"
         allowed(base / theme_rel)
         for rel_base, kind, text in ((theme_rel, "theme", fm.theme_text(theme, fm.schema_ref(folder, fw, "ThemeDescription.Schema.json"))),
-                                     (css_rel, "theme-css", fm.theme_css_text(theme, bundle_name))):
+                                     (css_rel, "theme-css", fm.theme_css_text(theme))):
             o = Output(to_root(rel_base), kind, text)
             o.action = _existing(root, o.path, o.text, o.newline)
             outputs.append(o)

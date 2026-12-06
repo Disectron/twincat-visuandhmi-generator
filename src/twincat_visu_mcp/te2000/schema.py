@@ -24,6 +24,8 @@ Version history
                    - ingest(): ONE version per package, controls and value types from the same folder; the
                      framework's own events are stored; add=True keeps what is already ingested (X-N2, Y-F5,
                      D-F2). Before, controls came from the newest version and types from the first folder.
+  1.3  2026-12-06  check_literal(): of equally short error lists, the reading that has the schema's type wins
+                   ("600" for FontWeight: "not one of [...]", was "expected string, got number").
 """
 
 from __future__ import annotations
@@ -501,9 +503,12 @@ class SchemaDB:
             if not e:
                 return []
             results.append(e)
-        # of equally short error lists take the one of the most specific reading (number before text), so
-        # "-3" for a UDINT says "below the minimum 0", not "expected integer, got string"
-        return min(reversed(results), key=len) if results else []
+        # Of equally short error lists take the one of a reading that has the type the schema wants: its error
+        # says what is wrong with the value, not that the value is of another type. "-3" for a UDINT says
+        # "below the minimum 0" (not "expected integer, got string"); "600" for FontWeight says it is not one of
+        # the names (not "expected string, got number", end-to-end test 2026-12-06). Otherwise the most
+        # specific reading (number before text): "2.5" for a UDINT says "expected integer, got number".
+        return min(reversed(results), key=lambda e: (len(e), _type_mismatch(e[0]))) if results else []
 
     def kinds(self, type_ref: str, depth: int = 0, _schema: Optional[dict[str, Any]] = None) -> set[str]:
         """JSON kinds a type can take: boolean, number, string, object, array, null, any."""
@@ -651,6 +656,11 @@ ACTION_REQUIRED: dict[str, tuple[tuple[str, Any, str], ...]] = {
     "Function": (("fn", str, "the function name"), ("fnParams", list, "a list of parameters")),
     "ControlApiFunction": (("control", str, "the id of the control"), ("fn", str, "the function name")),
 }
+
+
+def _type_mismatch(error: str) -> bool:
+    """True for "$.x: expected integer, got string": the value is of another type than the schema wants."""
+    return error.split(": ", 1)[-1].startswith("expected ")
 
 
 def literal_candidates(literal: str) -> list[Any]:

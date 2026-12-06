@@ -1,4 +1,6 @@
 """project.py (scan, version) and manifest.py (bindings)."""
+from pathlib import Path
+
 import pytest
 
 from conftest import BTN, CONTENT, SYS, page_src
@@ -64,6 +66,46 @@ def test_scan_reads_packages_config_beside_the_project_file(tmp_path):
     s = scan_project(tmp_path / "Sln")
     assert s["version"]["te2000"] == "1.14" and s["version"]["packages"]["Beckhoff.TwinCAT.HMI.Framework"] == "14.7.23"
     assert not any("No package list" in n for n in s["notes"])
+
+
+def _hmi(folder: Path, ids=("a",)):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "Hmi.hmiproj").write_text(hmiproj("<HmiRecent>14.18.55.1</HmiRecent>"), encoding="utf-8")
+    (folder / "Desktop.view").write_text(page_src("".join(f'<div id="{i}" data-tchmi-type="{BTN}"></div>' for i in ids),
+                                                  root_type=VIEW, root_id="Desktop"), encoding="utf-8")
+
+
+def test_scan_refuses_a_folder_with_several_projects_like_the_engine(tmp_path):
+    """TcHmiProject6's solution folder holds the project and two backup copies of it (end-to-end test, 2026-12-06):
+    the scan merged all three and reported 27 duplicate ids that were not there."""
+    _hmi(tmp_path / "Sln" / "Hmi")
+    _hmi(tmp_path / "Sln" / "Hmi_backup")
+    with pytest.raises(ValueError, match="holds 2 projects: Hmi/Hmi.hmiproj, Hmi_backup/Hmi.hmiproj. Give the folder of ONE project"):
+        scan_project(tmp_path / "Sln")
+
+
+def test_scan_leaves_out_the_pages_of_another_project_below_the_one_it_scans(tmp_path):
+    _hmi(tmp_path / "Hmi", ids=("a", "b"))
+    _hmi(tmp_path / "Hmi" / "tools" / "backup_before_register", ids=("a", "b"))
+    s = scan_project(tmp_path / "Hmi")
+    assert s["files"] == 1 and s["duplicate_ids"] == {} and s["project_files"] == ["Hmi.hmiproj"]
+    assert "1 more project file(s) below this folder are ignored" in s["notes"]
+
+
+def test_scan_of_a_solution_folder_with_one_project_scans_that_project(tmp_path):
+    _hmi(tmp_path / "Sln" / "Hmi")
+    (tmp_path / "Sln" / "Stray.content").write_text(page_src("", root_id="Stray"), encoding="utf-8")
+    s = scan_project(tmp_path / "Sln")
+    assert [x["file"] for x in s["pages"]] == ["Hmi/Desktop.view"] and s["project_files"] == ["Hmi/Hmi.hmiproj"]
+    assert any(n.startswith("project folder: Hmi") for n in s["notes"])
+
+
+def test_the_not_listed_note_says_when_it_shows_only_the_first_eight(tmp_path):
+    _hmi(tmp_path)
+    for i in range(10):
+        (tmp_path / f"P{i}.content").write_text(page_src("", root_id=f"P{i}"), encoding="utf-8")
+    [note] = [n for n in scan_project(tmp_path)["notes"] if "not listed" in n]
+    assert note.startswith("11 page file(s)") and "(the first 8)" in note
 
 
 def test_scan_notes_a_missing_package_list(tmp_path):
@@ -193,6 +235,19 @@ def test_bindings_inside_script_blocks():
     r = rows(f'<div id="a" data-tchmi-type="{BTN}">{trig}</div>')
     assert [(x["attribute"], x["marker"], x["expression"]) for x in r] == [
         ("data-tchmi-trigger", "s", "PLC1.MAIN.bStart"), ("data-tchmi-trigger", "ctrl", "Other::Text")]
+
+
+def test_an_expression_used_twice_in_one_attribute_is_one_row_with_its_uses():
+    """A Condition trigger names an expression in its test and in its branches (the dosing valve: every %pp% and
+    %ctrl% twice); the manifest listed each occurrence (end-to-end test, 2026-12-06)."""
+    trig = ('<script data-tchmi-target-attribute="data-tchmi-trigger" type="application/json">'
+            '[{"event": "a.onAttached", "actions": [{"objectType": "Condition", "parts": [{"if": [{"compare1": '
+            '{"objectType": "Symbol", "symbolExpression": "%pp%Open%/pp%"}, "compare2": {"objectType": "StaticValue", "value": true}}],'
+            ' "then": [{"objectType": "WriteToSymbol", "symbolExpression": "%ctrl%Lamp::FillColor%/ctrl%", "value": 1}]},'
+            ' {"else": [{"objectType": "WriteToSymbol", "symbolExpression": "%ctrl%Lamp::FillColor%/ctrl%", "value": 2}]}]}]}]</script>')
+    r = rows(f'<div id="a" data-tchmi-type="{BTN}" data-tchmi-text="%pp%Open%/pp%">{trig}</div>')
+    assert [(x["attribute"], x["expression"], x["uses"]) for x in r] == [
+        ("data-tchmi-text", "Open", 1), ("data-tchmi-trigger", "Open", 1), ("data-tchmi-trigger", "Lamp::FillColor", 2)]
 
 
 def test_bindings_in_invalid_json_block_are_still_found():

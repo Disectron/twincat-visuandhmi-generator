@@ -259,7 +259,7 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.5.1:** 1,990 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
+**State of the tests in 0.5.2:** 1,998 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
 (Windows, Python 3.11) with every push. **No test may be skipped:** `tests/conftest.py` reports a skipped test as
 failed, and the workflow checks the result file once more. The tests against Beckhoff's real packages run there
 too: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
@@ -311,6 +311,10 @@ nothing reads function descriptions yet).
 
     run-local-ci.cmd -Project "C:\...\TcHmiProject6" -Packages "C:\...\Packages" -PluginPython "C:\...\python.exe"
 
+**End-to-end test through Claude Code** (`tools/mcp-e2e-test.md`): a prompt that has Claude Code call every
+tool, resource and human-only command against a second server instance with its own data folder, build and
+save into a copy of the project, and write a report to paste back. First run (0.5.1): 119 calls, 117 passed.
+
 `-Project` defaults to `TWINCAT_VISU_PROJECT`, else `%USERPROFILE%\OneDrive\Documents\TcXaeShell\TcHmiProject6`;
 `-Packages` is found inside it; `-PluginPython` defaults to the `python` on PATH. Stage 7 writes into the HMI
 project the `.sln` lists (backup copies of the project in the solution folder are left alone). Each run of
@@ -339,6 +343,23 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 ## Version history
 
+* 0.5.2 (2026-12-06) Findings of the first end-to-end test through Claude Code (`tools/mcp-e2e-test.md`).
+  * Every answer is sent once. SDKs from 1.10 on also sent each answer as structured content
+    `{"result": "<the same text>"}`: a client showed JSON inside JSON, and every answer was twice as long.
+  * `te2000_scan_project` takes one project per call, as the engine does: a solution folder with backup copies of
+    the project is refused, and pages of another project below the one scanned are left out (the test scanned
+    TcHmiProject6's solution folder and got 27 duplicate ids that were not there).
+  * The theme style sheet no longer names the bundle: the house theme from a second bundle is "unchanged", not a
+    one-byte replacement that needed overwrite.
+  * The binding manifest lists an expression once per control and attribute, with `uses` (a Condition trigger
+    names it in its test and its branches).
+  * Messages: "600" for FontWeight says it is not one of the names (was "expected string, got number"); a bundle
+    with only framework controls no longer says "no .hmiproj found"; an empty lesson list says so; "already
+    exists"; the "not listed" note says when it shows only the first 8 names.
+  * `run-local-ci.ps1` 1.2 and `run-tests.ps1` 1.5: every pytest run gets its own `--basetemp` under
+    `%TEMP%\twincat-visu-pytest`. pytest's clean-up of `%TEMP%\pytest-of-<user>` raised "Access is denied" on
+    its `pytest-current` link after every test had passed, and the run read FAIL. The local CI now says whether
+    tests failed (each one named) or pytest failed after the last test.
 * 0.5.1 (2026-12-06) Local CI run and package sweep.
   * `run-local-ci.cmd`: the GitHub run, your project's packages, the plugin's first start and the engine proof
     on a copy of the project, in one run on the PC (Tests section).

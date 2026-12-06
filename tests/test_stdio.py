@@ -164,6 +164,20 @@ def test_lessons_tools(env):
     assert failed(dup) and "Duplicate" in text(dup)
 
 
+def test_every_answer_is_sent_once(env):
+    """No structured copy of the text ({"result": "..."}): a client showed JSON inside JSON, and every answer was
+    twice as long (end-to-end test, 2026-12-06; server 0.5.2). An empty lesson list says so."""
+    async def body(s):
+        return (await call(s, "te2000_lessons_list", status="pending"),
+                await call(s, "te2000_lessons_list", status="pending", response_format="json"),
+                (await s.list_tools()).tools)
+    md, js, tools = run(env, body)
+    assert text(md) == "No lessons with status pending." and json.loads(text(js)) == []
+    for r in (md, js):
+        assert getattr(r, "structuredContent", getattr(r, "structured_content", None)) is None
+    assert all(getattr(t, "outputSchema", getattr(t, "output_schema", None)) is None for t in tools)
+
+
 def test_unknown_parameter_is_refused(env):
     async def body(s):
         return await call(s, "te2000_lessons_list", nonsense=1)

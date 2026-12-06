@@ -43,6 +43,9 @@
                      largest exit code was used, which is 0 when a step ends with a negative code).
     1.4  2026-12-06  The package sweep (tests\test_package_sweep.py) needs the packages: step 3 leaves it out,
                      step 4 runs it with test_real_packages.py.
+    1.5  2026-12-06  Every pytest run gets its own --basetemp (function PytestTemp, as in run-local-ci.ps1 1.2):
+                     pytest's clean-up of %TEMP%\pytest-of-cctra raised PermissionError after all tests had
+                     passed and ended with exit code 1 (local CI run of 2026-12-06 14:17).
 #>
 param([string]$Packages = $env:TWINCAT_VISU_PACKAGES)
 
@@ -55,6 +58,20 @@ $steps = 5
 function Step($n, $text) { Write-Host ""; Write-Host "[$n/$steps] $text" -ForegroundColor Cyan }
 function Done($text)     { Write-Host "      OK  $text" -ForegroundColor Green }
 function Fail($text)     { Write-Host "      FAILED  $text" -ForegroundColor Red }
+function PytestTemp($name) {
+    # --basetemp for one pytest run: a new folder %TEMP%\twincat-visu-pytest\<time>-<name>. Without it pytest
+    # works in %TEMP%\pytest-of-<user> and ends every run by checking the "pytest-current" link there; on Ryan's
+    # PC that check raised "Access is denied" after every test had passed, and pytest ended with exit code 1.
+    # With --basetemp pytest makes no such link, and its end-of-run check looks only inside that folder. Older
+    # folders of the same name are removed first, with rmdir: unlike Remove-Item -Recurse of PowerShell 5.1 it
+    # never follows a link into the folder it points to. One that cannot be removed now (a file still open) is
+    # left for a later run.
+    $base = Join-Path $env:TEMP "twincat-visu-pytest"
+    New-Item -ItemType Directory -Force -Path $base | Out-Null
+    Get-ChildItem -Path $base -Directory -Filter "*-$name" -ErrorAction SilentlyContinue |
+        ForEach-Object { & cmd.exe /d /c rmdir /s /q $_.FullName 2>&1 | Out-Null }
+    return (Join-Path $base "$(Get-Date -Format yyyyMMdd-HHmmss)-$name")
+}
 
 Step 1 "Checking Python"
 $py = Get-Command python -ErrorAction SilentlyContinue
@@ -94,7 +111,8 @@ if (Test-Path $venvPy) {
 Done "using $mode"
 
 Step 3 "Unit tests"
-& $runPy -m pytest tests --ignore=tests\test_real_packages.py --ignore=tests\test_package_sweep.py -q --tb=short -p no:cacheprovider 2>&1 | Tee-Object -FilePath $log -Append
+$tmpUnit = PytestTemp "unit"
+& $runPy -m pytest tests --ignore=tests\test_real_packages.py --ignore=tests\test_package_sweep.py -q --tb=short -p no:cacheprovider "--basetemp=$tmpUnit" 2>&1 | Tee-Object -FilePath $log -Append
 $unit = $LASTEXITCODE
 if ($unit -eq 0) { Done "all unit tests passed" } else { Fail "unit tests failed (exit code $unit)" }
 
@@ -112,7 +130,8 @@ if ($Packages -and -not (Test-Path $Packages)) {
 if ($real -eq 0) {
     $env:TWINCAT_VISU_PACKAGES = $Packages
     Write-Host "      packages: $Packages"
-    & $runPy -m pytest tests\test_real_packages.py tests\test_package_sweep.py -q --tb=short -p no:cacheprovider 2>&1 | Tee-Object -FilePath $log -Append
+    $tmpReal = PytestTemp "real"
+    & $runPy -m pytest tests\test_real_packages.py tests\test_package_sweep.py -q --tb=short -p no:cacheprovider "--basetemp=$tmpReal" 2>&1 | Tee-Object -FilePath $log -Append
     $real = $LASTEXITCODE
     if ($real -eq 0) { Done "real-package tests passed" } else { Fail "real-package tests failed (exit code $real)" }
 }

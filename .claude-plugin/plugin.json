@@ -1,7 +1,7 @@
 {
   "name": "twincat-visu",
   "displayName": "TwinCAT HMI (twincat-visu)",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "MCP server for TwinCAT 3 HMI files: TE2000 1.14 pages, user controls, localisation, code-behind, themes and framework controls through one bundle engine; Beckhoff example search; design checks; TF1800 .TcVIS member map and probes.",
   "author": {
     "name": "Ryan Harris (Transflo Pumps)",

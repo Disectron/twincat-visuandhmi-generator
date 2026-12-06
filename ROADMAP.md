@@ -1,6 +1,7 @@
 # Roadmap
 
-State on 2026-12-06, version 0.5.1 (0.5.0 plus the local CI run and the package sweep). Each step names what proves it is done. "Proof" means a test on
+State on 2026-12-06, version 0.5.2 (0.5.0 plus the local CI run, the package sweep and the fixes of the first
+end-to-end test through Claude Code). Each step names what proves it is done. "Proof" means a test on
 Ryan's PC or a file loaded in TcXaeShell, not a statement in this file.
 
 ## 0. Before anything else: proof of what exists
