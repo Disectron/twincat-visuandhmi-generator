@@ -7,6 +7,10 @@ Kinds follow the marker of the expression as seen in Designer-written files:
 
 Version history
   2.0  2026-12-05  Rebuilt on page.py; reads attributes and JSON script blocks (triggers, symbol objects).
+  2.1  2026-12-06  One row per control, attribute and expression, with "uses": how often it occurs there. A
+                   Condition trigger names the same expression in its test and in its branches, and each
+                   occurrence was a row of its own (end-to-end test: every %pp% / %ctrl% of the dosing valve
+                   listed twice).
 """
 
 from __future__ import annotations
@@ -39,16 +43,27 @@ def _strings(v: Any):
 
 
 def extract(p: Page) -> list[dict[str, Any]]:
+    """One row per control, attribute and expression, in the order they first occur; "uses" counts the
+    occurrences in that attribute (a Condition trigger names an expression in its test and its branches)."""
     rows: list[dict[str, Any]] = []
+    seen: dict[tuple, dict[str, Any]] = {}
+
+    def add(c, attribute: str, marker: str, expr: str, line: int) -> None:
+        key = (c.label, attribute, marker, expr)
+        if key in seen:
+            seen[key]["uses"] += 1
+            return
+        seen[key] = {"control": c.label, "type": c.stype, "attribute": attribute, "marker": marker,
+                     "kind": KINDS.get(marker, "other"), "expression": expr, "line": line, "uses": 1}
+        rows.append(seen[key])
+
     for c in p.controls():
         for k, v in c.attrs.items():
             for marker, expr in _rows(v):
-                rows.append({"control": c.label, "type": c.stype, "attribute": k, "marker": marker,
-                             "kind": KINDS.get(marker, "other"), "expression": expr, "line": c.line})
+                add(c, k, marker, expr, c.line)
         for s in c.scripts:
             texts = _strings(s.value) if s.valid else [s.raw]
             for t in texts:
                 for marker, expr in _rows(t):
-                    rows.append({"control": c.label, "type": c.stype, "attribute": s.target, "marker": marker,
-                                 "kind": KINDS.get(marker, "other"), "expression": expr, "line": s.line})
+                    add(c, s.target, marker, expr, s.line)
     return rows

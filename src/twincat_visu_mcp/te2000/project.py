@@ -21,6 +21,11 @@ Version history
                    - The new text is parsed as XML before it is returned; a result that does not parse is
                      refused (when the text parsed before).
                    - choose_project_file(): the one rule for which project a folder means.
+  2.5  2026-12-06  scan_project() follows choose_project_file() as the engine does: a folder with several projects
+                   and none directly in it is refused, and the pages of the other projects (backup copies of the
+                   project inside the solution folder) are not scanned. The end-to-end test on the Windows PC
+                   scanned TcHmiProject6's solution folder: three projects merged, 27 false duplicate ids.
+                   The "not listed" note says when it shows only the first 8 names.
 """
 
 from __future__ import annotations
@@ -163,7 +168,15 @@ def choose_project_file(root: Path, candidates: list[Path]) -> tuple[Optional[Pa
 
 
 def scan_project(root: Path) -> dict[str, Any]:
-    files = iter_files(root)
+    """Pages, regions, ids, project file and package versions of ONE project: the one choose_project_file()
+    picks for `root`. Pages under the folder of another project file (a backup copy of the project, a second
+    project in the solution) are left out. Raises ValueError when `root` holds several projects and none
+    directly in it, with the same message as the engine."""
+    all_pf = find_project_files(root)
+    chosen, choice_note = choose_project_file(root, all_pf)
+    base = chosen.parent.resolve() if chosen else root.resolve()
+    others = [p.parent.resolve() for p in all_pf if chosen is None or p.resolve() != chosen.resolve()]
+    files = [f for f in iter_files(base) if not any(o != base and o in f.resolve().parents for o in others)]
     ids: dict[str, list[str]] = defaultdict(list)
     pages: list[dict[str, Any]] = []
     regions: list[dict[str, Any]] = []
@@ -188,7 +201,9 @@ def scan_project(root: Path) -> dict[str, Any]:
                                 "height": _num(a.get("data-tchmi-height")), "height_unit": a.get("data-tchmi-height-unit") or "px",
                                 "anchors": {k: a[f"data-tchmi-{k}"] for k in ("left", "top", "right", "bottom") if f"data-tchmi-{k}" in a}})
     duplicates = {k: v for k, v in ids.items() if len(v) > 1}
-    pf = find_project_files(root)
+    pf = [chosen] if chosen else []
+    if choice_note:
+        notes.append(choice_note)
     version: dict[str, Any] = {"te2000": "unknown", "markers": {}, "packages": {}}
     if pf:
         proj_text = pf[0].read_text(encoding="utf-8-sig", errors="replace")
@@ -207,10 +222,9 @@ def scan_project(root: Path) -> dict[str, Any]:
             pg_["in_project_file"] = rel_to_proj in listed if rel_to_proj else False
         missing = [x["file"] for x in pages if not x["in_project_file"]]
         if missing:
-            notes.append(f"{len(missing)} page file(s) exist on disk but are not listed in {pf[0].name}: {missing[:8]}"
+            shown = f"{missing[:8]} (the first 8)" if len(missing) > 8 else f"{missing}"
+            notes.append(f"{len(missing)} page file(s) exist on disk but are not listed in {pf[0].name}: {shown}"
                          " - add them in the Solution Explorer (Add > Existing Item) or they will not be part of the HMI.")
-        if len(pf) > 1:
-            notes.append(f"{len(pf)} project files found; version read from {pf[0].relative_to(root).as_posix()}")
     else:
         notes.append("No .hmiproj found under this folder.")
     fixed = [r for r in regions if r["width"] and r["height"] and r["width_unit"] == "px" and r["height_unit"] == "px"]

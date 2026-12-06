@@ -1,6 +1,7 @@
 # Roadmap
 
-State on 2026-12-06, version 0.5.0 (0.4.0 plus the fixes of the adversarial review, no new capability). Each step names what proves it is done. "Proof" means a test on
+State on 2026-12-06, version 0.5.2 (0.5.0 plus the local CI run, the package sweep and the fixes of the first
+end-to-end test through Claude Code). Each step names what proves it is done. "Proof" means a test on
 Ryan's PC or a file loaded in TcXaeShell, not a statement in this file.
 
 ## 0. Before anything else: proof of what exists
@@ -8,6 +9,7 @@ Ryan's PC or a file loaded in TcXaeShell, not a statement in this file.
 | Step | Proof |
 |---|---|
 | Run the test suite (`run-tests.cmd`; GitHub Actions runs it on every push, no test skipped) | `test-results.txt` with 0 failed |
+| Run the local CI (`run-local-ci.cmd`): your project's packages, plugin first start, engine proof into a copy | `local-ci\local-ci-log.txt` ends with RESULT: PASS; `sweep-project.md` without offenders |
 | Load `examples\dosing-valve.bundle.json` in TcHmiProject6 | the three files open in the Designer, cards show, a lamp turns green on a real BOOL |
 | Fetch the public repositories (`examples-fetch`) | most repositories `fetched`, failures explained in `fetch-log.txt` |
 | WebGL test on the CX9240 (`controls\webgl-probe.html`) | the verdict line |
@@ -118,7 +120,9 @@ the 3D control's JavaScript tests; `te2000/formats.py` and `plugin/launch.py` mu
 | R3 | Edit existing pages: change, add and remove controls of a page on disk through its spec, with the round-trip check as the gate | a page edited twice still rebuilds identically apart from the edit |
 | R4 | Operator-HMI patterns (alarm list, recipe, manual operation, trend, login) | each loads in the Designer and is marked verified by a human |
 
-Still open from the review until checked on the Windows PC / in TcXaeShell: the first start of the plugin
-(`import mcp` after `pip --target`), a locked `tchmiconfig.json`, whether the Designer needs or regenerates
+Checked on the Windows PC (`run-local-ci.cmd`, RESULT: PASS on 2026-12-06): the plugin's first start, also on a
+Python without mcp (pip --target needs the `.pth` files read: launcher 1.2), and the real-package tests plus the
+package sweep against the project's own packages. Still open until checked in TcXaeShell: a locked `tchmiconfig.json`, whether the Designer needs or regenerates
 `content[]` / `userControls[]` / `views[]`, `<!--` in a JSON block in the Designer's own loader, and the
-engine-proof bundle in TcHmiProject6.
+engine-proof bundle in TcHmiProject6 (stage 7 of `run-local-ci.cmd` writes it into a copy; the Designer load is
+Ryan's step).

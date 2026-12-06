@@ -343,3 +343,13 @@ def test_search_finds(db, query, kind):
 def test_search_limit_and_miss(db):
     assert len(db.search("data-tchmi", limit=5)) == 5
     assert db.search("zzzzqq") == []
+
+
+def test_a_literal_error_says_what_is_wrong_with_the_value_not_that_its_type_differs(db):
+    """check_literal tries every reading of the text; of equally short error lists it takes the reading that has
+    the schema's type (schema.py 1.3). "600" for FontWeight said "expected string, got number" (end-to-end test)."""
+    fw = schema.FRAMEWORK_PREFIX + "FontWeight"
+    [err] = db.check_literal("600", fw)
+    assert "is not one of" in err and "expected" not in err
+    assert db.check_literal("-3", schema.GENERAL_PREFIX + "UDINT") == ["$: -3 is below the minimum 0"]
+    assert db.check_literal("2.5", schema.GENERAL_PREFIX + "UDINT") == ["$: expected integer, got number"]
