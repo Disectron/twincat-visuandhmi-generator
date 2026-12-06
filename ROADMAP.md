@@ -147,11 +147,17 @@ engine wrote (designer-check.md, "What TcXaeShell did") is read even on a pass: 
 ## Pending
 
 Work that is built but not verified, kept here until it is scored. An item leaves this list only with its
-evidence; it does not count as done before.
+evidence; it does not count as done before. P2 is work to do, not to verify: it makes the Designer check
+repeatable without Ryan at the keyboard, and the 0.6.1 gate does not wait for it.
 
 | # | What | Built | Missing | Scored by | Evidence |
 |---|---|---|---|---|---|
 | P1 | R1 through an agent: an agent builds a page for an existing project from `te2000_project_context` alone | 0.6.0 (tool), 0.6.1 (score); on the real project R1 SCORE 9/9 | the agent run (moved out of the 0.6.1 gate by Ryan, 2026-12-06) | end-to-end prompt 1.3, report item 8, each point checked against the B0/B1 logs (the agent grades itself, so its own score is not the evidence) | `report.md` and `logs\B0*`, `logs\B1*` with R1 SCORE 8/8 |
+| P2 | The Designer check run by Claude Code CLI on the Windows PC instead of by hand (Ryan, 2026-12-06), in four parts by what each needs: | | | | |
+| P2a | file checks: A1-A5 of `tools/designer_check.py` and the look-ups behind a failed point (where the build put the JavaScript, the `$schema` lines of the themes, the region sizes from `context`) | A1-A5 exist; they need a shell, nothing else | a Claude Code session with the shell allowed (the end-to-end session allows only the MCP tools) | the same script; Claude Code runs it | designer-check.md |
+| P2b | build and Error List: A4, M4 | - | how TcXaeShell builds an HMI project without the window: its command line (`/build`, as devenv) or the Visual Studio automation interface (Solution.SolutionBuild, the Error List) - not tried yet | the build's exit code and its error list, read by the script, not by eye | build log |
+| P2c | what Live-View shows: M3 (no control outside the visible area, text readable), M5 (texts in en and de), M6 (Reset writes its line) | - | a script with a browser (Playwright, on the PC) against the Live-View address TcXaeShell serves: element boxes against the viewport, contrast of each text's computed colour on its computed background (4.5:1), the texts after switching the locale through the framework's API, the console line after a click | measured values, not a model looking at a screenshot (that would be the agent grading itself) | liveview-check.md |
+| P2d | what only the TcXaeShell window shows: M1 (no reload or error prompt on opening), M7 (completion in the theme editor) | - | eyes on the window: Ryan, or computer use where a session has it (Claude Code CLI has none); M7 may be replaced by a check of the file once it is known whether the editor completes Beckhoff's own theme files | Ryan's y/n | designer-check.md |
 
 ## After 0.5.0 (decision D4 of the review, in this order)
 
