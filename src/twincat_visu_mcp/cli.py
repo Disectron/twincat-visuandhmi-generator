@@ -30,6 +30,7 @@ Version history
                    that need no prefix.
   0.5.3  2026-12-06  restore names the later runs that wrote the same files again (the restore goes back past them);
                    check and design refuse a path that does not exist with FAILED and exit code 1.
+  0.5.5  2026-12-06  schema-ingest shows each package's function count.
 """
 
 from __future__ import annotations

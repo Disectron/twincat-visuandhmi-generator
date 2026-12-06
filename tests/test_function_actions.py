@@ -6,15 +6,19 @@ What is checked, and what is not (engine.py 1.7, schema.py 1.4):
     (a rest parameter takes any number), is a REF warning;
   - a ContextReference argument (ctx) is not counted: the framework puts it in;
   - a name that differs from a known function's name in letter case alone is a REF warning;
-  - any other unknown name is left alone: the namespace does not tell the package (the recipe functions share
-    TcHmi.Functions.Beckhoff with Beckhoff.TwinCAT.HMI.Functions), and a package that is not ingested would make
-    every call into it a false warning;
+  - so is a full name in a namespace whose functions are known but which is not among them (an invented
+    TcHmi.Functions.Beckhoff.FormatNumber once the Functions package is ingested);
+  - a short name nothing has, and a full name in a namespace nothing describes, are left alone (a package that
+    is not ingested, a function registered by script alone);
   - a Function object outside the trigger list (a formatter, a row classes provider) is not checked: the control
     passes its leading parameters.
-Measured on the 54 public projects with function descriptions of their own (ROADMAP, Engine stability S5).
+Measured on the 761 trigger Function actions of the public projects against TcHmiProject6's 62 package
+descriptions and each project's own (ROADMAP, Engine stability S5).
 
 Version history
   1.0  2026-12-06  First version.
+  1.1  2026-12-06  The namespace rule is back (Ryan's run: the recipe functions are in Functions 14.7.3, not in
+                   another package as the first version claimed).
 """
 import json
 from pathlib import Path
@@ -211,16 +215,22 @@ def test_more_parameters_than_the_function_takes_is_a_warning_unless_it_has_a_re
     assert told(action("Join", 0), desc(("rest", GEN + "Any", True, True))) == []         # a rest parameter is never "needed"
 
 
-def test_an_unknown_name_is_reported_only_when_it_differs_in_letter_case_alone():
+def test_an_unknown_name_is_reported_when_it_differs_in_letter_case_or_its_namespace_is_known():
     functions = {"TcHmi.Functions.Beckhoff.SetLocale": desc(), "TcHmi.Functions.Beckhoff.CreateBinding": desc()}
-    functions["TcHmi.Functions.Beckhoff.SetLocale"]["name"] = "SetLocale"
-    functions["TcHmi.Functions.Beckhoff.CreateBinding"]["name"] = "CreateBinding"
+    for full, d in functions.items():
+        d["name"], d["namespace"] = full.rsplit(".", 1)[1], full.rsplit(".", 1)[0]
     assert told(action("TcHmi.Functions.Beckhoff.setlocale"), None, functions) == [
         ("fn:TcHmi.Functions.Beckhoff.setlocale", "a Function action calls 'TcHmi.Functions.Beckhoff.setlocale'; the function is named "
                                                   "'TcHmi.Functions.Beckhoff.SetLocale' (function names are case-sensitive)")]
     assert told(action("createBinding"), None, functions)[0][1].endswith("named 'CreateBinding' (function names are case-sensitive)")
-    assert told(action("TcHmi.Functions.Beckhoff.TeachRecipe"), None, functions) == []     # another package: left alone
+    assert told(action("TcHmi.Functions.Beckhoff.FormatNumber", 2), None, functions) == [
+        ("fn:TcHmi.Functions.Beckhoff.FormatNumber", "a Function action calls 'TcHmi.Functions.Beckhoff.FormatNumber', which the known "
+                                                     "functions of TcHmi.Functions.Beckhoff do not include (check the name; a function of a "
+                                                     "package or file that is not ingested needs its *.function.json)")]
+    assert told(action("TcHmi.Functions.Other.Anything"), None, functions) == []           # a namespace nothing describes
+    assert told(action("FormatNumber"), None, functions) == []                             # a short name nothing has
     assert told(action("Whatever"), None, None) == []
+    assert told(action("TcHmi.Functions.Beckhoff.X"), None, None) == []
 
 
 def test_a_short_name_several_functions_have_is_not_checked():
@@ -261,11 +271,14 @@ def plan_with(db, hmi, *actions):
 
 def test_the_engine_checks_calls_into_the_ingested_packages(fn_db, hmi):
     assert plan_with(fn_db, hmi, action("TcHmi.Functions.Beckhoff.SetLocale", 1), action("Logout"),
-                     action("TcHmi.Functions.Beckhoff.TeachRecipe", 4)) == []
-    assert plan_with(fn_db, hmi, action("SetLocale"), action("TcHmi.Functions.Beckhoff.logout")) == [
+                     action("TcHmi.Functions.Recipes.TeachRecipe", 4)) == []                # a namespace nothing describes
+    assert plan_with(fn_db, hmi, action("SetLocale"), action("TcHmi.Functions.Beckhoff.logout"), action("TcHmi.Functions.Beckhoff.FormatNumber")) == [
         ("WARN", "b1", "'SetLocale' needs at least 1 parameter(s) (value); the Function action passes 0"),
         ("WARN", "b1", "a Function action calls 'TcHmi.Functions.Beckhoff.logout'; the function is named 'TcHmi.Functions.Beckhoff.Logout' "
-                       "(function names are case-sensitive)")]
+                       "(function names are case-sensitive)"),
+        ("WARN", "b1", "a Function action calls 'TcHmi.Functions.Beckhoff.FormatNumber', which the known functions of "
+                       "TcHmi.Functions.Beckhoff do not include (check the name; a function of a package or file that is not "
+                       "ingested needs its *.function.json)")]
 
 
 def test_the_engine_checks_calls_into_the_projects_own_functions(db, hmi):

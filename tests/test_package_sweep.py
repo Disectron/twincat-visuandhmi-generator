@@ -55,7 +55,9 @@ Version history
   1.2  2026-12-06  Engine stability S5: the engine checks Function actions against the function descriptions, so
                    the notes say so; new check of the Function actions in the built-in examples (a function the
                    packages describe must take the number of parameters Beckhoff's own pages pass; functions they
-                   do not describe are a note, as the pinned packages hold no Functions package).
+                   do not describe are a note, as the pinned packages hold no Functions package). The engine's
+                   namespace rule makes a name in a namespace the packages describe an offender (Ryan's packages:
+                   all 25 such calls of the examples described).
 """
 import json
 import os
@@ -684,12 +686,14 @@ def test_every_function_action_of_the_built_in_examples(sweep):
                 for action in _function_actions(s.value) if s.valid and s.target == "data-tchmi-trigger" else []:
                     n["function actions"] += 1
                     desc = schema.find_function(functions, action["fn"])
-                    if desc is None:
+                    n["described"] += desc is not None
+                    told = []
+                    engine._check_function_call(action, desc, lambda what, text: told.append(f"{f.name} {c.label}: {text}"), functions)
+                    offenders += told
+                    if desc is None and not told:
                         unknown.setdefault(action["fn"], []).append(f.name)
-                    else:
-                        n["described"] += 1
-                    engine._check_function_call(action, desc, lambda what, text: offenders.append(f"{f.name} {c.label}: {text}"), functions)
-    notes = [f"{len(unknown)} function name(s) these packages do not describe (the engine checks only their letter case): " + ", ".join(f"{k} ({len(v)}x)" for k, v in sorted(unknown.items())[:12])
+    notes = [f"{len(unknown)} function name(s) these packages do not describe, in namespaces they do not describe either (the "
+             "engine leaves them alone): " + ", ".join(f"{k} ({len(v)}x)" for k, v in sorted(unknown.items())[:12])
              + (" ..." if len(unknown) > 12 else "")] if unknown else []
     _verdict("functions: every Function action of the built-in examples", n, offenders, notes, may_be_none=("described",))
 

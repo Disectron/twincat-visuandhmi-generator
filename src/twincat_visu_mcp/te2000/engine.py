@@ -98,11 +98,17 @@ Version history
                    than the function requires or more than it takes is a REF warning, and so is a name that differs
                    from a known function's name in letter case alone. Only trigger actions are checked (a formatter
                    or row classes provider gets its leading parameters from the control), and a ContextReference
-                   argument is not counted (the framework puts it in). Other unknown names are left alone: functions
-                   come from several packages (Beckhoff.TwinCAT.HMI.Functions is listed by 190 of the 213
-                   packages.config files of the public projects; the recipe functions share its namespace
-                   TcHmi.Functions.Beckhoff but not its package), so neither the name nor the namespace tells
-                   whether the package that holds it was ingested. Parameter types are not checked (schema.py 1.4).
+                   argument is not counted (the framework puts it in). A full name in a namespace whose functions
+                   are known but which is not among them is a REF warning too: an invented name such as
+                   TcHmi.Functions.Beckhoff.FormatNumber. Any other unknown name (a namespace nothing describes)
+                   is left alone. Measured on the 761 trigger Function actions of the public projects against
+                   Ryan's packages (Functions 14.7.3: 60 descriptions, BaseTemplate 14.7.4 and Controls 14.9.10:
+                   one each) and each project's own descriptions: 0 of 301 calls into the packages warned; 4 of
+                   399 calls into a project's own functions, each a real mismatch; the namespace rule 12, all in
+                   "Neuer Ordner" (new folder) copies of user controls calling functions their project does not
+                   describe. A first version of 0.5.5 left every unknown name alone on the claim that the recipe
+                   functions live in another package; Ryan's run showed them in Functions 14.7.3. Parameter types
+                   are not checked (schema.py 1.4).
 """
 
 from __future__ import annotations
@@ -487,11 +493,12 @@ def _dicts(value: Any):
 def _check_function_call(action: dict[str, Any], desc: Optional[dict[str, Any]], warn: Callable[[str, str], None],
                          functions: Optional[dict[str, dict[str, Any]]] = None) -> None:
     """A Function action against the description of the function it calls (None: no description of that name).
-    A name without a description is reported only when it differs from a known function's full or short name in
-    letter case alone (function names are case-sensitive). Any other unknown name is left alone: the namespace
-    says nothing about the package (TcHmi.Functions.Beckhoff.CreateBinding is in Beckhoff.TwinCAT.HMI.Functions,
-    TcHmi.Functions.Beckhoff.TeachRecipe in the recipe management package), and a package that is not ingested
-    would make every call into it a false warning."""
+    A name without a description is reported when it differs from a known function's full or short name in letter
+    case alone (function names are case-sensitive), or when it is a full name in a namespace of which functions
+    are known (TcHmi.Functions.Beckhoff once the Functions package is ingested): that package or file is there and
+    does not have it, so the name is wrong - an agent's invented TcHmi.Functions.Beckhoff.FormatNumber. A short
+    name nothing has, and a full name in a namespace nothing describes (a package that is not ingested, a
+    function registered by script alone), are left alone."""
     fn = action["fn"]
     if desc is None:
         low = fn.lower()
@@ -499,6 +506,11 @@ def _check_function_call(action: dict[str, Any], desc: Optional[dict[str, Any]],
                       | {v["name"] for v in (functions or {}).values() if v.get("name", "").lower() == low})
         if len(near) == 1 and near[0] != fn:            # equal: a short name of several functions, not checkable
             warn("fn:" + fn, f"a Function action calls '{fn}'; the function is named '{near[0]}' (function names are case-sensitive)")
+            return
+        space = fn.rsplit(".", 1)[0] if "." in fn else ""
+        if space and not near and any(v.get("namespace") == space for v in (functions or {}).values()):
+            warn("fn:" + fn, f"a Function action calls '{fn}', which the known functions of {space} do not include (check the "
+                             f"name; a function of a package or file that is not ingested needs its *.function.json)")
         return
     given = len(action["fnParams"]) if isinstance(action.get("fnParams"), list) else 0
     # a ContextReference argument (ctx) is put in by the framework, not passed in fnParams: Beckhoff's recipe

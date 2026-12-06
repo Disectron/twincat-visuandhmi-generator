@@ -357,12 +357,16 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 * 0.5.5 (2026-12-06) Engine stability S5 and S6 (ROADMAP).
   * A trigger's Function action is checked against the function descriptions (`*.function.json`) of the
-    ingested packages and of the project: fewer parameters than the function requires, more than it takes, or
-    a name that differs from a known function's name in letter case alone is a REF warning. A `ctx` argument
-    (ContextReference) is not counted, a Function object outside the trigger list (formatter, row classes
-    provider) is not checked, and an unknown name is left alone (the namespace does not tell the package). On
-    the 54 public projects with functions of their own: 399 described trigger calls, 4 warnings, each a real
-    mismatch between a page and its project's function description.
+    ingested packages and of the project: fewer parameters than the function requires, more than it takes, a
+    name that differs from a known function's name in letter case alone, or a full name in a namespace whose
+    functions are known but which is not among them (an invented `TcHmi.Functions.Beckhoff.FormatNumber`) is a
+    REF warning. A `ctx` argument (ContextReference) is not counted, a Function object outside the trigger list
+    (formatter, row classes provider) is not checked, and a name in a namespace nothing describes is left
+    alone. Measured on the 761 trigger Function actions of the public projects against the function
+    descriptions of TcHmiProject6's packages (Functions 14.7.3: 60; BaseTemplate, Controls: one each) and each
+    project's own: none of the 301 calls into the packages warned; 4 of the 399 calls into a project's own
+    functions did, each a real mismatch; the name rule 12 times, all in "Neuer Ordner" (new folder) copies of
+    user controls calling functions their project does not describe.
   * `te2000_schema_ingest` reads the function descriptions of the packages; a package that holds only functions
     (`Beckhoff.TwinCAT.HMI.Functions`) is added to an ingested schema with `add`. Schema status and ingest show
     each package's function count.

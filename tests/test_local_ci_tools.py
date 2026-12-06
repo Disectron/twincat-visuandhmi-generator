@@ -13,7 +13,8 @@ Version history
                    one short name, types only function descriptions use).
   1.3  2026-12-06  sweep 1.2: the Function actions of the built-in examples through the engine's rule - clean on
                    the synthetic packages, and a planted description with another parameter count and one with
-                   another letter case are named.
+                   another letter case are named; with TcHmi.Functions.Beckhoff described, a call into it that
+                   nothing describes is named (the engine's namespace rule).
 """
 import importlib.util
 import json
@@ -393,9 +394,17 @@ def test_a_type_only_a_function_description_uses_is_a_note(cleaned):
 FN_CHECK = "functions: every Function action of the built-in examples"
 
 
-def test_the_function_actions_of_the_built_in_examples_pass_the_engines_rule(cleaned):
-    sweep_module, sw = cleaned
-    sweep_module.test_every_function_action_of_the_built_in_examples(sweep=sw)
+def test_the_function_actions_of_the_built_in_examples_pass_the_engines_rule(tmp_path, monkeypatch):
+    """Packages without function descriptions (the pinned ones of the GitHub run have none in
+    TcHmi.Functions.Beckhoff): every call of the examples is left alone and named in a note."""
+    import shutil
+    import test_package_sweep as sweep_module
+    from twincat_visu_mcp.te2000 import schema
+    monkeypatch.setenv("TWINCAT_VISU_DATA", str(tmp_path / "data"))
+    monkeypatch.setattr(sweep_module, "_results", {})
+    root = clean(tmp_path / "pkgs")
+    shutil.rmtree(root / "Beckhoff.TwinCAT.HMI.Controls.14.1.0" / "runtimes" / "native1.12-tchmi" / "Fn")
+    sweep_module.test_every_function_action_of_the_built_in_examples(sweep=sweep_module.Sweep(schema.SchemaDB(schema.ingest([root])), [root]))
     r = sweep_module._results[FN_CHECK]
     assert r["offenders"] == [] and r["checked"]["function actions"] > 0 and r["checked"]["described"] == 0
     assert any("TcHmi.Functions.Beckhoff.CreateBinding (2x)" in n for n in r["notes"])        # not described here: a note
@@ -419,6 +428,10 @@ def test_a_function_the_examples_call_otherwise_is_named(tmp_path, monkeypatch):
     assert r["checked"]["described"] == 2
     assert any("'TcHmi.Functions.Beckhoff.CreateBinding' takes 1 parameter(s) (source); the Function action passes 3" in o for o in r["offenders"])
     assert any("the function is named 'TcHmi.Functions.Beckhoff.activaterecipe'" in o for o in r["offenders"])
+    # TcHmi.Functions.Beckhoff is described now, so a call into it that nothing describes is a wrong name
+    assert any("'TcHmi.Functions.Beckhoff.TeachRecipe', which the known functions of TcHmi.Functions.Beckhoff do not include" in o
+               for o in r["offenders"])
+    assert not any("TcHmi.Functions.Beckhoff" in n for n in r["notes"])
 
 
 def test_a_sweep_that_checks_nothing_fails(planted):

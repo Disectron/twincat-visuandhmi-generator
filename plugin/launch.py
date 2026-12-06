@@ -34,6 +34,9 @@ Version history
                    run-local-ci.cmd stage 6b, close to the time Claude Code waits for a server). The folder is
                    ~/.claude/plugins/data/<id>, <id> being 'twincat-visu@<marketplace>' with every character
                    other than a letter, digit, '_' or '-' replaced by '-' (Claude Code's plugin reference).
+                   After an install the launcher says that pip's 'dependency conflicts' lines (run-local-ci stage
+                   6b: apns2, djangorestframework-jwt, pyopenssl of the Python itself) concern the Python's own
+                   packages, not the server.
 """
 
 from __future__ import annotations
@@ -113,7 +116,8 @@ def install(target: Path, run=subprocess.run) -> None:
     res = run(cmd, stdout=sys.stderr, stderr=sys.stderr)
     if res.returncode != 0:
         raise SystemExit(f"[twincat-visu launcher] pip failed (exit {res.returncode}). Run by hand and send the output:\n  {' '.join(cmd)}")
-    say("dependencies installed")
+    say("dependencies installed (pip's 'dependency conflicts' lines, if any, compare this Python's own packages with this "
+        "folder; neither uses the other: the folder is only on the server's import path)")
 
 
 def check_python() -> None:

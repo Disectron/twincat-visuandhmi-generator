@@ -223,11 +223,21 @@ function the project describes):
 - With both exceptions: 4 warnings, each a real mismatch between a page and its project's description
   (F_NumInputOpen called with 0 of its 3 required parameters, three times; AddToTrendChart with one more than
   it takes).
-- An unknown name is not reported. A first version flagged a full name in a namespace whose functions were
-  known; Beckhoff's recipe functions (TcHmi.Functions.Beckhoff.TeachRecipe ...) share that namespace with
-  Beckhoff.TwinCAT.HMI.Functions (190 of 213 `packages.config` list it) but live in another package, so a
-  schema holding one of them would have flagged every call into the other. Only a name that differs from a
-  known one in letter case alone is reported.
+- Unknown names. The first build of 0.5.5 dropped the warning for a full name in a namespace whose functions
+  are known, on the claim that Beckhoff's recipe functions (TcHmi.Functions.Beckhoff.TeachRecipe ...) live in
+  another package than Beckhoff.TwinCAT.HMI.Functions. That claim was inferred from the names and never
+  measured. Ryan's local CI run of that build contradicted it (the examples' 10 recipe calls were described,
+  and RecipeManagement 25.0.122 holds no description), and the function descriptions of his packages
+  confirmed it: Functions 14.7.3 holds 60, the six recipe functions among them; BaseTemplate 14.7.4 and
+  Controls 14.9.10 one each. Without the rule the engine could not catch an invented Beckhoff name, the most
+  likely mistake of an agent writing triggers.
+- Measured again before the correction, with the engine's own rule, on all 761 trigger Function actions of the
+  public projects against those 62 descriptions and each project's own: 301 calls into the packages, none
+  warned (the parameter-count rule's first test on Beckhoff's functions); 399 into a project's own functions,
+  4 warned (the mismatches above); the name rule 12, every one in a "Neuer Ordner" (new folder) copy of a
+  user control calling functions its project does not describe. A short name nothing has, and a full name in a
+  namespace nothing describes (49 calls), are left alone. The rule is back; a name that differs in letter case
+  alone is still reported first.
 - Not checked: parameter types (BigInt, Locale, ProjectLocale, TimeZone have no schema in any package), and
   functions of packages that are not ingested. The pinned packages of the GitHub run hold no Functions
   package; the sweep's check of the built-in examples therefore proves the rule on Ryan's packages only.
