@@ -11,6 +11,9 @@ Version history
   1.1  2026-12-06  plugin_smoke 1.1: --no-site, where mcp comes from, the pywin32 probe after a failed start.
   1.2  2026-12-06  engine_proof 1.1 (the project the .sln lists, --hmi-project); sweep 1.1 (two controls with
                    one short name, types only function descriptions use).
+  1.3  2026-12-06  sweep 1.2: the Function actions of the built-in examples through the engine's rule - clean on
+                   the synthetic packages, and a planted description with another parameter count and one with
+                   another letter case are named.
 """
 import importlib.util
 import json
@@ -385,6 +388,37 @@ def test_a_type_only_a_function_description_uses_is_a_note(cleaned):
     r = sweep_module._results["types: every type the packages use resolves"]
     assert r["offenders"] == [] and r["checked"]["function descriptions"] == 2
     assert any("tchmi:general#/definitions/TimeZone" in n and "TcHmi.Functions.Beckhoff.ToTimeString(timeZone)" in n for n in r["notes"])
+
+
+FN_CHECK = "functions: every Function action of the built-in examples"
+
+
+def test_the_function_actions_of_the_built_in_examples_pass_the_engines_rule(cleaned):
+    sweep_module, sw = cleaned
+    sweep_module.test_every_function_action_of_the_built_in_examples(sweep=sw)
+    r = sweep_module._results[FN_CHECK]
+    assert r["offenders"] == [] and r["checked"]["function actions"] > 0 and r["checked"]["described"] == 0
+    assert any("TcHmi.Functions.Beckhoff.CreateBinding (2x)" in n for n in r["notes"])        # not described here: a note
+
+
+def test_a_function_the_examples_call_otherwise_is_named(tmp_path, monkeypatch):
+    import test_package_sweep as sweep_module
+    from twincat_visu_mcp.te2000 import schema
+    monkeypatch.setenv("TWINCAT_VISU_DATA", str(tmp_path / "data"))
+    monkeypatch.setattr(sweep_module, "_results", {})
+    root = clean(tmp_path / "pkgs")
+    fn = root / "Beckhoff.TwinCAT.HMI.Controls.14.1.0" / "runtimes" / "native1.12-tchmi" / "Fn"
+    for name, args in (("CreateBinding", [{"name": "source", "type": "tchmi:general#/definitions/String", "required": True}]),
+                       ("activaterecipe", [])):
+        (fn / f"{name}.function.json").write_text(json.dumps({"function": {"name": name, "namespace": "TcHmi.Functions.Beckhoff",
+                                                                           "arguments": args}}), encoding="utf-8")
+    sw = sweep_module.Sweep(schema.SchemaDB(schema.ingest([root])), [root])
+    with pytest.raises(pytest.fail.Exception):
+        sweep_module.test_every_function_action_of_the_built_in_examples(sweep=sw)
+    r = sweep_module._results[FN_CHECK]
+    assert r["checked"]["described"] == 2
+    assert any("'TcHmi.Functions.Beckhoff.CreateBinding' takes 1 parameter(s) (source); the Function action passes 3" in o for o in r["offenders"])
+    assert any("the function is named 'TcHmi.Functions.Beckhoff.activaterecipe'" in o for o in r["offenders"])
 
 
 def test_a_sweep_that_checks_nothing_fails(planted):

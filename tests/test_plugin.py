@@ -4,6 +4,7 @@ Version history
   1.0  2026-12-05  First version.
   1.1  2026-12-06  launch.py 1.1: arguments are passed on, version check of the dependencies, purge().
   1.2  2026-12-06  launch.py 1.2: the .pth files of the dependency folder are processed (review item 19).
+  1.3  2026-12-06  launch.py 1.3: install-deps, the one-time install before Claude Code's first start (S6).
 """
 import importlib.util
 import json
@@ -263,3 +264,102 @@ def test_importable_but_too_old_dependencies_do_not_count(launch, monkeypatch):
     monkeypatch.setattr(launch, "purge", purged.append)
     assert launch.have_dependencies() is False
     assert purged == [("mcp", "pydantic", "pydantic_core")]
+
+
+# ---------------------------------------------------------------- install-deps (launch.py 1.3, stability S6)
+
+def _plugin_root(tmp_path, plugin="twincat-visu", market="disectron-hmi"):
+    root = tmp_path / "plugin-root"
+    (root / ".claude-plugin").mkdir(parents=True)
+    (root / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": plugin}), encoding="utf-8")
+    (root / ".claude-plugin" / "marketplace.json").write_text(json.dumps({"name": market}), encoding="utf-8")
+    return root
+
+
+def test_the_data_folder_is_named_as_claude_code_names_it(launch, tmp_path, monkeypatch):
+    monkeypatch.setattr(launch, "ROOT", _plugin_root(tmp_path, market="disectron.hmi"))
+    home = tmp_path / "home"
+    assert launch.plugin_data_folders(home) == [home / ".claude" / "plugins" / "data" / "twincat-visu-disectron-hmi"]
+    (home / ".claude" / "plugins" / "data" / "other-plugin").mkdir(parents=True)          # the data root exists, no folder of ours
+    assert launch.plugin_data_folders(home) == [home / ".claude" / "plugins" / "data" / "twincat-visu-disectron-hmi"]
+
+
+def test_existing_data_folders_of_the_plugin_are_found(launch, tmp_path, monkeypatch):
+    monkeypatch.setattr(launch, "ROOT", _plugin_root(tmp_path))
+    data = tmp_path / "home" / ".claude" / "plugins" / "data"
+    (data / "twincat-visu-my-market").mkdir(parents=True)
+    (data / "twincat-visu-not-a-folder").write_text("", encoding="utf-8")
+    assert launch.plugin_data_folders(tmp_path / "home") == [data / "twincat-visu-my-market"]
+    assert launch.plugin_data_folders() is not None                                       # the real home folder works too
+
+
+def test_without_the_plugins_names_the_folder_must_be_given(launch, tmp_path, monkeypatch):
+    monkeypatch.setattr(launch, "ROOT", tmp_path / "empty")
+    with pytest.raises(SystemExit, match="cannot read the plugin's names .* install-deps <the plugin's data folder>"):
+        launch.plugin_data_folders(tmp_path)
+
+
+def test_install_deps_with_dependencies_present_installs_nothing(launch, tmp_path, capsys):
+    rc = launch.install_deps([str(tmp_path / "data")], env={}, run=lambda *a, **k: pytest.fail("must not install"))
+    err = capsys.readouterr().err
+    deps = launch.deps_folder({"TWINCAT_VISU_DEPS": str(tmp_path / "data")})
+    assert rc == 0 and f"[1/3] dependency folder {deps}" in err and "can be imported already" in err and "[3/3] DONE" in err
+    launch.install_deps([str(tmp_path / "data")], env={}, run=lambda *a, **k: pytest.fail("must not install"))
+    assert sys.path.count(str(deps)) == 1                                                  # a second run adds it once
+
+
+def test_install_deps_installs_into_the_folder_from_the_environment(launch, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(launch, "have_dependencies", iter([False, True]).__next__)
+    ran = []
+    rc = launch.install_deps([], env={"TWINCAT_VISU_DEPS": str(tmp_path / "env")},
+                             run=lambda cmd, **k: ran.append(cmd) or SimpleNamespace(returncode=0))
+    target = launch.deps_folder({"TWINCAT_VISU_DEPS": str(tmp_path / "env")})
+    assert rc == 0 and ran[0][ran[0].index("--target") + 1] == str(target)
+    assert "installing them now" in capsys.readouterr().err
+
+
+def test_install_deps_finds_the_claude_code_data_folder(launch, tmp_path, monkeypatch):
+    monkeypatch.setattr(launch, "ROOT", _plugin_root(tmp_path))
+    monkeypatch.setattr(launch, "have_dependencies", iter([False, True]).__next__)
+    ran = []
+    launch.install_deps([], env={}, run=lambda cmd, **k: ran.append(cmd) or SimpleNamespace(returncode=0), home=tmp_path / "home")
+    want = tmp_path / "home" / ".claude" / "plugins" / "data" / "twincat-visu-disectron-hmi"
+    assert ran[0][ran[0].index("--target") + 1] == str(launch.deps_folder({"TWINCAT_VISU_DEPS": str(want)}))
+
+
+def test_install_deps_refuses_to_guess_between_several_data_folders(launch, tmp_path, monkeypatch):
+    monkeypatch.setattr(launch, "ROOT", _plugin_root(tmp_path))
+    data = tmp_path / "home" / ".claude" / "plugins" / "data"
+    for name in ("twincat-visu-a", "twincat-visu-b"):
+        (data / name).mkdir(parents=True)
+    with pytest.raises(SystemExit, match="several data folders: .*twincat-visu-a, .*twincat-visu-b. Name the one to fill"):
+        launch.install_deps([], env={}, home=tmp_path / "home")
+
+
+def test_install_deps_fails_when_the_install_did_not_help(launch, tmp_path, monkeypatch):
+    monkeypatch.setattr(launch, "have_dependencies", lambda: False)
+    with pytest.raises(SystemExit, match="still cannot be imported"):
+        launch.install_deps([str(tmp_path)], env={}, run=lambda *a, **k: SimpleNamespace(returncode=0))
+
+
+def test_install_deps_refuses_old_python(launch, monkeypatch, tmp_path):
+    monkeypatch.setattr(launch, "MIN_PYTHON", (99, 0))
+    with pytest.raises(SystemExit, match="99.0 or newer"):
+        launch.install_deps([str(tmp_path)], env={})
+
+
+def test_install_deps_reads_os_environ_by_default(launch, tmp_path, monkeypatch):
+    monkeypatch.setenv("TWINCAT_VISU_DEPS", str(tmp_path / "from-os"))
+    assert launch.install_deps([], run=lambda *a, **k: pytest.fail("must not install")) == 0
+    assert str(launch.deps_folder({"TWINCAT_VISU_DEPS": str(tmp_path / "from-os")})) in sys.path
+
+
+def test_main_with_install_deps_starts_no_server(launch, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(launch, "install_deps", lambda args: seen.setdefault("args", args) and 0)
+    monkeypatch.setattr(launch, "prepare", lambda: pytest.fail("must not prepare the server"))
+    monkeypatch.setattr(launch.runpy, "run_module", lambda *a, **k: pytest.fail("must not start the server"))
+    monkeypatch.setattr(sys, "argv", ["launch.py", "install-deps", "D:/data"])
+    with pytest.raises(SystemExit) as e:
+        launch.main()
+    assert seen == {"args": ["D:/data"]} and e.value.code == 0

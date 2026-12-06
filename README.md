@@ -74,6 +74,17 @@ starts `plugin/launch.py`, which installs the server's two dependencies (`mcp`, 
 `pip install --target` into the plugin's data folder: no virtual environment, nothing installed into the Python
 itself. The first start therefore needs internet and takes longer.
 
+That install took 50-63 s on the reference PC (`run-local-ci.cmd` stage 6b), close to the time Claude Code waits
+for a server to answer. Install the dependencies once beforehand, with the Python the plugin is set to use; the
+clone of the repository serves, as the dependency folder depends only on the plugin's data folder and the Python:
+
+    C:\easytime\Python\python.exe D:\twincat-HMIgeneration-server\plugin\launch.py install-deps
+
+It finds the plugin's data folder (`%USERPROFILE%\.claude\plugins\data\twincat-visu-disectron-hmi`; the name is
+`twincat-visu@disectron-hmi` with every character other than a letter, digit, `_` or `-` replaced by `-`), fills
+`deps-py311` there in three numbered steps and starts no server. A folder given after `install-deps` is used
+instead; with several data folders of this plugin it names them and asks for one.
+
 A private repository works when git on the PC can clone it (Git Credential Manager or `gh auth login`).
 Remove a server registered earlier with `claude mcp add` first (`claude mcp remove twincat-visu --scope user`),
 or the tools appear twice. Updates: `claude plugin marketplace update disectron-hmi`; the plugin version is the
@@ -259,7 +270,7 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.5.4:** 2,034 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
+**State of the tests in 0.5.5:** 2,071 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
 (Windows, Python 3.11) with every push. **No test may be skipped:** `tests/conftest.py` reports a skipped test as
 failed, and the workflow checks the result file once more. The tests against Beckhoff's real packages run there
 too: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
@@ -344,6 +355,20 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 ## Version history
 
+* 0.5.5 (2026-12-06) Engine stability S5 and S6 (ROADMAP).
+  * A trigger's Function action is checked against the function descriptions (`*.function.json`) of the
+    ingested packages and of the project: fewer parameters than the function requires, more than it takes, or
+    a name that differs from a known function's name in letter case alone is a REF warning. A `ctx` argument
+    (ContextReference) is not counted, a Function object outside the trigger list (formatter, row classes
+    provider) is not checked, and an unknown name is left alone (the namespace does not tell the package). On
+    the 54 public projects with functions of their own: 399 described trigger calls, 4 warnings, each a real
+    mismatch between a page and its project's function description.
+  * `te2000_schema_ingest` reads the function descriptions of the packages; a package that holds only functions
+    (`Beckhoff.TwinCAT.HMI.Functions`) is added to an ingested schema with `add`. Schema status and ingest show
+    each package's function count.
+  * `plugin/launch.py install-deps [folder]` installs `mcp` and `pydantic` into the plugin's data folder ahead
+    of Claude Code's first start (see "Install as a Claude Code plugin").
+  * The package sweep runs the Function actions of the built-in examples through the engine's rule.
 * 0.5.4 (2026-12-06) Engine stability S1-S4 (ROADMAP), the Designer questions answered from the public projects.
   * With `register_in_project` every page of a bundle is also listed in `tchmiconfig.json` "content",
     "userControls" or "views", in the entry form the Designer writes; it lists every page there.

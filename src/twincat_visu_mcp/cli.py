@@ -116,7 +116,8 @@ def main(argv: list[str] | None = None) -> int:
         s = schema.SchemaDB(idx).summary()
         print(f"[2/2] written to {schema.index_path()}")
         for p in s["packages"]:
-            print(f"      {p['name']}: {p['controls']} controls, version {', '.join(p['versions'])}")
+            functions = f", {p['functions']} functions" if p.get("functions") else ""
+            print(f"      {p['name']}: {p['controls']} controls{functions}, version {', '.join(p['versions'])}")
         print(f"DONE: {s['controls']} controls, {s['attributes']} attributes, {s['value_types']} value types"
               + (f"; {len(idx['skipped'])} unreadable file(s) skipped" if idx["skipped"] else ""))
         if idx.get("skipped_versions"):

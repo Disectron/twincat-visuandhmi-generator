@@ -93,6 +93,16 @@ Version history
                    S3: a write refused because another program holds the file (TcXaeShell with the project
                    open, an editor, a virus scanner) names the file and what to do; every file is put back as
                    before.
+  1.7  2026-12-06  Engine stability S5: a trigger's Function action is checked against the function descriptions
+                   of the ingested packages and the project's own *.function.json: a call with fewer parameters
+                   than the function requires or more than it takes is a REF warning, and so is a name that differs
+                   from a known function's name in letter case alone. Only trigger actions are checked (a formatter
+                   or row classes provider gets its leading parameters from the control), and a ContextReference
+                   argument is not counted (the framework puts it in). Other unknown names are left alone: functions
+                   come from several packages (Beckhoff.TwinCAT.HMI.Functions is listed by 190 of the 213
+                   packages.config files of the public projects; the recipe functions share its namespace
+                   TcHmi.Functions.Beckhoff but not its package), so neither the name nor the namespace tells
+                   whether the package that holds it was ingested. Parameter types are not checked (schema.py 1.4).
 """
 
 from __future__ import annotations
@@ -111,7 +121,7 @@ from .lint import PARAM_HOSTS, SKIP_DIRS, Finding
 from .page import parse_file, parse_text
 from .project import (add_content_entries, choose_project_file, find_framework_projects, find_project_files, iter_files,
                       read_packages_config, registered_files)
-from .schema import SchemaDB
+from .schema import SchemaDB, find_function, project_functions
 
 BUNDLE_KEYS = {"name", "files", "localization", "code_behind", "theme", "controls"}
 CONFIG = "Properties/tchmiconfig.json"
@@ -392,7 +402,7 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
                     findings.append(Finding("WARN", "TARGET", e["spec"]["file_name"], c.line, c.label,
                                             f"{a}=\"{v}\" is neither in this bundle nor in the project"))
 
-    _check_references(db, base, built_pages, id_types, on_disk | in_bundle, findings)
+    _check_references(db, base, built_pages, id_types, on_disk | in_bundle, findings, project_functions(base, SKIP_DIRS))
     _check_existing_hosts(db, base, entries, user_controls, target_paths, findings)
 
     for o in outputs:
@@ -474,11 +484,43 @@ def _dicts(value: Any):
             yield from _dicts(v)
 
 
+def _check_function_call(action: dict[str, Any], desc: Optional[dict[str, Any]], warn: Callable[[str, str], None],
+                         functions: Optional[dict[str, dict[str, Any]]] = None) -> None:
+    """A Function action against the description of the function it calls (None: no description of that name).
+    A name without a description is reported only when it differs from a known function's full or short name in
+    letter case alone (function names are case-sensitive). Any other unknown name is left alone: the namespace
+    says nothing about the package (TcHmi.Functions.Beckhoff.CreateBinding is in Beckhoff.TwinCAT.HMI.Functions,
+    TcHmi.Functions.Beckhoff.TeachRecipe in the recipe management package), and a package that is not ingested
+    would make every call into it a false warning."""
+    fn = action["fn"]
+    if desc is None:
+        low = fn.lower()
+        near = sorted({k for k in (functions or {}) if k.lower() == low}
+                      | {v["name"] for v in (functions or {}).values() if v.get("name", "").lower() == low})
+        if len(near) == 1 and near[0] != fn:            # equal: a short name of several functions, not checkable
+            warn("fn:" + fn, f"a Function action calls '{fn}'; the function is named '{near[0]}' (function names are case-sensitive)")
+        return
+    given = len(action["fnParams"]) if isinstance(action.get("fnParams"), list) else 0
+    # a ContextReference argument (ctx) is put in by the framework, not passed in fnParams: Beckhoff's recipe
+    # samples call DeleteRecipe(ctx, recipeReference) with one parameter
+    args = [a for a in desc["arguments"] if not str(a.get("type") or "").endswith("/ContextReference")]
+    need = [a["name"] for a in args if a["required"] and not a["rest"]]
+    most = None if any(a["rest"] for a in args) else len(args)
+    if given < len(need):
+        warn("fn-args:" + fn, f"'{fn}' needs at least {len(need)} parameter(s) ({', '.join(need)}); the Function action passes {given}")
+    elif most is not None and given > most:
+        warn("fn-args:" + fn, f"'{fn}' takes {most} parameter(s) ({', '.join(a['name'] for a in args) or 'none'}); "
+                              f"the Function action passes {given}")
+
+
 def _check_references(db: SchemaDB, base: Path, built_pages: list, id_types: dict[str, str], files: set[str],
-                      findings: list[Finding]) -> None:
-    """REF warnings: control ids and files a page refers to that exist neither in the bundle nor in the project.
-    `id_types` holds every control id of the project and the bundle; `files` every page / user control path
-    (lower case, relative to the project folder)."""
+                      findings: list[Finding], own_functions: Optional[dict[str, dict[str, Any]]] = None) -> None:
+    """REF warnings: control ids and files a page refers to that exist neither in the bundle nor in the project,
+    and Function actions that call a function the packages and the project do not describe, or call it with a
+    number of parameters it does not take. `id_types` holds every control id of the project and the bundle;
+    `files` every page / user control path (lower case, relative to the project folder); `own_functions` the
+    project's own function descriptions (schema.project_functions)."""
+    functions = {**db.function_descriptions(), **(own_functions or {})}
     for e, res in built_pages:
         fname = e["spec"]["file_name"]
         told: set[tuple[str, str]] = set()
@@ -509,6 +551,11 @@ def _check_references(db: SchemaDB, base: Path, built_pages: list, id_types: dic
                                 if known and d["fn"] not in known:
                                     warn(c, "fn:" + d["fn"], f"{id_types[d['control']].rsplit('.', 1)[-1]} '{d['control']}' has no function "
                                          f"'{d['fn']}' (it has: {', '.join(sorted(known)[:10])})")
+                        # only trigger actions: a Function object in another attribute (a formatter, a row classes
+                        # provider) is called by the control, which passes the leading parameters itself
+                        if (s.target == "data-tchmi-trigger" and d.get("objectType") == "Function" and isinstance(d.get("fn"), str)
+                                and "%" not in d["fn"] and functions):
+                            _check_function_call(d, find_function(functions, d["fn"]), lambda what, text: warn(c, what, text), functions)
             for key, text in texts:
                 for cid in CTRL_REF.findall(text):
                     need_id(c, cid, "%ctrl%")

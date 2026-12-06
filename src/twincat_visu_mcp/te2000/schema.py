@@ -26,6 +26,14 @@ Version history
                      D-F2). Before, controls came from the newest version and types from the first folder.
   1.3  2026-12-06  check_literal(): of equally short error lists, the reading that has the schema's type wins
                    ("600" for FontWeight: "not one of [...]", was "expected string, got number").
+  1.4  2026-12-06  Engine stability S5: ingest() also reads the function descriptions (*.function.json) of the
+                   packages - the functions a trigger's Function action calls - into "function_descriptions";
+                   find_function() finds one by full or short name, read_function_description() reads one (also a
+                   project's own), project_functions() reads a project's own. A package's entry counts its
+                   functions; a package that holds only functions (Beckhoff.TwinCAT.HMI.Functions) can be added to
+                   an ingested schema with add=True. Parameter types are not checked: BigInt, Locale, ProjectLocale
+                   and TimeZone are defined by the HMI server, and no package ships their schema, so they are not
+                   guessed.
 """
 
 from __future__ import annotations
@@ -106,7 +114,8 @@ def _is_control_description(d: Any) -> bool:
 
 
 def ingest(folders: Iterable[Path], add: bool = False) -> dict[str, Any]:
-    """Read every control Description.json and Types.Schema.json under the given folders.
+    """Read every control Description.json, Types.Schema.json and function description (*.function.json) under
+    the given folders.
 
     One version per package: when a folder holds Controls 14.4.64 and 14.9.11, the newest is read as a whole
     (controls AND value types from the same folder) and the other is listed in "skipped_versions".
@@ -120,9 +129,9 @@ def ingest(folders: Iterable[Path], add: bool = False) -> dict[str, Any]:
         folder = Path(folder).expanduser().resolve()
         if not folder.is_dir():
             raise ValueError(f"'{folder}' is not a folder.")
-        for kind, pattern in (("desc", "Description.json"), ("types", "Types.Schema.json")):
+        for kind, pattern in (("desc", "Description.json"), ("types", "Types.Schema.json"), ("fn", "*.function.json")):
             for p in sorted(folder.rglob(pattern)):
-                found.setdefault(_package_name(p), {"desc": [], "types": []})[kind].append(p)
+                found.setdefault(_package_name(p), {"desc": [], "types": [], "fn": []})[kind].append(p)
     # the newest version of each package, whole
     by_base: dict[str, list[str]] = {}
     for pkg in found:
@@ -135,7 +144,20 @@ def ingest(folders: Iterable[Path], add: bool = False) -> dict[str, Any]:
     packages: dict[str, dict[str, Any]] = {}
     skipped: list[str] = []
     framework_events: list[str] = []
+    functions: dict[str, dict[str, Any]] = {}
     for pkg in chosen:
+        for p in found[pkg]["fn"]:
+            try:
+                read = read_function_description(p)
+            except (OSError, ValueError) as e:
+                skipped.append(f"{p}: {e}")
+                continue
+            if read:
+                functions[read[0]] = {**read[1], "package": pkg}
+                entry = packages.setdefault(pkg, {"name": pkg, "controls": 0, "versions": set()})
+                entry["functions"] = entry.get("functions", 0) + 1
+                if read[1]["version"]:
+                    entry["versions"].add(read[1]["version"])
         for p in found[pkg]["desc"]:
             try:
                 d = _load(p)
@@ -180,9 +202,10 @@ def ingest(folders: Iterable[Path], add: bool = False) -> dict[str, Any]:
                 continue
             for k, v in (d.get("definitions") or {}).items():
                 types.setdefault(k, v)
-    if not controls:
-        raise ValueError("No control Description.json files found. Point this at the folder that holds the "
-                         "Beckhoff.TwinCAT.HMI.Framework and Beckhoff.TwinCAT.HMI.Controls package folders.")
+    no_controls = ("No control Description.json files found. Point this at the folder that holds the "
+                   "Beckhoff.TwinCAT.HMI.Framework and Beckhoff.TwinCAT.HMI.Controls package folders.")
+    if not controls and not (add and functions):
+        raise ValueError(no_controls)
     for v in packages.values():
         v["versions"] = sorted(v["versions"])
     note = None
@@ -193,12 +216,18 @@ def ingest(folders: Iterable[Path], add: bool = False) -> dict[str, Any]:
             raise         # "add" must keep what is there, and what is there cannot be read: the message names the file
         old = None        # a damaged index must not stop the ingest that replaces it
         note = f"the index that was there ({index_path().name}) could not be read and was replaced"
+    if not controls and not (isinstance(old, dict) and old.get("controls")):
+        # only function descriptions found, and no ingested schema to add them to
+        raise ValueError(no_controls + " A package that holds only functions (Beckhoff.TwinCAT.HMI.Functions) can be added "
+                         "to an ingested schema (add), not ingested alone.")
     if add and isinstance(old, dict) and old.get("controls"):
         new_bases = {_package_base(n).lower() for n in packages}
         kept_packages = [q for q in old.get("packages", []) if _package_base(q.get("name", "")).lower() not in new_bases]
         kept_names = {q["name"] for q in kept_packages}
         controls = {**{k: v for k, v in old["controls"].items() if v.get("package") in kept_names}, **controls}
         types = {**old.get("types", {}), **types}
+        functions = {**{k: v for k, v in (old.get("function_descriptions") or {}).items() if _package_base(v.get("package", "")).lower() not in new_bases},
+                     **functions}
         packages = {**{q["name"]: q for q in kept_packages}, **packages}
         framework_events = framework_events or list(old.get("framework_events", []))
     elif isinstance(old, dict) and old.get("packages"):
@@ -208,9 +237,53 @@ def ingest(folders: Iterable[Path], add: bool = False) -> dict[str, Any]:
                     "Ingest all package folders in one call, or use add (schema-ingest --add) to keep what was there")
     index = {"index_version": INDEX_VERSION, "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "packages": sorted(packages.values(), key=lambda x: x["name"]), "controls": controls, "types": types,
-             "framework_events": framework_events, "skipped": skipped, "skipped_versions": skipped_versions, "note": note}
+             "framework_events": framework_events, "function_descriptions": functions,
+             "skipped": skipped, "skipped_versions": skipped_versions, "note": note}
     atomic_write_json(index_path(), index)
     return index
+
+
+def read_function_description(path: Path) -> Optional[tuple[str, dict[str, Any]]]:
+    """(full name, {name, namespace, arguments: [{name, type, required, rest}], result, version}) of a function
+    description file (*.function.json: {"version": {"full"}, "function": {"name", "namespace", "arguments",
+    "returnValue"}}); None when the file holds no function. Raises OSError / ValueError when it cannot be read."""
+    d = _load(path)
+    fn = d.get("function") if isinstance(d, dict) else None
+    if not isinstance(fn, dict) or not isinstance(fn.get("name"), str) or not fn["name"]:
+        return None
+    args = [{"name": str(a.get("name", "")), "type": a.get("type"), "required": bool(a.get("required", False)),
+             "rest": bool(a.get("restParameter", False))} for a in fn.get("arguments") or [] if isinstance(a, dict)]
+    result = fn["returnValue"].get("type") if isinstance(fn.get("returnValue"), dict) else None
+    namespace = str(fn.get("namespace") or "")
+    version = d["version"].get("full", "") if isinstance(d.get("version"), dict) else ""
+    return f"{namespace}.{fn['name']}".strip("."), {"name": fn["name"], "namespace": namespace, "arguments": args,
+                                                     "result": result, "version": str(version or "")}
+
+
+def project_functions(base: Path, skip: Iterable[str] = ()) -> dict[str, dict[str, Any]]:
+    """The functions a project defines itself (*.function.json under `base`, folders named in `skip` left out),
+    by full name. A file that cannot be read is left out."""
+    out: dict[str, dict[str, Any]] = {}
+    skip = set(skip)
+    for p in sorted(Path(base).rglob("*.function.json")):
+        if set(p.relative_to(base).parts[:-1]) & skip:
+            continue
+        try:
+            read = read_function_description(p)
+        except (OSError, ValueError):
+            continue
+        if read:
+            out[read[0]] = {**read[1], "file": p.relative_to(base).as_posix()}
+    return out
+
+
+def find_function(functions: dict[str, dict[str, Any]], name: str) -> Optional[dict[str, Any]]:
+    """A function by full name, or by its short name when exactly one function has it (older Designers wrote
+    "SetLocale" for TcHmi.Functions.Beckhoff.SetLocale)."""
+    if name in functions:
+        return functions[name]
+    short = [v for v in functions.values() if v.get("name") == name]
+    return short[0] if len(short) == 1 else None
 
 
 def _package_name(p: Path) -> str:
@@ -311,6 +384,11 @@ class SchemaDB:
         """Events of the framework itself (onInitialized, onLocaleChanged ...), from its Description.json.
         Empty when the framework package was not ingested or the index is older than schema.py 1.2."""
         return {str(e) for e in self.index.get("framework_events", []) if e}
+
+    def function_descriptions(self) -> dict[str, dict[str, Any]]:
+        """The function descriptions of the ingested packages by full name; empty when none was ingested (also for
+        an index written before schema.py 1.4: ingest again to check Function actions)."""
+        return dict(self.index.get("function_descriptions") or {})
 
     def has_control(self, full: str) -> bool:
         return full in self.controls
