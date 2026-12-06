@@ -22,6 +22,8 @@ Version history
   1.1  2026-12-06  Review X-N1: a parameter's "allowSymbolExpressionsInObject" and "visible" are carried
                    (spec keys allow_symbol_expressions / visible) instead of being reset; a source file's
                    virtualRights are reported as not carried. PROPERTY_NAME no longer accepts a trailing newline.
+  1.2  2026-12-06  schema_ref_for(packages=...): the reference reaches the Packages folder that is really there
+                   (formats.packages_location); TE2000 keeps it at solution level (engine stability S2).
 """
 
 from __future__ import annotations
@@ -134,17 +136,18 @@ def companion_text(parameters: list[dict[str, Any]], schema_ref: Optional[str], 
     return json.dumps(doc, indent=2, ensure_ascii=False)
 
 
-def schema_ref_for(relative_dir: str, framework_version: Optional[str]) -> Optional[str]:
-    """'./../Packages/Beckhoff.TwinCAT.HMI.Framework.<version>/runtimes/...' for a user control stored
-    `relative_dir` below the project folder. None when the project's Framework version is unknown.
-    The Designer drops a trailing '.0' part of the version in the folder name (14.7.23.0 -> 14.7.23)."""
+def schema_ref_for(relative_dir: str, framework_version: Optional[str], packages: str = "Packages") -> Optional[str]:
+    """'./<up>/<packages>/Beckhoff.TwinCAT.HMI.Framework.<version>/runtimes/...' for a user control stored
+    `relative_dir` below the folder `packages` is relative to (formats.packages_location gives it, '../Packages'
+    at solution level). None when the project's Framework version is unknown. The Designer drops a trailing '.0'
+    part of the version in the folder name (14.7.23.0 -> 14.7.23)."""
     if not framework_version:
         return None
     parts = framework_version.split(".")
     while len(parts) > 3 and parts[-1] == "0":
         parts.pop()
     depth = len([x for x in Path(relative_dir.replace("\\", "/")).parts if x not in (".", "")])
-    return "./" + "../" * depth + f"Packages/Beckhoff.TwinCAT.HMI.Framework.{'.'.join(parts)}/" + SCHEMA_TAIL
+    return "./" + "../" * depth + packages.strip("/") + f"/Beckhoff.TwinCAT.HMI.Framework.{'.'.join(parts)}/" + SCHEMA_TAIL
 
 
 def read_parameters(companion: Path) -> Optional[dict[str, dict[str, Any]]]:

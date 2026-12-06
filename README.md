@@ -259,7 +259,7 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.5.3:** 2,015 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
+**State of the tests in 0.5.4:** 2,034 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
 (Windows, Python 3.11) with every push. **No test may be skipped:** `tests/conftest.py` reports a skipped test as
 failed, and the workflow checks the result file once more. The tests against Beckhoff's real packages run there
 too: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
@@ -344,6 +344,14 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 ## Version history
 
+* 0.5.4 (2026-12-06) Engine stability S1-S4 (ROADMAP), the Designer questions answered from the public projects.
+  * With `register_in_project` every page of a bundle is also listed in `tchmiconfig.json` "content",
+    "userControls" or "views", in the entry form the Designer writes; it lists every page there.
+  * Schema references of new `.localization`, `.theme` and `.usercontrol.json` files reach the Packages folder
+    that is really on disk (solution level in TcHmiProject6), not `<project>/Packages`.
+  * A file held open by another program stops the run with its name and what to do; nothing is kept.
+  * `te2000_scan_project` checks the code-behind files against the pages: a handler or `Controls.get` for a
+    control that is on no page is a note.
 * 0.5.3 (2026-12-06) Notes of the second end-to-end test through Claude Code (134 calls, none failed).
   * `te2000_schema_search` gives the total and says how to see the rest; its JSON is now
     `{"total", "more", "hits"}` instead of a bare list.

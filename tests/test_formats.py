@@ -428,7 +428,7 @@ def test_engine_localization_create_and_update(db, hmi):
     en = json.loads(out["Localization/en.localization"].text)
     assert en["localizedText"] == {"OLD": "Old", "OPEN": "Opened", "CLOSE": "Close"}
     de = json.loads(out["Localization/de.localization"].text)
-    assert de["$schema"].startswith("./../Packages/Beckhoff.TwinCAT.HMI.Framework.14.7.23/") and de["locale"] == "de"
+    assert de["$schema"].startswith("./../../Packages/Beckhoff.TwinCAT.HMI.Framework.14.7.23/") and de["locale"] == "de"   # solution level (S2)
     assert any(f.rule == "LOC" and "Opened" in f.message for f in pl["findings"])
     assert pl["registration"]["config"] == [{"path": "Properties/tchmiconfig.json", "changes": ["languages: de -> Localization/de.localization"]}]
 
@@ -477,7 +477,7 @@ def test_engine_code_behind_output_and_registration(db, hmi):
     o = [o for o in pl["outputs"] if o.kind == "code-behind"][0]
     assert o.path == "CodeBehindA.ts" and o.extra == {"IncludeAs": "JavascriptModule"}
     assert {"path": "CodeBehindA.ts", "depends_on": None, "extra": {"IncludeAs": "JavascriptModule"}} in pl["registration"]["missing"]
-    assert pl["registration"]["config"][0]["changes"] == ["dependencyFiles: CodeBehindA.js (EsModule)"]
+    assert pl["registration"]["config"][0]["changes"] == ["dependencyFiles: CodeBehindA.js (EsModule)", "content: Pages/P.content"]
 
 
 def test_engine_code_behind_unknown_event_is_error(db, hmi):
@@ -521,7 +521,7 @@ def test_engine_theme_outputs_config_and_class_use(db, hmi):
     pl = engine.plan(bundle([page(button(**{"class-names": ["tf-card"]}))], theme=theme), hmi, db)
     paths = {o.path: o.kind for o in pl["outputs"]}
     assert paths["Themes/Dark/Dark.theme"] == "theme" and paths["Themes/Dark/DarkStyle.css"] == "theme-css"
-    assert pl["registration"]["config"][0]["changes"] == ["themes: Dark (active theme)"]
+    assert pl["registration"]["config"][0]["changes"] == ["themes: Dark (active theme)", "content: Pages/P.content"]
     unused = [f for f in pl["findings"] if f.rule == "THEME"]
     assert len(unused) == 1 and unused[0].control == "tf-unused"
 

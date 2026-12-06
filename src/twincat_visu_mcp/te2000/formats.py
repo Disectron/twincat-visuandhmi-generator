@@ -53,11 +53,23 @@ Version history
   1.4  2026-12-06  theme_css_text() no longer names the bundle: a theme is shared by every bundle that carries it,
                    and a header naming the bundle made the same theme a different file per bundle (end-to-end
                    test: the house theme from a second bundle needed overwrite for a one-byte change).
+  1.5  2026-12-06  Engine stability S1, S2 (the Designer questions, answered from the public projects):
+                   - add_page(): a page goes into tchmiconfig.json "content" / "userControls" / "views" the way
+                     the Designer lists it. In 86 of the 94 projects with pages every page is listed; the 14.x
+                     entries are {url, preload, keepAlive, loadSync, preloadBindings} for content (350 of 350),
+                     {url} for user controls (184 of 184) and {url, preload, keepAlive, preloadBindings} for views
+                     (81 of 81), all flags false by default, kept in url order (36 of 40 lists sorted).
+                   - packages_location(): schema references reach the Packages folder that is really there.
+                     TE2000 restores packages at solution level (TcHmiProject6: <solution>/Packages beside the
+                     project folder), so the old "<project>/Packages" did not exist on Ryan's PC; Beckhoff's own
+                     theme files go up one folder more than they are deep in 301 of 350. Without a Packages
+                     folder on disk the solution level is assumed.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import struct
 import zlib
@@ -93,23 +105,47 @@ def comment_text(text: str) -> str:
 FRAMEWORK_API = ("Controls", "EventProvider", "Symbol", "Log", "Errors", "Server", "Functions", "Locale", "Theme", "ValueConverter", "Environment", "Engineering")
 
 
-def schema_ref(relative_dir: str, framework_version: Optional[str], schema_file: str) -> Optional[str]:
-    """'./../Packages/Beckhoff.TwinCAT.HMI.Framework.<v>/runtimes/native1.12-tchmi/Schema/<file>' for a file stored
-    `relative_dir` below the project folder; None when the Framework version is unknown.
-
-    The path goes up exactly as many folders as the file is deep, so it reaches <project>/Packages. Beckhoff's
-    own files disagree among themselves: most .localization and .theme files in the public 1.14 projects go up
-    one folder MORE (Localization/en.localization -> "./../../Packages", 38 of 38; Themes/Base/Base.theme ->
-    "./../../../Packages", 336 of 376), the same projects' .usercontrol.json files mostly not. The reference is
-    only used by the editor for completion and checking; it has no effect at runtime. Unverified which form
-    TcXaeShell resolves: check on Ryan's PC that the editor offers completion in a generated file."""
-    if not framework_version:
-        return None
+def framework_folder(framework_version: str) -> str:
+    """Folder name of the Framework package: the Designer drops trailing '.0' parts beyond three (14.7.23.0 ->
+    Beckhoff.TwinCAT.HMI.Framework.14.7.23)."""
     parts = framework_version.split(".")
     while len(parts) > 3 and parts[-1] == "0":
         parts.pop()
+    return "Beckhoff.TwinCAT.HMI.Framework." + ".".join(parts)
+
+
+def packages_location(start: Path, framework_version: Optional[str]) -> str:
+    """Where the NuGet 'Packages' folder is, relative to `start` (the folder the file paths are relative to),
+    with '/': the 'Packages' folder in `start` or up to three folders above it that holds the Framework package
+    of this version, else the nearest one that holds any Beckhoff.TwinCAT.HMI.* package. When there is none on
+    disk: 'Packages' if `start` holds a .sln (it is the solution folder), else '../Packages' (the solution level,
+    where TE2000 restores packages)."""
+    start = Path(start).resolve()
+    found: list[Path] = []
+    for folder in [start, *start.parents][:4]:
+        for name in ("Packages", "packages"):
+            cand = folder / name
+            if cand.is_dir() and cand.resolve() not in [f.resolve() for f in found]:
+                found.append(cand)
+    want = framework_folder(framework_version) if framework_version else None
+    pick = next((c for c in found if want and (c / want).is_dir()), None)
+    if pick is None:
+        pick = next((c for c in found if any(x.is_dir() and x.name.startswith("Beckhoff.TwinCAT.HMI.") for x in c.iterdir())), None)
+    if pick is None:
+        return "Packages" if any(start.glob("*.sln")) else "../Packages"
+    return Path(os.path.relpath(pick, start)).as_posix()
+
+
+def schema_ref(relative_dir: str, framework_version: Optional[str], schema_file: str, packages: str = "Packages") -> Optional[str]:
+    """'./<up>/<packages>/Beckhoff.TwinCAT.HMI.Framework.<v>/runtimes/native1.12-tchmi/Schema/<file>' for a file
+    stored `relative_dir` below the folder `packages` is relative to; None when the Framework version is unknown.
+    `packages` comes from packages_location() ('../Packages' when the packages sit at solution level).
+
+    The reference is only used by the editor for completion and checking; it has no effect at runtime."""
+    if not framework_version:
+        return None
     depth = len([x for x in relative_dir.replace("\\", "/").split("/") if x not in ("", ".")])
-    return "./" + "../" * depth + f"Packages/Beckhoff.TwinCAT.HMI.Framework.{'.'.join(parts)}/" + SCHEMA_DIR + schema_file
+    return "./" + "../" * depth + packages.strip("/") + f"/{framework_folder(framework_version)}/" + SCHEMA_DIR + schema_file
 
 
 def dumps(obj: Any) -> str:
@@ -676,6 +712,39 @@ def add_theme(config: dict[str, Any], name: str, theme_rel: str, css_rel: str, a
         config["activeTheme"] = name
         changed = True
     return changed
+
+
+# tchmiconfig.json list and default flags per page type, as the Designer writes them in 14.x projects
+PAGE_LISTS: dict[str, tuple[str, dict[str, bool]]] = {
+    ".content": ("content", {"preload": False, "keepAlive": False, "loadSync": False, "preloadBindings": False}),
+    ".usercontrol": ("userControls", {}),
+    ".view": ("views", {"preload": False, "keepAlive": False, "preloadBindings": False}),
+}
+
+
+def add_page(config: dict[str, Any], rel_path: str) -> bool:
+    """List a page (path relative to the project folder) in tchmiconfig.json "content" / "userControls" / "views"
+    as the Designer does. A list kept in url order (case ignored) stays in order; any other list gets the entry
+    at its end. Returns False when the page is already listed, the file type has no list, or the list is not a
+    list (left alone)."""
+    rel_path = rel_path.replace("\\", "/")
+    kind = PAGE_LISTS.get(Path(rel_path).suffix.lower())
+    if kind is None:
+        return False
+    key, flags = kind
+    entries = config.setdefault(key, [])
+    if not isinstance(entries, list):
+        return False
+    urls = [str(e.get("url", "")).replace("\\", "/").lower() for e in entries if isinstance(e, dict)]
+    if rel_path.lower() in urls:
+        return False
+    entry = {"url": rel_path, **flags}
+    if urls == sorted(urls) and len(urls) == len(entries):
+        at = next((i for i, u in enumerate(urls) if u > rel_path.lower()), len(entries))
+        entries.insert(at, entry)
+    else:
+        entries.append(entry)
+    return True
 
 
 def add_manifest_control(manifest: dict[str, Any], folder: str) -> bool:
