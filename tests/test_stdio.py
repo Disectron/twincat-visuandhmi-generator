@@ -383,7 +383,7 @@ def test_house_theme_and_bundle_sections_over_stdio(env, mini_packages):
     theme, bad, plan, applied = run_with(env, {}, body)
     t = json.loads(text(theme))
     assert t["theme"]["name"] == "Transflo-Dark" and "tf-card" in t["theme"]["classes"]
-    assert json.loads(text(bad))["problems"]
+    assert failed(bad) and "theme name '1bad' is not valid" in text(bad)          # refused since 0.5.3, no longer returned with "problems"
     p = json.loads(text(plan))
     assert [o["path"] for o in p["outputs"]] == ["Localization/de.localization"] and p["applied"] is None
     assert p["registration"]["config"] == [{"path": "Properties/tchmiconfig.json", "changes": ["languages: de -> Localization/de.localization"]}]
