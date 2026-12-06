@@ -113,3 +113,16 @@ are covered by Beckhoff's signature and cannot change). Checked here: a copy wit
 compression gives the same digest, one changed Description.json does not, and the unpacked folder gives the same
 values for every real-package test as the reference folder.
 
+
+### Local CI run and package sweep (0.5.1, 2026-12-06)
+
+- Item 19 (launcher `site.addsitedir`): `run-local-ci.cmd` stage 6 (`tools/plugin_smoke.py`) starts the plugin
+  as Claude Code does, with an empty dependency folder, and probes pywin32 with and without `site.addsitedir`.
+  The item is decided by that result: needed only if the handshake fails because of pywin32.
+- The package sweep found one false refusal in the builder: Beckhoff's own default `TcHmiImage src=""` (type
+  Path, minLength 1) was refused. Fixed in build.py 2.4 (an empty text a type does not take is left out, INFO
+  EMPTY). It also lists three slips in Beckhoff's data as notes: `TcHmiTachometer.GaugeAlignment` names the
+  default "Inside", which its own enum does not hold; `ChartYAxisDefinition(List)` is defined differently in
+  TcHmiLineChart and TcHmiTrendLineChart (old aliases nothing refers to).
+- Measured here against Controls 14.4.64 / Framework 14.3.500 by calling every check: no offender. Not run as a
+  test suite here; the sweep runs on GitHub and in `run-local-ci.cmd`.

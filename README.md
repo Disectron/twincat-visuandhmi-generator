@@ -251,6 +251,7 @@ identical, 204 are blocked (controls from packages not ingested), 24 are rejecte
     run-tests.cmd                                     every test, step-by-step progress, log in test-results.txt
                                                       (fetches Beckhoff's packages from nuget.org the first time)
     run-tests.cmd -Packages "C:\...\Packages"          the real-package tests against your project's packages instead
+    run-local-ci.cmd                                  the full local CI run (below), log and reports in local-ci\
     controls\run-3d-tests.cmd                         unit tests of the 3D control in your browser
 
 `run-tests.cmd` starts `run-tests.ps1` (Windows blocks .ps1 files by default). The runner uses a virtual
@@ -258,7 +259,7 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.5.0:** 1,925 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
+**State of the tests in 0.5.1:** 1,979 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
 (Windows, Python 3.11) with every push. **No test may be skipped:** `tests/conftest.py` reports a skipped test as
 failed, and the workflow checks the result file once more. The tests against Beckhoff's real packages run there
 too: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
@@ -270,9 +271,44 @@ control tests.
 Python tests on 3.11 (the version on the reference PC) with line and branch coverage, and the 3D control's JavaScript tests on
 Node.js 20. `te2000/formats.py` and `plugin/launch.py` must be covered 100 %, lines and branches; a third job checks the
 marketplace and plugin files with `claude plugin validate`; the rest of the package is reported,
-not gated. The tests against Beckhoff's real packages are skipped there (the packages are not on GitHub). During development, single functions were called by hand to check expected
-values, and that found and fixed several bugs; it is not a test run. Expect a few failing tests on the first run
-and send `test-results.txt` back.
+not gated. The tests against Beckhoff's real packages and the package sweep run there with the pinned packages.
+During development, single functions were called by hand to check expected values, and that found and fixed
+several bugs; it is not a test run. Expect a few failing tests on the first run and send `test-results.txt` back.
+
+**Package sweep** (`tests/test_package_sweep.py`): goes through everything the given packages define instead of
+chosen examples. Every control, attribute, event and function is in the index; every type the packages use and
+every `$ref` inside a value type resolves; every default Beckhoff ships fits its type and reads back from its
+attribute text; every visible control builds into a page with all of Beckhoff's defaults (each kind), the page
+holds every accepted value and rebuilds identically; every bindable attribute takes a binding; every event works
+in a trigger and in a code-behind handler, every control function in a ControlApiFunction action; every value in
+Beckhoff's `.theme` files fits; every example page, pattern and example bundle passes. A failure lists every
+offender by control and attribute. With `TWINCAT_VISU_SWEEP_REPORT=<file.json>` it writes what it checked and
+every offender (and a `.md` beside it). Against Controls 14.4.64 / Framework 14.3.500 it finds nothing; three
+slips in Beckhoff's own data are listed as notes.
+
+**Local CI run** (`run-local-ci.cmd`, on the Windows PC): eight stages with progress and a summary, everything in
+`local-ci\` (zip that folder and send it when something fails):
+
+    1  Python and the test tools (.venv or .deps, as run-tests.cmd)
+    2  the pinned packages from nuget.org
+    3  the GitHub run, here: every test with coverage, the no-skip check and the coverage gate
+    4  your project's packages (found inside -Project): real-package tests + package sweep against them,
+       report in local-ci\sweep-project.md
+    5  the 3D control's JavaScript tests (Node.js)
+    6  the plugin's first start as Claude Code does it (tools/plugin_smoke.py): a copy of the plugin as a
+       marketplace install has it, your plain Python, an empty dependency folder (the launcher installs mcp and
+       pydantic: needs internet), an MCP handshake, the tool list, an ingest of your packages, a second start
+       and the pywin32 probe for review item 19
+    7  the engine proof on a COPY of your project (tools/engine_proof.py, copy in _proof\): the proof bundle
+       written with --register, linted and design-checked; the original is only read, so TcXaeShell may keep it
+       open. Ends with the checklist for the Designer.
+    8  summary
+
+    run-local-ci.cmd -Project "C:\...\TcHmiProject6" -Packages "C:\...\Packages" -PluginPython "C:\...\python.exe"
+
+`-Project` defaults to `TWINCAT_VISU_PROJECT`, else `%USERPROFILE%\OneDrive\Documents\TcXaeShell\TcHmiProject6`;
+`-Packages` is found inside it; `-PluginPython` defaults to the `python` on PATH. Each run of stage 7 makes a new
+copy in `_proof\`; delete old ones by hand.
 
 Running the server from a `.deps` folder (no install): set `PYTHONPATH` to `<folder>\src;<folder>\.deps`
 in the server's environment and start it with `python -m twincat_visu_mcp`.
@@ -297,6 +333,15 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 ## Version history
 
+* 0.5.1 (2026-12-06) Local CI run and package sweep.
+  * `run-local-ci.cmd`: the GitHub run, your project's packages, the plugin's first start and the engine proof
+    on a copy of the project, in one run on the PC (Tests section).
+  * `tests/test_package_sweep.py`: every corner of the packages it is given (Tests section);
+    `tools/plugin_smoke.py`, `tools/engine_proof.py` and their tests.
+  * Builder: an empty text for a property whose type does not take one is left out with an INFO `EMPTY`
+    finding (the control keeps its default), as the linter and the page-to-spec conversion already treat it.
+    Before, the build was refused, also for Beckhoff's own default `TcHmiImage src=""`; the sweep found it.
+  * `run-tests.ps1` 1.4 runs the sweep with the real-package tests.
 * 0.5.0 (2026-12-06) Fixes from the adversarial review of 0.4.0 (`reviews/2026-12-06-adversarial/`), in three
   batches. No new capability; what a clean result means has changed.
   * A project cannot be damaged by a second run: replaced files are copied to one folder per run in the data

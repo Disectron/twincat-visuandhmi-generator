@@ -108,6 +108,24 @@ def test_none_leaves_the_default(db):
     assert "data-tchmi-text" not in child(built(db, btn(text=None, left=1)), "alm_btn").attrs
 
 
+def test_an_empty_text_a_type_does_not_take_is_left_out_with_a_note(db):
+    """Beckhoff ships "" as default for types that reject it (TcHmiImage src: Path, minLength 1); the package
+    sweep found the build refusing Beckhoff's own default (build.py 2.4)."""
+    region = {"type": "TcHmiRegion", "id": "alm_region", "props": {"left": 1, "target-content": ""}}
+    res = built(db, region, btn(left=""))
+    assert "data-tchmi-target-content" not in child(res, "alm_region").attrs and "data-tchmi-left" not in child(res, "alm_btn").attrs
+    notes = [(f.level, f.rule, f.control, f.message) for f in res["findings"] if f.rule == "EMPTY"]
+    assert notes == [("INFO", "EMPTY", "alm_region", 'data-tchmi-target-content="" left out: an empty text does not fit '
+                      "ContentPath, so the control uses its default"),
+                     ("INFO", "EMPTY", "alm_btn", 'data-tchmi-left="" left out: an empty text does not fit '
+                      "MeasurementValue, so the control uses its default")]
+    assert res["errors"] == [] and [c.id for c in pg.parse_text(res["text"]).controls()] == ["Alarms", "alm_region", "alm_btn"]
+
+
+def test_an_empty_text_a_type_takes_is_written(db):
+    assert child(built(db, btn(text="")), "alm_btn").attrs["data-tchmi-text"] == ""
+
+
 def test_children_of_a_container_and_html_host(db):
     card = {"type": "TcHmiContainer", "id": "alm_card", "props": {"left": 16},
             "children": [btn("alm_a"), {"type": "TcHmiTextblock", "id": "alm_t", "props": {"text": "x"}}]}

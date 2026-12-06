@@ -42,6 +42,10 @@ Version history
                    - 'html' of a TcHmiHtmlHost must be balanced markup: it can no longer close its host (C-F7);
                    - file names and ids are matched to their end (a trailing newline passed, B-F10).
   2.3  2026-12-06  Batch 3 (E-F7): build() takes the ids that need no page prefix (house.json "unprefixed_ids").
+  2.4  2026-12-06  An empty text for a property whose type does not take one is left out with an INFO EMPTY
+                   finding (the control uses its default), as spec.py and the linter already treat it. Before,
+                   the build was refused, also for Beckhoff's own default (TcHmiImage src = "", type Path with
+                   minLength 1), found by the package sweep (tests/test_package_sweep.py).
 """
 
 from __future__ import annotations
@@ -91,7 +95,8 @@ def _hosted(db: SchemaDB, full: str, props: dict[str, Any], user_controls: Optio
 
 def _props(db: SchemaDB, full: str, cid: str, props: dict[str, Any], problems: list[str],
            attrs_out: dict[str, str], scripts_out: list[Script],
-           user_controls: Optional[dict[str, set[str]]] = None) -> None:
+           user_controls: Optional[dict[str, set[str]]] = None, notes: Optional[list[tuple[str, str]]] = None) -> None:
+    """`notes` collects (control id, text) of what was accepted but changed: an empty text left out."""
     attrs = db.attributes(full)
     stype = full.rsplit(".", 1)[-1]
     is_host = full in PARAM_HOSTS
@@ -155,6 +160,13 @@ def _props(db: SchemaDB, full: str, cid: str, props: dict[str, Any], problems: l
             continue
         literal = to_literal(value)
         errs = db.check_literal(literal, d["type"])
+        if errs and literal == "":
+            # An empty text means "no value" to the framework: Beckhoff ships it as default for types that reject
+            # it (TcHmiImage src: Path, minLength 1). Left out, the control's default holds, which is what the
+            # linter (EMPTY) and spec.py say an empty attribute does.
+            if notes is not None:
+                notes.append((cid, f"{name}=\"\" left out: an empty text does not fit {tname}, so the control uses its default"))
+            continue
         if errs:
             problems.append(f"{cid}: {name}={literal!r} does not fit {tname}: {errs[0].replace('$: ', '')}")
         else:
@@ -200,7 +212,7 @@ def _fragment_problem(fragment: str) -> Optional[str]:
 
 def _control(db: SchemaDB, spec: dict[str, Any], problems: list[str], seen: dict[str, str], known_ids: set[str],
              parent: Optional[Control], forced_type: Optional[str] = None,
-             user_controls: Optional[dict[str, set[str]]] = None) -> Optional[Control]:
+             user_controls: Optional[dict[str, set[str]]] = None, notes: Optional[list[tuple[str, str]]] = None) -> Optional[Control]:
     cid = spec.get("id")
     if not isinstance(cid, str) or not ID.match(cid or ""):
         problems.append(f"control id {cid!r} is missing or invalid (letters, digits, _ and -, not starting with a digit)")
@@ -224,7 +236,7 @@ def _control(db: SchemaDB, spec: dict[str, Any], problems: list[str], seen: dict
     if not isinstance(props, dict):
         problems.append(f"{cid}: props must be an object")
         props = {}
-    _props(db, full, cid, props, problems, c.attrs, scripts, user_controls)
+    _props(db, full, cid, props, problems, c.attrs, scripts, user_controls, notes)
     c.items.extend(scripts)
     if spec.get("html") is not None:
         if full not in HTML_HOSTS:
@@ -239,7 +251,7 @@ def _control(db: SchemaDB, spec: dict[str, Any], problems: list[str], seen: dict
     if kids and "TcHmi.Controls.System.TcHmiContainerControl" not in db.base_chain(full):
         problems.append(f"{cid}: {full.rsplit('.', 1)[-1]} is not a container and cannot have children")
     for k in kids:
-        child = _control(db, k, problems, seen, known_ids, c, user_controls=user_controls) if isinstance(k, dict) else None
+        child = _control(db, k, problems, seen, known_ids, c, user_controls=user_controls, notes=notes) if isinstance(k, dict) else None
         if child is not None:
             c.items.append(child)
     return c
@@ -276,13 +288,18 @@ def build(spec: dict[str, Any], db: SchemaDB, known_ids: Optional[set[str]] = No
     root_spec.setdefault("id", Path(name).stem)
     root_spec["children"] = list(spec.get("controls") or []) + list(root_spec.get("children") or [])
     seen: dict[str, str] = {}
+    notes: list[tuple[str, str]] = []
     root = _control(db, root_spec, problems, seen, known_ids or set(), None, forced_type=ROOT_FOR_EXT[ext],
-                    user_controls=user_controls)
+                    user_controls=user_controls, notes=notes)
     if problems or root is None:
         raise SpecError(problems or ["root control could not be built"])
     text = emit(Page(name, [root]))
     page = parse_text(text, name)
     findings: list[Finding] = lint_page(page, ext, db, {}, prefix, expected_size, unprefixed)
+    by_id = {c.id: c for c in page.controls() if c.id}
+    for cid, note in notes:
+        c = by_id.get(cid)
+        findings.append(Finding("INFO", "EMPTY", name, c.line if c else 1, c.label if c else cid, note))
     used = uc.used_parameters(text)
     if ext == ".usercontrol":
         declared = {p["propertyName"] for p in parameters}
