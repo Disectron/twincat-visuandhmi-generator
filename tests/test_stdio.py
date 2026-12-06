@@ -16,7 +16,8 @@ EXPECTED = {"te2000_schema_status", "te2000_schema_get", "te2000_schema_search",
             "te2000_lint_files", "te2000_build_page", "te2000_binding_manifest", "te2000_lessons_list", "te2000_lessons_add_pending",
             "te2000_apply_bundle", "te2000_examples_status", "te2000_find_examples", "te2000_example_get", "te2000_pattern_list",
             "te2000_pattern_get", "te2000_pattern_save", "te2000_design_check", "tf1800_scan_files", "tf1800_find_elements",
-            "tf1800_diff_files", "tf1800_member_map", "tf1800_probe_sheet", "tf1800_probe_check", "te2000_house_theme", "te2000_schema_ingest"}
+            "tf1800_diff_files", "tf1800_member_map", "tf1800_probe_sheet", "tf1800_probe_check", "te2000_house_theme", "te2000_schema_ingest",
+            "te2000_project_context"}
 
 
 def failed(res) -> bool:

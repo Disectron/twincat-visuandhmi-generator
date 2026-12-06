@@ -109,6 +109,8 @@ Version history
                    describe. A first version of 0.5.5 left every unknown name alone on the claim that the recipe
                    functions live in another package; Ryan's run showed them in Functions 14.7.3. Parameter types
                    are not checked (schema.py 1.4).
+  1.8  2026-12-06  Roadmap R1: the warning for a name a known namespace does not include points to
+                   te2000_schema_search, which finds the packages' functions from 0.6.0 on.
 """
 
 from __future__ import annotations
@@ -509,8 +511,8 @@ def _check_function_call(action: dict[str, Any], desc: Optional[dict[str, Any]],
             return
         space = fn.rsplit(".", 1)[0] if "." in fn else ""
         if space and not near and any(v.get("namespace") == space for v in (functions or {}).values()):
-            warn("fn:" + fn, f"a Function action calls '{fn}', which the known functions of {space} do not include (check the "
-                             f"name; a function of a package or file that is not ingested needs its *.function.json)")
+            warn("fn:" + fn, f"a Function action calls '{fn}', which the known functions of {space} do not include (te2000_schema_search "
+                             f"finds the functions there; a function of a package or file that is not ingested needs its *.function.json)")
         return
     given = len(action["fnParams"]) if isinstance(action.get("fnParams"), list) else 0
     # a ContextReference argument (ctx) is put in by the framework, not passed in fnParams: Beckhoff's recipe

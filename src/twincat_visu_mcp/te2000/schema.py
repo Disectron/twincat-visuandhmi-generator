@@ -34,6 +34,11 @@ Version history
                    an ingested schema with add=True. Parameter types are not checked: BigInt, Locale, ProjectLocale
                    and TimeZone are defined by the HMI server, and no package ships their schema, so they are not
                    guessed.
+  1.5  2026-12-06  Roadmap R1: a function description keeps its description text (first 200 characters);
+                   search() finds functions too (by name or description), with the parameters a Function action
+                   passes (call_parameters(): a ContextReference argument left out, "?" after an optional one,
+                   "..." before a rest parameter). Before, an agent had no way to learn which functions the
+                   packages hold.
 """
 
 from __future__ import annotations
@@ -257,7 +262,16 @@ def read_function_description(path: Path) -> Optional[tuple[str, dict[str, Any]]
     namespace = str(fn.get("namespace") or "")
     version = d["version"].get("full", "") if isinstance(d.get("version"), dict) else ""
     return f"{namespace}.{fn['name']}".strip("."), {"name": fn["name"], "namespace": namespace, "arguments": args,
-                                                     "result": result, "version": str(version or "")}
+                                                     "result": result, "version": str(version or ""),
+                                                     "description": str(fn.get("description") or "")[:200]}
+
+
+def call_parameters(desc: dict[str, Any]) -> list[str]:
+    """The parameters a Function action passes to this function, in order: a ContextReference argument (ctx) is
+    left out (the framework puts it in), "?" follows an optional one, "..." precedes a rest parameter.
+    ['recipe', 'target?'] for TeachRecipe(ctx, recipe, target = optional)."""
+    return [("..." if a.get("rest") else "") + str(a.get("name", "")) + ("" if a.get("required") or a.get("rest") else "?")
+            for a in desc.get("arguments", []) if not str(a.get("type") or "").endswith("/ContextReference")]
 
 
 def project_functions(base: Path, skip: Iterable[str] = ()) -> dict[str, dict[str, Any]]:
@@ -723,6 +737,10 @@ class SchemaDB:
         for t in sorted(self.types):
             if q in t.lower():
                 hits.append({"kind": "type", "type": FRAMEWORK_PREFIX + t})
+        for full, f in sorted(self.function_descriptions().items()):
+            if q in full.lower() or q in str(f.get("description", "")).lower():
+                hits.append({"kind": "function", "function": full, "parameters": call_parameters(f),
+                             "description": f.get("description", ""), "package": f.get("package", "")})
         return hits[:limit]
 
 

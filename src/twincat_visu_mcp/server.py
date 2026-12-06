@@ -73,6 +73,10 @@ Version history
                    parameters, letter case of the name); te2000_schema_ingest reads the function descriptions and
                    adds a package that holds only functions (add); schema status and ingest show each package's
                    function count.
+  0.6.0  2026-12-06  Roadmap R1: te2000_project_context - one call gives an agent what it needs before it builds for
+                   an existing project (pages, navigation, user controls with parameters, languages, themes, code,
+                   bound symbols, ids), each section on its own if asked. te2000_schema_search finds the functions
+                   of the packages, with the parameters a Function action passes.
 """
 
 from __future__ import annotations
@@ -101,6 +105,7 @@ from .common.registry import load_house, packaged_text, prefix_for
 from .common.fsio import atomic_write_json
 from .config import AccessError, data_dir, resolve_in_roots
 from .te2000 import build as builder
+from .te2000 import context as context_mod
 from .te2000 import design, engine, manifest
 from .te2000 import formats as fm
 from .te2000 import patterns as pattern_store
@@ -335,10 +340,10 @@ class SearchIn(_In):
     limit: int = Field(40, ge=1, le=200)
 
 
-@mcp.tool(name="te2000_schema_search", annotations=_ann("Search controls and attributes"), **_TOOL_OPTIONS)
+@mcp.tool(name="te2000_schema_search", annotations=_ann("Search controls, attributes and functions"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_schema_search(params: SearchIn) -> str:
-    """Find controls, attributes and value types in the ingested Beckhoff packages by keyword. Use it to discover which control or attribute does a job (e.g. 'shadow', 'gradient', 'event', 'recipe'). Read-only."""
+    """Find controls, attributes, value types and functions in the ingested Beckhoff packages by keyword. Use it to discover which control or attribute does a job (e.g. 'shadow', 'gradient', 'event', 'recipe'), or which function a trigger's Function action can call and the parameters it passes (e.g. 'locale', 'binding'). Read-only."""
     # all hits are counted, the first `limit` are listed: "5 hit(s)" for 28 found said nothing about the other
     # 23 (second end-to-end test, note 2)
     every = SchemaDB.require().search(params.query, 100_000)
@@ -351,6 +356,8 @@ def te2000_schema_search(params: SearchIn) -> str:
             md.append(f"- control `{h['control']}` - {h['description']}")
         elif h["kind"] == "attribute":
             md.append(f"- attribute `{h['attribute']}` on {h['control'].rsplit('.', 1)[-1]} ({h['type'].rsplit('/', 1)[-1]})")
+        elif h["kind"] == "function":
+            md.append(f"- function `{h['function']}`({', '.join(h['parameters'])})" + (f" - {h['description']}" if h["description"] else ""))
         else:
             md.append(f"- type `{h['type']}`")
     if more:
@@ -423,6 +430,24 @@ def te2000_scan_project(params: ScanIn) -> str:
     md += [f"- DUPLICATE id `{k}` in {v}" for k, v in r["duplicate_ids"].items()]
     md += [f"- note: {n}" for n in r["notes"]]
     return _out(r, params.response_format, "\n".join(md))
+
+
+class ContextIn(_In):
+    project_root: str = Field(..., description="The HMI project folder (the one with the .hmiproj), or a folder with exactly one HMI project below it (the solution folder).")
+    sections: Optional[list[Literal["project", "pages", "navigation", "user_controls", "languages", "themes", "code", "symbols", "ids"]]] = Field(
+        None, min_length=1, description="Only these sections (default: all). 'symbols' and 'ids' are the long ones in a big project.")
+    symbol_filter: str = Field("", max_length=200, description="Only the bound server symbols whose expression contains this text (e.g. 'GVL_HMI').")
+    include_ids: bool = Field(False, description="Also list every control id of the project (can be long).")
+
+
+@mcp.tool(name="te2000_project_context", annotations=_ann("Project context"), **_TOOL_OPTIONS)
+@_wrap
+def te2000_project_context(params: ContextIn) -> str:
+    """Everything to know about an existing TE2000 project before building for it, in one call: project file, TE2000 and package versions and whether the ingested schema matches, the size new .content pages are shown at, every page (size, controls, id prefix, whether the project file and tchmiconfig.json list it), navigation (regions, which page each control opens, pages nothing opens), user controls with their parameters and hosts, languages and the keys a language lacks, themes and their classes, code (dependency files, the project's own functions with their parameters, code-behind handlers), the server symbols the pages bind to, and ids (prefixes, ids used twice). Use it instead of te2000_scan_project, the binding manifest and reading project files by hand. Paths are relative to the project folder. Read-only."""
+    root = resolve_in_roots(params.project_root)
+    ctx = context_mod.project_context(root, SchemaDB.load(), load_house("te2000"), params.sections, params.symbol_filter,
+                                      params.include_ids, param="project_root")
+    return _out(ctx, params.response_format, context_mod.markdown(ctx))
 
 
 class LintIn(_In):
