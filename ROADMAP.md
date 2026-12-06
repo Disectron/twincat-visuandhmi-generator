@@ -129,11 +129,25 @@ Answered without a change: `<!--` in a JSON block. The Designer never writes one
 2,467 pages); the builder writes `\u003c!--`, the same JSON value. Not answerable from files: whether TcXaeShell
 locks `tchmiconfig.json` while the project is open (S3 covers both cases).
 
+## Release gate of 0.6.1: R1 and the Designer check verified, tested, scored (Ryan, 2026-12-06)
+
+0.6.1 is released only when every line below holds, each with its evidence in the release's PR:
+
+| Gate | Scored by | Pass | Evidence |
+|---|---|---|---|
+| R1 on the real project | `run-local-ci.cmd` stage 7 (engine proof 1.2, step 7): `te2000_project_context` on the copy of TcHmiProject6 after the bundle is written, 9 checks (the solution folder with its backup copies means the project the .sln lists; pages in the project file and the tchmiconfig page lists; the user control's parameters; no missing language key; the theme active; code-behind references on a page; the Packages folder holds the Framework; the text fits the output budget) | R1 SCORE 9/9 | `local-ci-log.txt` |
+| R1 through an agent | end-to-end prompt 1.3, report item 8: B1 built from the context alone | R1 SCORE 8/8 | `report.md` |
+| S2 on disk | engine proof step 8: every `$schema` of the JSON files written resolves | every reference ok | `local-ci-log.txt` |
+| Designer check | `tools/designer_check.py <proof copy>` after TcXaeShell opened, built and ran the copy: A1-A5 from the files (what TcXaeShell rewrote, the build's JavaScript, the page lists, the schema references) and M1-M7 answered by Ryan (opens cleanly, files in the Solution Explorer, house colours, Error List, Live-View en/de, Reset in the console, theme completion) | DESIGNER CHECK: PASS 12/12 | `designer-check.md` |
+
+A point that fails is fixed and the run repeated; a gate is not waived. What TcXaeShell rewrote in the files the
+engine wrote (designer-check.md, "What TcXaeShell did") is read even on a pass: the engine then writes it that way.
+
 ## After 0.5.0 (decision D4 of the review, in this order)
 
 | Step | What | Proof |
 |---|---|---|
-| R1 | Project-context tool: one call that gives an agent the project's pages, ids, regions, user controls with parameters, languages, themes, symbols in use. **Built in 0.6.0** (`te2000_project_context`, `context` command); read over the 194 public projects without a failure | an agent builds a page for an existing project without a second read tool: step B0/B1 of the end-to-end prompt 1.2 |
+| R1 | Project-context tool: one call that gives an agent the project's pages, ids, regions, user controls with parameters, languages, themes, symbols in use. **Built in 0.6.0** (`te2000_project_context`, `context` command); read over the 194 public projects without a failure; 0.6.1: the solution folder means the project its .sln lists | the release gate of 0.6.1 above (R1 SCORE 9/9 on the real project, 8/8 through an agent) |
 | R2 | Preview wireframe: boxes, texts and colours of a spec as an image, before anything is written | the wireframe of a Beckhoff sample matches a Designer screenshot in layout |
 | R3 | Edit existing pages: change, add and remove controls of a page on disk through its spec, with the round-trip check as the gate | a page edited twice still rebuilds identically apart from the edit |
 | R4 | Operator-HMI patterns (alarm list, recipe, manual operation, trend, login) | each loads in the Designer and is marked verified by a human |

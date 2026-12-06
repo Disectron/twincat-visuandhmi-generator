@@ -1,0 +1,306 @@
+"""The release gate of 0.6.1: R1 (the project context) and the Designer check verified, tested and scored.
+
+  - project.choose_project_file(): a solution folder with backup copies of the project means the project the
+    .sln lists (TcHmiProject6: TcHmiProject6_backup_2026-12-05, tools/hmi-library/backup_before_register);
+  - tools/engine_proof.py 1.2: step 7 scores te2000_project_context on the copy, step 8 checks the schema
+    references of the files written (S2) and leaves the record tools/designer_check.py scores against;
+  - tools/designer_check.py 1.0: the files after TcXaeShell (A1-A5) and the points only a person sees (M1-M7),
+    one point each, PASS only with all of them.
+
+Version history
+  1.0  2026-12-06  First version.
+"""
+import importlib.util
+import json
+import os
+import shutil
+import time
+from pathlib import Path
+
+import pytest
+
+from conftest import write_packages  # noqa: F401  (the fixture packages the solution below holds)
+from twincat_visu_mcp.common.registry import load_house
+from twincat_visu_mcp.te2000 import context
+from twincat_visu_mcp.te2000.project import choose_project_file, find_project_files, sln_projects
+
+ROOT = Path(__file__).resolve().parent.parent
+SCHEMAS = ("ThemeDescription.Schema.json", "LocalizationDescription.Schema.json", "UserControlConfig.Schema.json")
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.fixture(scope="module")
+def proof():
+    return load("engine_proof")
+
+
+@pytest.fixture(scope="module")
+def dc():
+    return load("designer_check")
+
+
+@pytest.fixture
+def isolated(monkeypatch):
+    """engine_proof sets TWINCAT_VISU_DATA and the import path for its own process: both are put back after."""
+    import sys
+    monkeypatch.setenv("TWINCAT_VISU_DATA", "unused")
+    monkeypatch.setattr(sys, "path", list(sys.path))
+
+
+def ci_tools():
+    return load_test_module("test_local_ci_tools")
+
+
+def load_test_module(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tests" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def button(cid, **props):
+    return {"type": "TcHmiButton", "id": cid, "props": {"left": 10, "top": 10, "width": 100, "height": 40, **props}}
+
+
+def bundle(tmp_path, handler_control="prf_Reset"):
+    """A bundle with every kind of file the real engine-proof bundle has: user control with a parameter, page,
+    two languages, code-behind, theme."""
+    b = {"name": "proof", "files": [
+        {"dir": "UserControls", "spec": {"file_name": "Card.usercontrol", "root": {"props": {"width": 200, "height": 100}},
+                                         "controls": [button("Card_Go")], "parameters": [{"name": "Title", "type": "String"}]}},
+        {"dir": "Pages", "spec": {"file_name": "Proof.content", "root": {"props": {"width": 800, "height": 480}},
+                                  "controls": [button("prf_Reset", text="%l%PRF_RESET%/l%", **{"class-names": ["tf-card"]})]}}],
+        "localization": {"en": {"PRF_RESET": "Reset"}, "de": {"PRF_RESET": "Zuruecksetzen"}},
+        "code_behind": [{"file_name": "CodeBehindProof.ts", "handlers": [{"event": f"{handler_control}.onPressed", "body": "console.log('x');"}]}],
+        "theme": {"name": "Proof-Dark", "activate": True, "classes": {"tf-card": {"BackgroundColor": {"color": "#222222"}}}}}
+    f = tmp_path / "proof.bundle.json"
+    f.write_text(json.dumps(b), encoding="utf-8")
+    return f
+
+
+def ryans_solution(tmp_path, schemas=True):
+    """TcHmiProject6 as on Ryan's PC (two backup copies of the project), with the Framework's schema files."""
+    sol, hmi = ci_tools().with_backups(tmp_path)
+    if schemas:
+        folder = next((hmi / "Packages").glob("Beckhoff.TwinCAT.HMI.Framework.*")) / "runtimes" / "native1.12-tchmi" / "Schema"
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in SCHEMAS:
+            (folder / name).write_text("{}", encoding="utf-8")
+    return sol, hmi
+
+
+def run_proof(proof, tmp_path, capsys, **kw):
+    sol, hmi = ryans_solution(tmp_path, kw.pop("schemas", True))
+    rc = proof.main(["--project", str(sol), "--into", str(tmp_path / "out"), "--bundle", str(bundle(tmp_path, **kw))])
+    out = capsys.readouterr().out
+    return rc, out, next((tmp_path / "out").iterdir())
+
+
+# ----------------------------------------------------------------------------------- the project a folder means
+
+SLN = ('Microsoft Visual Studio Solution File, Format Version 12.00\n'
+       'Project("{B1E792BE-AA5F-4E3C-8C82-674BF9C0715B}") = "Hmi", "Hmi\\Hmi.hmiproj", "{1}"\nEndProject\n'
+       'Project("{B1E792BE-AA5F-4E3C-8C82-674BF9C0715B}") = "Plc", "Plc\\Plc.tsproj", "{2}"\nEndProject\n')
+
+
+def three_projects(root: Path, sln_text: str = SLN) -> Path:
+    for rel in ("Hmi/Hmi.hmiproj", "Hmi_backup_2026-12-05/Hmi.hmiproj", "tools/hmi-library/backup_before_register/Hmi.hmiproj"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text("<Project />", encoding="utf-8")
+    (root / "Sln.sln").write_text(sln_text, encoding="utf-8-sig")
+    return root
+
+
+def test_the_solution_folder_means_the_project_the_sln_lists(tmp_path):
+    root = three_projects(tmp_path / "Sln")
+    assert sln_projects(root / "Sln.sln") == ["Hmi/Hmi.hmiproj"]
+    chosen, note = choose_project_file(root, find_project_files(root))
+    assert chosen == root / "Hmi" / "Hmi.hmiproj"
+    assert note == ("project folder: Hmi (the HMI project Sln.sln lists; 2 more project file(s) below the folder are not in it: "
+                    "Hmi_backup_2026-12-05/Hmi.hmiproj, tools/hmi-library/backup_before_register/Hmi.hmiproj)")
+
+
+@pytest.mark.parametrize("sln_text", [
+    SLN.replace('"Plc", "Plc\\Plc.tsproj"', '"Old", "Hmi_backup_2026-12-05\\Hmi.hmiproj"'),   # lists two of them
+    "Microsoft Visual Studio Solution File\n",                                                   # lists none
+])
+def test_a_sln_that_does_not_name_exactly_one_of_them_decides_nothing(tmp_path, sln_text):
+    root = three_projects(tmp_path / "Sln", sln_text)
+    with pytest.raises(ValueError, match=r"holds 3 projects: .*Give the folder of ONE project as project_root\.$"):
+        choose_project_file(root, find_project_files(root))
+
+
+def test_an_unreadable_sln_is_passed_over(tmp_path):
+    root = three_projects(tmp_path / "Sln")
+    (root / "Broken.sln").mkdir()                                      # sorted before Sln.sln; reading it fails
+    assert choose_project_file(root, find_project_files(root))[0] == root / "Hmi" / "Hmi.hmiproj"
+
+
+def test_the_context_command_on_ryans_solution_folder(env, tmp_path, capsys):
+    """The refusal Ryan got on 0.6.0 ("holds 3 projects ... as the folder"): now the project of the .sln."""
+    from twincat_visu_mcp import cli
+    sol, hmi = ryans_solution(tmp_path)
+    assert cli.main(["context", str(sol), "--section", "project"]) == 0
+    out = capsys.readouterr().out
+    assert "## Project `TcHmiProject6/TcHmiProject6.hmiproj`" in out and "the HMI project TcHmiProject6.sln lists; 2 more project file(s)" in out
+    shutil.rmtree(hmi)                                                 # the listed project gone: three become two, none chosen
+    assert cli.main(["context", str(sol)]) == 1
+    assert capsys.readouterr().err.rstrip().endswith("Give the folder of ONE project as the folder argument.")
+
+
+# ----------------------------------------------------------------------------------------- engine proof 1.2
+
+def test_the_engine_proof_scores_r1_and_leaves_the_record(proof, tmp_path, capsys, isolated):
+    rc, out, copy = run_proof(proof, tmp_path, capsys)
+    assert rc == 0, out
+    assert "R1 SCORE: 9/9" in out and "ok   the solution folder means the same project (the .sln, not its backup copies)" in out
+    assert out.count("\n      ok   ") >= 9 + 4                        # 9 R1 checks, 4 schema references
+    record = json.loads((copy / ".twincat-visu-proof.json").read_text(encoding="utf-8"))
+    assert record["hmi_project"] == "TcHmiProject6/TcHmiProject6.hmiproj" and record["theme"] == "Proof-Dark"
+    assert record["pages"] == ["UserControls/Card.usercontrol", "Pages/Proof.content"] and record["code_behind"] == ["CodeBehindProof.ts"]
+    assert len(record["written"]) == 8 and set(record["config"]) == {"TcHmiProject6/Properties/tchmiconfig.json", "TcHmiProject6/TcHmiProject6.hmiproj"}
+    assert all(c["ok"] for c in record["r1"]) and len(record["r1"]) == 9 and all(s["ok"] for s in record["schemas"])
+    assert "Localization/en.localization" in record["listed"] and "Pages/Proof.content" in record["listed"]
+    assert f'python tools\\designer_check.py "{copy}"' in out
+
+
+def test_a_schema_reference_that_does_not_resolve_fails_the_proof(proof, tmp_path, capsys, isolated):
+    rc, out, copy = run_proof(proof, tmp_path, capsys, schemas=False)
+    assert rc == 1 and "ENGINE PROOF: FAIL" in out
+    assert "S2: the $schema of Themes/Proof-Dark/Proof-Dark.theme does not resolve: ./../../Packages/" in out
+    assert not any(s["ok"] for s in json.loads((copy / ".twincat-visu-proof.json").read_text(encoding="utf-8"))["schemas"])
+
+
+def test_an_r1_check_that_fails_fails_the_proof(proof, tmp_path, capsys, isolated):
+    """A code-behind handler for a control no page has: the engine only warns, the R1 score names it."""
+    rc, out, _ = run_proof(proof, tmp_path, capsys, handler_control="prf_Gone")
+    assert rc == 1 and "R1 SCORE: 8/9" in out
+    assert "R1: every control the code-behind written names is on a page: CodeBehindProof.ts:" in out and "prf_Gone" in out
+
+
+def test_r1_checks_say_n_a_for_what_a_bundle_does_not_write(proof, tmp_path, capsys, isolated):
+    sol, hmi = ryans_solution(tmp_path)
+    lone = ci_tools().bundle_file(tmp_path)                            # one page, nothing else
+    assert proof.main(["--project", str(sol), "--into", str(tmp_path / "out"), "--bundle", str(lone)]) == 0
+    out = capsys.readouterr().out
+    assert "R1 SCORE: 5/5 (n/a: not in this bundle)" in out and out.count("      n/a  ") == 4
+
+
+# ------------------------------------------------------------------------------------------- designer check
+
+def answers(tmp_path, **override):
+    a = {f"M{i}": "y" for i in range(1, 8)}
+    a.update(override)
+    f = tmp_path / "answers.json"
+    f.write_text(json.dumps(a), encoding="utf-8")
+    return str(f)
+
+
+def built(copy: Path):
+    """What a TcXaeShell build leaves: the code-behind's JavaScript, newer than the record."""
+    js = copy / "TcHmiProject6" / "CodeBehindProof.js"
+    js.write_text("// built", encoding="utf-8")
+    later = time.time() + 5
+    os.utime(js, (later, later))
+    return js
+
+
+def test_the_designer_check_passes_when_every_point_does(proof, dc, tmp_path, capsys, isolated):
+    _, _, copy = run_proof(proof, tmp_path, capsys)
+    built(copy)
+    assert dc.main([str(copy), "--answers", answers(tmp_path), "--report-to", str(tmp_path / "local-ci")]) == 0
+    out = capsys.readouterr().out
+    for step in ("[1/5]", "[2/5]", "[3/5]", "[4/5]", "[5/5] DESIGNER CHECK: PASS, score 12/12"):
+        assert step in out
+    assert "ok   A4 the build wrote JavaScript for every code-behind file: CodeBehindProof.ts -> TcHmiProject6/CodeBehindProof.js" in out
+    for folder in (copy, tmp_path / "local-ci"):
+        result = json.loads((folder / "designer-check.json").read_text(encoding="utf-8"))
+        assert result["verdict"] == "PASS" and result["score"] == "12/12" and len(result["points"]) == 12
+        md = (folder / "designer-check.md").read_text(encoding="utf-8")
+        assert md.startswith("# Designer check: PASS, score 12/12") and "## R1 checks of the engine proof: 9/9" in md
+
+
+def test_what_tcxaeshell_changed_is_shown_and_scored(proof, dc, tmp_path, capsys, isolated):
+    _, _, copy = run_proof(proof, tmp_path, capsys)
+    built(copy)
+    cfg = copy / "TcHmiProject6" / "Properties" / "tchmiconfig.json"
+    data = json.loads(cfg.read_text(encoding="utf-8"))
+    data["content"] = []                                               # the Designer dropped the page list entry
+    cfg.write_text(json.dumps(data), encoding="utf-8")
+    (copy / "TcHmiProject6" / "Themes" / "Proof-Dark" / "Proof-DarkStyle.css").unlink()
+    assert dc.main([str(copy), "--answers", answers(tmp_path, M3="n the button is grey", M7="")]) == 1
+    out = capsys.readouterr().out
+    assert "changed   TcHmiProject6/Properties/tchmiconfig.json (keys now:" in out
+    assert "GONE      TcHmiProject6/Themes/Proof-Dark/Proof-DarkStyle.css" in out
+    assert "FAIL A1 every file the engine wrote is still there: gone: TcHmiProject6/Themes/Proof-Dark/Proof-DarkStyle.css" in out
+    assert "FAIL A2 tchmiconfig.json still lists the pages, the theme and the code-behind module (S1): missing: Pages/Proof.content" in out
+    assert "FAIL M3 the page written opens in the Designer and shows the house colours (the theme reached the controls): the button is grey" in out
+    assert "FAIL M7" in out and "no answer" in out
+    assert "[5/5] DESIGNER CHECK: FAIL, score 8/12" in out
+
+
+def test_without_a_build_and_with_a_rewritten_project_file(proof, dc, tmp_path, capsys, isolated):
+    _, _, copy = run_proof(proof, tmp_path, capsys)
+    hmiproj = copy / "TcHmiProject6" / "TcHmiProject6.hmiproj"
+    hmiproj.write_text(hmiproj.read_text(encoding="utf-8").replace('Include="Pages\\Proof.content"', 'Include="Pages\\Other.content"'), encoding="utf-8")
+    assert dc.main([str(copy), "--answers", answers(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert "FAIL A3 the project file still lists the files written: not listed any more: Pages/Proof.content" in out
+    assert "FAIL A4 the build wrote JavaScript for every code-behind file: no JavaScript built for: CodeBehindProof.ts" in out
+    assert "changed   TcHmiProject6/TcHmiProject6.hmiproj (" in out
+
+
+def test_the_questions_are_asked_until_answered(proof, dc, tmp_path, capsys, isolated, monkeypatch):
+    _, _, copy = run_proof(proof, tmp_path, capsys)
+    built(copy)
+    replies = iter(["", "maybe", "y", "y", "y", "n Error List shows TS2304", "y", "y", "y"])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(replies))
+    assert dc.main([str(copy)]) == 1
+    result = json.loads((copy / "designer-check.json").read_text(encoding="utf-8"))
+    m4 = next(p for p in result["points"] if p["id"] == "M4")
+    assert m4 == {"id": "M4", "point": "Build: the Error List is empty for the code-behind file", "ok": False, "detail": "Error List shows TS2304"}
+    assert result["score"] == "11/12"
+
+
+def test_the_designer_check_needs_the_record_and_readable_answers(dc, tmp_path, capsys):
+    assert dc.main([str(tmp_path)]) == 1
+    assert "FAILED: no readable .twincat-visu-proof.json" in capsys.readouterr().out
+    bad = tmp_path / "bad.json"
+    bad.write_text("{", encoding="utf-8")
+    assert dc.main([str(tmp_path), "--answers", str(bad)]) == 1
+    assert "FAILED: --answers" in capsys.readouterr().out
+
+
+def test_a_record_without_code_behind_needs_no_build(dc, tmp_path, capsys):
+    copy = tmp_path / "copy"
+    (copy / "Hmi" / "Properties").mkdir(parents=True)
+    (copy / "Hmi" / "Hmi.hmiproj").write_text('<Project><ItemGroup><Content Include="P.content" /></ItemGroup></Project>', encoding="utf-8")
+    (copy / "Hmi" / "Properties" / "tchmiconfig.json").write_text(json.dumps({"content": [{"url": "P.content"}]}), encoding="utf-8")
+    (copy / "Hmi" / "P.content").write_text("x", encoding="utf-8")
+    (copy / ".twincat-visu-proof.json").write_text(json.dumps({
+        "created": time.time(), "created_text": "now", "hmi_project": "Hmi/Hmi.hmiproj", "written": {"Hmi/P.content": "0" * 64},
+        "config": {}, "pages": ["P.content"], "code_behind": [], "theme": None, "listed": ["P.content"], "schemas": [], "r1": []}),
+        encoding="utf-8")
+    assert dc.main([str(copy), "--answers", answers(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "ok   A4 the build wrote JavaScript for every code-behind file: no code-behind in the bundle" in out
+    assert "changed   Hmi/P.content (1 lines now)" in out and "score 12/12" in out
+
+
+def test_the_engine_and_the_scan_take_the_project_the_sln_lists(db, env, tmp_path):
+    """te2000_apply_bundle and te2000_scan_project on Ryan's solution folder: the project, not a refusal."""
+    from twincat_visu_mcp.te2000 import engine
+    from twincat_visu_mcp.te2000.project import scan_project
+    sol, hmi = ryans_solution(env["roots"])
+    pl = engine.plan(json.loads(ci_tools().bundle_file(tmp_path).read_text(encoding="utf-8")), sol, db)
+    assert pl["ok"], pl["problems"]
+    assert [o.path for o in pl["outputs"]] == ["TcHmiProject6/Pages/Proof.content"]
+    scan = scan_project(sol)
+    assert scan["project_files"] == ["TcHmiProject6/TcHmiProject6.hmiproj"]
+    assert any("the HMI project TcHmiProject6.sln lists" in n for n in scan["notes"])
