@@ -357,7 +357,8 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 ## Version history
 
-* 0.6.1 (2026-12-06) Release gate: R1 and the Designer check verified, tested and scored (ROADMAP).
+* 0.6.1 (2026-12-06) Release gate: the Designer check verified, tested and scored; R1 scored on the real project
+  (9/9). R1 through an agent is on the Pending list (ROADMAP, P1).
   * A folder with several project files below it means the one its `.sln` lists, when it lists exactly one:
     TcHmiProject6's solution folder holds two backup copies of the project, and `context`,
     `te2000_scan_project` and the engine refused it with "holds 3 projects".
