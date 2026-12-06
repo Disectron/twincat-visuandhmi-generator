@@ -1,23 +1,23 @@
 """Plugin first start, exactly as Claude Code does it, then a real MCP handshake.
 
-    python tools/plugin_smoke.py [--python <python.exe>] [--packages <Packages folder>] [--keep <folder>]
+    python tools/plugin_smoke.py [--python <python.exe>] [--packages <Packages folder>] [--keep <folder>] [--no-site]
 
 What it does, with a line per step:
   1. copies the plugin the way a marketplace install gets it: the files git tracks (a marketplace install is a
      clone of the repository), into a new temporary folder. A file the plugin needs but git does not track
      shows up here as a failure, not on the first real install.
   2. starts plugin/launch.py from that copy with the plain Python (no PYTHONPATH: the plugin does not see this
-     repository's src or .deps), an EMPTY dependency folder (TWINCAT_VISU_DEPS) and an empty data folder. The
-     launcher then installs mcp and pydantic into the dependency folder with pip --target, as on the first
-     start after a marketplace install. Needs internet; about a minute. pip's lines are shown indented.
+     repository's src or .deps), an EMPTY dependency folder (TWINCAT_VISU_DEPS) and an empty data folder. When
+     that Python cannot import mcp and pydantic, the launcher installs them into the dependency folder with
+     pip --target, as on the first start after a marketplace install (needs internet; about a minute; pip's
+     lines are shown indented). When it can, nothing is installed, and the smoke test says where they come from.
   3. MCP handshake over stdio with raw JSON-RPC (initialize, notifications/initialized), as Claude Code sends it
   4. tools/list: every tool the server offers
   5. te2000_schema_status on the empty data folder (must answer, with the "ingest first" message), and with
      --packages: te2000_schema_ingest of that folder, then te2000_schema_status again
   6. second start with the filled dependency folder: must not install again
   7. pywin32 probe (Windows): can the dependency folder's pywin32 be imported as the launcher sets up the path,
-     and with site.addsitedir? Answers open review item 19 (verdict.md): the launcher needs addsitedir only
-     when the handshake fails because of pywin32.
+     and with site.addsitedir? Review item 19 (verdict.md). Runs also when the handshake failed.
 
 Exit code 0 when steps 1-6 pass. Standard library only: runs before anything is installed.
 
@@ -26,12 +26,18 @@ Exit code 0 when steps 1-6 pass. Standard library only: runs before anything is 
   --packages            a folder with the Beckhoff.TwinCAT.HMI.* packages, for step 5
   --keep                put the copy, the dependency folder and the data folder here and keep them (default:
                         a temporary folder, removed at the end)
-  --inherit-pythonpath  do not remove PYTHONPATH and do not empty the dependency folder: the server's
-                        dependencies come from where they are now. For the unit test, which must not need
-                        internet. Not a first start.
+  --no-site             start the Python with -S: its own site-packages (and the user site) are left out, as
+                        on a PC whose Python has no mcp. The launcher must then install mcp and pydantic, so this
+                        is a real first start even on a PC whose Python has them (needs internet).
+  --inherit-pythonpath  do not remove PYTHONPATH: the server's dependencies come from where they are now. For
+                        the unit test, which must not need internet. Not a first start.
 
 Version history
-  1.0  2026-12-06  First version (local CI run, run-local-ci.ps1 step 5).
+  1.0  2026-12-06  First version (local CI run, run-local-ci.ps1 stage 6).
+  1.1  2026-12-06  --no-site. The first run on Ryan's PC installed nothing: C:\\easytime\\Python has mcp and
+                   pydantic in its own site-packages, so the install path (pip --target, pywin32 without its
+                   .pth) was not tried at all. Says where mcp and pydantic come from when nothing was installed;
+                   the pywin32 probe runs also after a failed handshake (that failure is what it explains).
 """
 
 from __future__ import annotations
@@ -210,8 +216,27 @@ except Exception as e:
 """
 
 
-def pywin32_probe(python: str, deps: Path) -> list[str]:
-    """`deps` is TWINCAT_VISU_DEPS; the launcher installs into its subfolder deps-py<major><minor>."""
+ORIGIN = r"""
+import importlib.metadata as m
+for name in ("mcp", "pydantic"):
+    try:
+        mod = __import__(name)
+        print(name + " " + m.version(name) + " from " + str(mod.__file__))
+    except Exception as e:
+        print(name + ": not importable (" + type(e).__name__ + ": " + str(e) + ")")
+"""
+
+
+def import_origin(python: str, env: dict[str, str] | None, flags: list[str]) -> list[str]:
+    """Where `python` (with `flags`, in `env`) imports mcp and pydantic from, one line each."""
+    r = subprocess.run([python, *flags, "-c", ORIGIN], capture_output=True, env=env, timeout=120)
+    lines = [x.strip() for x in r.stdout.decode("utf-8", "replace").splitlines() if x.strip()]
+    return lines or [f"could not tell: {r.stderr.decode('utf-8', 'replace').strip()[:200]}"]
+
+
+def pywin32_probe(python: str, deps: Path, flags: list[str] = ()) -> list[str]:
+    """`deps` is TWINCAT_VISU_DEPS; the launcher installs into its subfolder deps-py<major><minor>. `flags`: the
+    Python flags the server was started with (-S with --no-site)."""
     if sys.platform != "win32":
         return ["not Windows: pywin32 is a Windows-only dependency of mcp, nothing to probe"]
     folders = sorted(deps.glob("deps-py*"))
@@ -220,7 +245,7 @@ def pywin32_probe(python: str, deps: Path) -> list[str]:
     deps = folders[0]
     out = []
     for mode in ("plain", "addsitedir"):
-        r = subprocess.run([python, "-c", PROBE, str(deps), mode], capture_output=True, timeout=60)
+        r = subprocess.run([python, *flags, "-c", PROBE, str(deps), mode], capture_output=True, timeout=60)
         out.append(f"import pywintypes, win32api ({'as the launcher sets the path' if mode == 'plain' else 'with site.addsitedir'}): "
                    f"{(r.stdout or r.stderr).decode('utf-8', 'replace').strip()[:200]}")
     return out
@@ -228,9 +253,10 @@ def pywin32_probe(python: str, deps: Path) -> list[str]:
 
 # ------------------------------------------------------------------------------------------------ main
 
-def run(python: str, work: Path, packages: Path | None, inherit_pythonpath: bool) -> list[str]:
+def run(python: str, work: Path, packages: Path | None, inherit_pythonpath: bool, no_site: bool = False) -> list[str]:
     """All steps. Returns the problems found (empty = PASS)."""
     problems: list[str] = []
+    flags = ["-S"] if no_site else []
     plugin, deps, data = work / "plugin-copy", work / "deps", work / "data"
     for p in (plugin, deps, data):
         if p.exists():
@@ -246,11 +272,16 @@ def run(python: str, work: Path, packages: Path | None, inherit_pythonpath: bool
     say(f"      plugin {manifest.get('version')}: command '{server_cfg['command']}' -> {python}, args {args}")
 
     env = child_env(deps, data, inherit_pythonpath)
-    first = "dependencies from PYTHONPATH as given (not a first start)" if inherit_pythonpath else \
-        "EMPTY dependency folder: the launcher installs mcp and pydantic now (needs internet, about a minute)"
-    say(f"[2/7] starting launch.py with {python}; {first}")
+    if inherit_pythonpath:
+        first = "dependencies from PYTHONPATH as given (not a first start)"
+    elif no_site:
+        first = ("python -S: its own site-packages left out, as on a PC whose Python has no mcp; EMPTY dependency folder: "
+                 "the launcher must install mcp and pydantic now (needs internet, about a minute)")
+    else:
+        first = "EMPTY dependency folder: the launcher installs mcp and pydantic if this Python cannot import them"
+    say(f"[2/7] starting launch.py with {python} {' '.join(flags)}; {first}".replace("  ", " "))
     t0 = time.monotonic()
-    server = Server([python, *args], env)
+    server = Server([python, *flags, *args], env)
     try:
         say("[3/7] MCP handshake (initialize) ...")
         init = handshake(server, FIRST_START_TIMEOUT)
@@ -260,8 +291,10 @@ def run(python: str, work: Path, packages: Path | None, inherit_pythonpath: bool
         if any("first start: installing" in x for x in server.stderr):
             say(f"      dependencies: installed now into {deps} (a real first start)")
         elif not inherit_pythonpath:
-            say("      dependencies: NOT installed: this Python can already import mcp and pydantic of the required versions "
-                "(its own site-packages), so the plugin needs no install on this PC either")
+            say("      dependencies: NOT installed, this Python imports them itself (the install path was not tried; "
+                "--no-site tries it):")
+            for line in import_origin(python, env, flags):
+                say("        " + line)
         say("[4/7] tools/list ...")
         tools = server.request("tools/list", {}, CALL_TIMEOUT).get("tools", [])
         names = sorted(t.get("name", "") for t in tools)
@@ -292,11 +325,15 @@ def run(python: str, work: Path, packages: Path | None, inherit_pythonpath: bool
         tail = [x for x in server.stderr if x.strip()][-15:]
         if tail:
             problems.append("last lines the launcher / server wrote to stderr:\n        " + "\n        ".join(tail))
+        if not inherit_pythonpath:
+            say("[7/7] pywin32 probe after the failed start (review item 19) ...")
+            for line in pywin32_probe(python, deps, flags):
+                say("      " + line)
         return problems
 
     say("[6/7] second start with the filled dependency folder (must not install again) ...")
     t0 = time.monotonic()
-    server = Server([python, *args], env)
+    server = Server([python, *flags, *args], env)
     try:
         handshake(server, CALL_TIMEOUT)
         say(f"      handshake after {time.monotonic() - t0:.1f} s")
@@ -311,7 +348,7 @@ def run(python: str, work: Path, packages: Path | None, inherit_pythonpath: bool
     if inherit_pythonpath:
         say("      not a first start (--inherit-pythonpath): the dependency folder is empty, nothing to probe")
     else:
-        for line in pywin32_probe(python, deps):
+        for line in pywin32_probe(python, deps, flags):
             say("      " + line)
     return problems
 
@@ -323,6 +360,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--packages", default=None)
     ap.add_argument("--keep", default=None)
     ap.add_argument("--inherit-pythonpath", action="store_true")
+    ap.add_argument("--no-site", action="store_true")
     a = ap.parse_args(argv)
     packages = Path(a.packages).resolve() if a.packages else None
     if packages is not None and not packages.is_dir():
@@ -331,10 +369,10 @@ def main(argv: list[str]) -> int:
     if a.keep:
         work = Path(a.keep).resolve()
         work.mkdir(parents=True, exist_ok=True)
-        problems = run(a.python, work, packages, a.inherit_pythonpath)
+        problems = run(a.python, work, packages, a.inherit_pythonpath, a.no_site)
     else:
         with tempfile.TemporaryDirectory(prefix="twincat-visu-plugin-", ignore_cleanup_errors=True) as tmp:
-            problems = run(a.python, Path(tmp), packages, a.inherit_pythonpath)
+            problems = run(a.python, Path(tmp), packages, a.inherit_pythonpath, a.no_site)
     if problems:
         say("PLUGIN SMOKE: FAIL")
         for p in problems:

@@ -8,9 +8,11 @@ test_package_sweep.py; here defects are planted into the synthetic packages and 
 
 Version history
   1.0  2026-12-06  First version.
+  1.1  2026-12-06  plugin_smoke 1.1: --no-site, where mcp comes from, the pywin32 probe after a failed start.
 """
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -97,6 +99,49 @@ def test_the_plugin_starts_and_answers_over_stdio(smoke, tmp_path, capsys):
     for step in ("[1/7]", "[2/7]", "[3/7]", "[4/7]", "[5/7]", "[6/7]", "[7/7]", "PLUGIN SMOKE: PASS"):
         assert step in out
     assert "te2000_schema_status" in out and "te2000_build_page" in out and "Schema ingested:" in out
+
+
+def test_the_smoke_test_says_where_mcp_comes_from(smoke):
+    lines = smoke.import_origin(sys.executable, dict(os.environ), [])
+    assert len(lines) == 2 and lines[0].startswith("mcp ") and " from " in lines[0] and lines[1].startswith("pydantic ")
+
+
+class FakeServer:
+    """Records the command; the handshake fails, as when the server cannot import mcp."""
+    commands: list = []
+
+    def __init__(self, cmd, env):
+        FakeServer.commands.append(cmd)
+        self.stderr = ["ModuleNotFoundError: No module named 'pywintypes'"]
+
+    def request(self, method, params, timeout):
+        raise FakeServer.failed(f"the server stopped (exit 1) before it answered {method}")
+
+    def send(self, msg):
+        pass
+
+    def stop(self):
+        return 1
+
+
+def test_no_site_starts_the_python_with_dash_s_and_probes_after_a_failed_start(smoke, tmp_path, monkeypatch, capsys):
+    FakeServer.commands, FakeServer.failed = [], smoke.Failed
+    monkeypatch.setattr(smoke, "Server", FakeServer)
+    probed = []
+    monkeypatch.setattr(smoke, "pywin32_probe", lambda python, deps, flags=(): probed.append(list(flags)) or ["probe line"])
+    assert smoke.main(["--no-site", "--keep", str(tmp_path / "w")]) == 1
+    out = capsys.readouterr().out
+    assert FakeServer.commands[0][:2] == [sys.executable, "-S"] and FakeServer.commands[0][2].endswith("launch.py")
+    assert probed == [["-S"]] and "pywin32 probe after the failed start" in out and "probe line" in out
+    assert "No module named 'pywintypes'" in out and "PLUGIN SMOKE: FAIL" in out
+
+
+def test_without_no_site_the_python_starts_as_configured(smoke, tmp_path, monkeypatch, capsys):
+    FakeServer.commands, FakeServer.failed = [], smoke.Failed
+    monkeypatch.setattr(smoke, "Server", FakeServer)
+    monkeypatch.setattr(smoke, "pywin32_probe", lambda python, deps, flags=(): ["probe line"])
+    assert smoke.main(["--keep", str(tmp_path / "w")]) == 1
+    assert FakeServer.commands[0][0] == sys.executable and FakeServer.commands[0][1].endswith("launch.py")
 
 
 def test_a_packages_folder_that_does_not_exist_fails(smoke, tmp_path, capsys):

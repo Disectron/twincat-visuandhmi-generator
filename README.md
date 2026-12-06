@@ -296,9 +296,10 @@ slips in Beckhoff's own data are listed as notes.
        report in local-ci\sweep-project.md
     5  the 3D control's JavaScript tests (Node.js)
     6  the plugin's first start as Claude Code does it (tools/plugin_smoke.py): a copy of the plugin as a
-       marketplace install has it, your plain Python, an empty dependency folder (the launcher installs mcp and
-       pydantic: needs internet), an MCP handshake, the tool list, an ingest of your packages, a second start
-       and the pywin32 probe for review item 19
+       marketplace install has it, an empty dependency folder, an MCP handshake, the tool list, an ingest of
+       your packages and a second start; 6a with your Python as it is, 6b with python -S (its own
+       site-packages hidden, as on a PC whose Python has no mcp), where the launcher must install mcp and
+       pydantic with pip --target (needs internet), and the pywin32 probe for review item 19
     7  the engine proof on a COPY of your project (tools/engine_proof.py, copy in _proof\): the proof bundle
        written with --register, linted and design-checked; the original is only read, so TcXaeShell may keep it
        open. Ends with the checklist for the Designer.
@@ -342,6 +343,11 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
     finding (the control keeps its default), as the linter and the page-to-spec conversion already treat it.
     Before, the build was refused, also for Beckhoff's own default `TcHmiImage src=""`; the sweep found it.
   * `run-tests.ps1` 1.4 runs the sweep with the real-package tests.
+  * Plugin launcher 1.2 (review item 19): the `.pth` files of the dependency folder are read
+    (`site.addsitedir`), as Python does for its site-packages and `pip --target` does not. On Windows
+    `import mcp` imports `pywintypes`, which pywin32 provides only through its `pywin32.pth`. The first local
+    run on the reference PC could not show it: its Python has mcp itself, so nothing was installed; stage 6b
+    now hides the Python's own site-packages to try the install path.
 * 0.5.0 (2026-12-06) Fixes from the adversarial review of 0.4.0 (`reviews/2026-12-06-adversarial/`), in three
   batches. No new capability; what a clean result means has changed.
   * A project cannot be damaged by a second run: replaced files are copied to one folder per run in the data

@@ -126,3 +126,15 @@ values for every real-package test as the reference folder.
   TcHmiLineChart and TcHmiTrendLineChart (old aliases nothing refers to).
 - Measured here against Controls 14.4.64 / Framework 14.3.500 by calling every check: no offender. Not run as a
   test suite here; the sweep runs on GitHub and in `run-local-ci.cmd`.
+
+### First local CI run on the Windows PC (2026-12-06)
+
+- Stage 3 (the GitHub run, locally): 1,979 passed, 0 skipped, formats.py and launch.py 100 %. Package sweep
+  against the pinned packages: no offender (same three notes as measured here).
+- Stage 6 passed but installed nothing: `C:\easytime\Python` imports mcp and pydantic from its own
+  site-packages, so the pip --target path of item 19 was not tried. mcp's source (`mcp/os/win32/utilities.py`)
+  imports `pywintypes` at import time on Windows; pywin32 reaches its modules and DLLs only through
+  `pywin32.pth`, which nothing reads in a `--target` folder. Item 19 is done in launch.py 1.2
+  (`use_site_dir`); `run-local-ci.cmd` 1.1 stage 6b (python -S) tries the install path, and its pywin32
+  probe shows the import with and without `site.addsitedir`, which is the evidence the verdict asked for.
+- Stages 4 and 7 did not run (the example placeholder was passed as -Project); rerun pending.

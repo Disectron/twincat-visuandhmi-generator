@@ -15,10 +15,12 @@
            default, event, function, value type and theme value of those packages; its report lists every
            offender by control and attribute (local-ci\sweep-project.md)
   Stage 5  unit tests of the 3D control (JavaScript, needs Node.js 18 or newer)
-  Stage 6  the plugin's first start as Claude Code does it (tools\plugin_smoke.py): a copy of the plugin, your
-           plain Python, an EMPTY dependency folder (the launcher installs mcp and pydantic: needs internet),
-           an MCP handshake, the tool list, a schema ingest of your packages, a second start, and the pywin32
-           probe that decides review item 19
+  Stage 6  the plugin's first start as Claude Code does it (tools\plugin_smoke.py), twice:
+           6a  your plain Python as it is, an EMPTY dependency folder: an MCP handshake, the tool list, a schema
+               ingest of your packages, a second start
+           6b  the same with python -S (its own site-packages hidden), as on a PC whose Python has no mcp: the
+               launcher must install mcp and pydantic with pip --target (needs internet); the pywin32 probe of
+               review item 19 runs here
   Stage 7  the engine proof on a COPY of your project (tools\engine_proof.py): the proof bundle written with
            registration, linted and design-checked. The original project is only read, so this runs while
            TcXaeShell has it open (TcUnit). Ends with the checklist for the one step only the Designer can do.
@@ -50,6 +52,9 @@
 
   Version history
     1.0  2026-12-06  First version.
+    1.1  2026-12-06  Stage 6 twice (6b with python -S): on Ryan's PC the first run installed nothing, because
+                     C:\easytime\Python has mcp and pydantic itself, so the install path was never tried. A
+                     -Packages or -Project that does not exist is named as such.
 #>
 param(
     [string]$Project = $env:TWINCAT_VISU_PROJECT,
@@ -190,9 +195,11 @@ if (-not $Packages -and (Test-Path $Project)) {
 }
 if (-not $runPy) {
     Fail "4 project packages" "no test tools (stage 1)"
-} elseif (-not (Test-Path $Project) -and -not $Packages) {
-    Fail "4 project packages" "the project folder '$Project' does not exist; give -Project or -Packages"
-} elseif (-not $Packages -or -not (Test-Path $Packages)) {
+} elseif ($Packages -and -not (Test-Path $Packages)) {
+    Fail "4 project packages" "-Packages '$Packages' is not a folder"
+} elseif (-not $Packages -and -not (Test-Path $Project)) {
+    Fail "4 project packages" "-Project '$Project' is not a folder; give the folder of TcHmiProject6 (or -Packages)"
+} elseif (-not $Packages) {
     Fail "4 project packages" "no Beckhoff.TwinCAT.HMI.* package folder found in '$Project'; give it with -Packages"
 } else {
     Note "packages: $Packages"
@@ -227,10 +234,19 @@ if (-not $PluginPython) { $PluginPython = if ($py) { $py.Source } else { "" } }
 if (-not $PluginPython) {
     Fail "6 plugin first start" "no Python to start the plugin with; give -PluginPython"
 } else {
-    $smokeArgs = @((Join-Path $root "tools\plugin_smoke.py"), "--python", $PluginPython, "--keep", (Join-Path $out "plugin"))
-    if ($Packages -and (Test-Path $Packages)) { $smokeArgs += @("--packages", $Packages) }
-    $rc = Run "python" $smokeArgs
-    if ($rc -eq 0) { Done "6 plugin first start" "the plugin starts, installs what it needs and answers" } else { Fail "6 plugin first start" "see the lines above (exit code $rc)" }
+    $smoke = Join-Path $root "tools\plugin_smoke.py"
+    $argsA = @($smoke, "--python", $PluginPython, "--keep", (Join-Path $out "plugin"))
+    $argsB = @($smoke, "--python", $PluginPython, "--keep", (Join-Path $out "plugin-no-site"), "--no-site")
+    if ($Packages -and (Test-Path $Packages)) { $argsA += @("--packages", $Packages); $argsB += @("--packages", $Packages) }
+    Note "6a: your Python as it is (the plugin option 'Python command')"
+    $rcA = Run "python" $argsA
+    Note ""
+    Note "6b: the same Python with -S (its site-packages hidden), as on a PC whose Python has no mcp"
+    $rcB = Run "python" $argsB
+    if ($rcA -eq 0 -and $rcB -eq 0) { Done "6 plugin first start" "starts with your Python (6a) and on a Python without mcp, through the install (6b)" }
+    elseif ($rcA -eq 0) { Fail "6 plugin first start" "starts with your Python (6a), NOT on a Python without mcp (6b): see its stderr lines and pywin32 probe" }
+    elseif ($rcB -eq 0) { Fail "6 plugin first start" "fails with your Python as it is (6a, exit code $rcA); starts on a Python without mcp (6b)" }
+    else { Fail "6 plugin first start" "fails in 6a (exit code $rcA) and 6b (exit code $rcB): see the lines above" }
 }
 
 # ---------------------------------------------------------------------------------------------------- 7
