@@ -56,6 +56,14 @@ Version history
                    JSON and which doubled each answer); te2000_scan_project takes one project per call, like
                    the engine (a solution folder with backup copies gave 27 false duplicate ids); an empty
                    lesson list says so; "already exists" / "already exist".
+  0.5.3  2026-12-06  Second end-to-end test (134 calls, 0 failed), its notes: te2000_schema_search gives the total
+                   and how to see the rest; the binding manifest shows "uses" in markdown too; te2000_house_theme
+                   refuses an invalid theme name instead of returning it with a problem line;
+                   te2000_pattern_save says when it replaced an earlier pattern; a path that does not exist is
+                   named in this server's words (lint, design check, binding manifest); tf1800_member_map says
+                   when nothing matches; te2000_scan_project's refusal names its own parameter 'root';
+                   te2000_pattern_get says what id_prefix does not rename in a bundle; the design check's
+                   coverage counts texts whose colour comes from the theme or a binding.
 """
 
 from __future__ import annotations
@@ -316,8 +324,13 @@ class SearchIn(_In):
 @_wrap
 def te2000_schema_search(params: SearchIn) -> str:
     """Find controls, attributes and value types in the ingested Beckhoff packages by keyword. Use it to discover which control or attribute does a job (e.g. 'shadow', 'gradient', 'event', 'recipe'). Read-only."""
-    hits = SchemaDB.require().search(params.query, params.limit)
-    md = [f"**{len(hits)} hit(s)** for '{params.query}'"]
+    # all hits are counted, the first `limit` are listed: "5 hit(s)" for 28 found said nothing about the other
+    # 23 (second end-to-end test, note 2)
+    every = SchemaDB.require().search(params.query, 100_000)
+    hits = every[:params.limit]
+    more = (f"{len(every) - len(hits)} more not shown: call again with a higher limit (up to 200) or a narrower query"
+            if len(every) > len(hits) else None)
+    md = [f"**{len(every)} hit(s)** for '{params.query}'" + (f", the first {len(hits)} listed" if more else "")]
     for h in hits:
         if h["kind"] == "control":
             md.append(f"- control `{h['control']}` - {h['description']}")
@@ -325,7 +338,9 @@ def te2000_schema_search(params: SearchIn) -> str:
             md.append(f"- attribute `{h['attribute']}` on {h['control'].rsplit('.', 1)[-1]} ({h['type'].rsplit('/', 1)[-1]})")
         else:
             md.append(f"- type `{h['type']}`")
-    return _out(hits, params.response_format, "\n".join(md))
+    if more:
+        md.append(f"**{more}.**")
+    return _out({"total": len(every), "more": more, "hits": hits}, params.response_format, "\n".join(md))
 
 
 class TypeIn(_In):
@@ -592,7 +607,8 @@ def te2000_binding_manifest(params: ManIn) -> str:
         for r in manifest.extract(parse_file(f)):
             rows.append({"file": f.name, **r})
     shown, more = _page(rows, params.offset, params.limit)
-    md = [f"**{len(rows)} binding(s)**"] + [f"- {r['file']}:{r['line']} `{r['control']}`.{r['attribute']} [{r['kind']}] `{r['expression']}`" for r in shown]
+    md = [f"**{len(rows)} binding(s)**"] + [f"- {r['file']}:{r['line']} `{r['control']}`.{r['attribute']} [{r['kind']}] `{r['expression']}`"
+                                            + (f" ({r['uses']}x)" if r.get("uses", 1) > 1 else "") for r in shown]
     if more:
         md.append(f"**{more}.**")
     return _out({"count": len(rows), "offset": params.offset, "more": more, "bindings": shown}, params.response_format, "\n".join(md))
@@ -710,7 +726,11 @@ class HouseThemeIn(_In):
 @mcp.tool(name="te2000_house_theme", annotations=_ann("House palette as a theme section"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_house_theme(params: HouseThemeIn) -> str:
-    """The house palette as a 'theme' section for te2000_apply_bundle: classes tf-page, tf-card, tf-title, tf-text, tf-muted, tf-button and tf-accent with BackgroundColor / TextColor / font size / corner radius values. A page uses them through a control's class-names, e.g. "class-names": ["tf-card"]. House convention, not Beckhoff's; checked against the schema when the bundle is planned. Read-only."""
+    """The house palette as a 'theme' section for te2000_apply_bundle: classes tf-page, tf-card, tf-title, tf-text, tf-muted, tf-button and tf-accent with BackgroundColor / TextColor / font size / corner radius values. A page uses them through a control's class-names, e.g. "class-names": ["tf-card"]. House convention, not Beckhoff's; checked against the schema when the bundle is planned. An invalid theme name is refused. Read-only."""
+    if not fm.THEME_NAME.match(params.name):
+        # returned with a "problems:" line before, which a client that only looks for errors went on with
+        # (second end-to-end test, note 4); a section with that name would be refused by the engine anyway
+        raise ValueError(f"theme name '{params.name}' is not valid: 1-41 letters, digits or '-', starting with a letter (e.g. 'Transflo-Dark')")
     theme = fm.house_theme(load_house("te2000"), params.name)
     theme["activate"] = params.activate
     checked, problems = fm.check_theme(theme, SchemaDB.load())
@@ -835,7 +855,7 @@ def te2000_pattern_list(params: PatListIn) -> str:
 
 class PatGetIn(_In):
     name: str = Field(..., max_length=64)
-    id_prefix: str = Field("", max_length=20, description="Rename every control id to '<prefix>_<id>' (references are rewritten).")
+    id_prefix: str = Field("", max_length=20, description="Rename every control id to '<prefix>_<id>' (references are rewritten). In a bundle the root ids, file names and the bundle name stay as they are: change them before applying the bundle next to the original.")
     file_name: str = Field("", max_length=120, description="For a page pattern: file name of the page you will build, e.g. 'Alarms.content'.")
 
 
@@ -852,6 +872,13 @@ def te2000_pattern_get(params: PatGetIn) -> str:
         md.append(f"- rebuild check: {r['rebuild']['status']}")
     md += [f"- cannot be carried over: {x['control']}: {x['what']}" for x in r["losses"] if x["blocking"]][:20]
     md += [f"- check by hand: {x['control']} {x['where']}: {x['text']}" for x in r["check_by_hand"][:20]]
+    if r["bundle"] is not None and params.id_prefix:
+        # the second end-to-end test read "id_prefix" as "a copy that can sit next to the original"; it is not
+        # one: the files would land on the same paths (the engine refuses that without overwrite)
+        r["note"] = (f"id_prefix renamed {len(r['renamed'])} control id(s) and their references. Root ids, file names "
+                     f"({', '.join(f['spec']['file_name'] for f in r['bundle'].get('files', []))}) and the bundle name are unchanged: "
+                     "rename them in the bundle before applying it next to the original, or it replaces the same files.")
+        md.append(f"- note: {r['note']}")
     body = r["bundle"] if r["bundle"] is not None else r["spec"]
     md += ["", f"{'Bundle for te2000_apply_bundle' if r['bundle'] is not None else 'Spec for te2000_build_page'}:", "```json",
            json.dumps(body, indent=1, ensure_ascii=False), "```"]
@@ -906,10 +933,14 @@ def te2000_pattern_save(params: PatSaveIn) -> str:
             problems.append("the bundle has nothing in it: no files and no localization, code_behind, theme or controls")
         if problems:
             raise ValueError("Not saved - the bundle does not build:\n- " + "\n- ".join(problems))
+    old = next((p for p in pattern_store.user() if p.get("name") == params.name), None)
     e = pattern_store.save(params.name, params.title, params.use_when, params.kind, spec=spec, bundle=bundle, adapt=params.adapt, needs=params.needs)
-    return _out(pattern_store.summary(e), params.response_format,
-                f"Saved pattern **{e['name']}** (user, not yet loaded in a Designer). After it has been checked in the Designer, "
-                f"a human marks it: `twincat-visu-mcp pattern-verify {e['name']}`")
+    # saving under an existing name replaced it with the same answer as a new save (second end-to-end test, note 5)
+    replaced = {"title": old.get("title"), "kind": old.get("kind"), "saved": old.get("saved")} if old else None
+    return _out({**pattern_store.summary(e), "replaced": replaced}, params.response_format,
+                f"Saved pattern **{e['name']}** (user, not yet loaded in a Designer)"
+                + (f", replacing the earlier user pattern of that name ({replaced['kind']}, '{replaced['title']}', saved {replaced['saved']})" if replaced else "")
+                + f". After it has been checked in the Designer, a human marks it: `twincat-visu-mcp pattern-verify {e['name']}`")
 
 
 # ------------------------------------------------------------------------------------------------ design
@@ -950,7 +981,8 @@ def te2000_design_check(params: DesignIn) -> str:
           + f": {len(files)} file(s), {counts['WARN']} warning(s), {counts['INFO']} info**",
           f"Coverage: touch size checked on {cov.get('touch_checked', 0)} of {cov.get('operable', 0)} operable controls "
           f"({cov.get('touch_too_small', 0)} below the minimum; {cov.get('not_operable_now', 0)} more are hidden or disabled by a fixed value); "
-          f"contrast on {cov.get('contrast_checked', 0)} texts ({cov.get('contrast_unknown_background', 0)} more have a theme-defined background); "
+          f"contrast on {cov.get('contrast_checked', 0)} texts ({cov.get('contrast_unknown_background', 0)} more have a theme-defined background, "
+          f"{cov.get('contrast_unknown_text', 0)} more take their text colour from the theme or a binding); "
           f"{cov.get('font_checked', 0)} font sizes; bounds on {cov.get('bounds_checked', 0)} controls."
           + ("" if size else " Give page_width / page_height to check sizes set in % or by anchors.")]
     if not files:
@@ -1078,6 +1110,15 @@ def tf1800_member_map(params: MapIn) -> str:
           f"Corpus: {stats.get('member_ids', '?')} member ids, {round(100 * stats.get('uses_covered', 0), 1)} % of their uses named or given a role."]
     md += [f"- {e['id']} [{e['evidence']}] {e.get('path') or e.get('role')}" + (f" (in {e['element_type']})" if e.get("element_type") else "")
            + (f" - {e.get('uses', 0)} uses, e.g. {', '.join(map(str, e.get('samples', [])[:3]))}" if e.get("uses") else "") for e in rows[:params.limit]]
+    if not rows:
+        # an unknown member id gave only the counts, as if the call had not been understood (second end-to-end
+        # test, note 7)
+        asked = [f"member id {params.member_id}" if params.member_id is not None else "",
+                 f"element type '{params.element_type}'" if params.element_type else "", f"evidence {params.evidence}" if params.evidence else ""]
+        data["note"] = "No entry matches " + (", ".join(a for a in asked if a) or "these filters") + ": not seen in the corpus or the map."
+        md.append(data["note"])
+    elif len(rows) > params.limit:
+        md.append(f"**{len(rows) - params.limit} more not shown: call again with a higher limit (up to 500) or a filter.**")
     return _out(data, params.response_format, "\n".join(md))
 
 

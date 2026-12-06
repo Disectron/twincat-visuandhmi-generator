@@ -210,6 +210,28 @@ Branch `fix/e2e-2026-12-06` at the commit with `run-local-ci.ps1` 1.2 (pytest in
 - Open: the Designer step (Ryan), the first-start install time against Claude Code's start timeout (58-63 s
   measured), Function actions not checked against function descriptions.
 
+### Second end-to-end test through Claude Code (server 0.5.2, 2026-12-06 15:00)
+
+134 MCP calls and 5 command-line steps, 0 failed (report of run 2). Both failures of the first run are gone:
+the scan of the solution folder is refused like the engine's plan, and the binding on access-config is refused.
+T20: every JSON answer arrives once, as a plain object or array. Twelve notes, each checked against the code:
+- 1 pattern_get on a bundle with id_prefix renames control ids only: by design (the caller names the files;
+  the engine refuses to replace existing files without overwrite). The answer now says so.
+- 2 schema_search said "5 hit(s)" for 28: real, it cut the list before counting. Total and a "more" line now.
+- 3 binding_manifest markdown had no "uses": real. Shown as "(2x)".
+- 4 house_theme with an invalid name came back with a "problems" line, not an error: real. Refused now.
+- 5 pattern_save under an existing name answered as for a new save: real. It says what it replaced.
+- 6 lint / design check on a missing path gave the raw "[Errno 2]": real (collect_files passed it on). Refused
+  in the server's words; the `check` / `design` commands too.
+- 7 member_map with an unknown id gave only the counts: real. "No entry matches" line, and a "more" line.
+- 8 scan_project's refusal named "project_root" (the engine's parameter): real. It names `root`.
+- 9 restore went back past a later run without a word: the pre-restore state was saved; the answer now names
+  the later runs. The handler left without a button after that restore is not reported: the linter does not
+  read code-behind files (open).
+- 10, 11 test procedure (T10c bundle, strict scope), not the server.
+- 12 design check "contrast on 6 texts, 0 more with a theme background" for 8 texts: real; texts without a fixed
+  colour were in no count. Counted as "take their text colour from the theme or a binding".
+
 ### End-to-end test through Claude Code (server 0.5.1, 2026-12-06)
 
 `tools/mcp-e2e-test.md`: Claude Code called every tool, resource and human-only command against a second server

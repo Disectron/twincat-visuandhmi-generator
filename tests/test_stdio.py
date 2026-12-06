@@ -82,7 +82,8 @@ def test_schema_tools(env, mini_packages):
     assert g["control"] == BTN and {a["attribute"] for a in g["attributes"]} == {"data-tchmi-text-font-size", "data-tchmi-text-font-size-unit", "data-tchmi-text-font-weight"}
     assert g["is_container"] is False and ".onStateChanged" in g["events"]
     assert failed(miss) and "not in the ingested schema" in text(miss)
-    assert any(h["kind"] == "attribute" for h in json.loads(text(search)))
+    found = json.loads(text(search))
+    assert any(h["kind"] == "attribute" for h in found["hits"]) and found["total"] == len(found["hits"]) and found["more"] is None
     assert json.loads(text(typ))["kinds"] == ["array"]
     assert failed(typ_miss)
 

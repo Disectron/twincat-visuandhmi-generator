@@ -28,6 +28,8 @@ Version history
                    Batch 3: tf1800-probe shows what the map had and --save refuses a file that does not prove
                    the sheet; design says when no page file was found (exit code 1); apply passes the ids
                    that need no prefix.
+  0.5.3  2026-12-06  restore names the later runs that wrote the same files again (the restore goes back past them);
+                   check and design refuse a path that does not exist with FAILED and exit code 1.
 """
 
 from __future__ import annotations
@@ -129,7 +131,11 @@ def main(argv: list[str] | None = None) -> int:
         from .te2000.lint import collect_files, lint_file
         from .te2000.schema import SchemaDB
         db = SchemaDB.load()
-        files = collect_files([Path(p).expanduser().resolve() for p in args.paths])
+        try:
+            files = collect_files([Path(p).expanduser().resolve() for p in args.paths])
+        except ValueError as e:
+            print(f"FAILED: {e}", file=sys.stderr)
+            return 1
         ids: dict[str, str] = {}
         n_err = 0
         for i, f in enumerate(files, 1):
@@ -144,7 +150,11 @@ def main(argv: list[str] | None = None) -> int:
         from .te2000 import design
         from .te2000.lint import collect_files
         prof = design.load_profile(args.profile)
-        files = collect_files([Path(p).expanduser().resolve() for p in args.paths])
+        try:
+            files = collect_files([Path(p).expanduser().resolve() for p in args.paths])
+        except ValueError as e:
+            print(f"FAILED: {e}", file=sys.stderr)
+            return 1
         if not files:
             print("NO PAGE FILES (.content, .view, .usercontrol, .partial) under the given paths: nothing was checked.")
             return 1
@@ -220,6 +230,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[2/2] DONE: {len(res['restored'])} file(s) put back in {res['project_root']}, {len(res['removed'])} removed")
         for rel in res["restored"]:
             print(f"      restored {rel}")
+        for rel, runs in res.get("written_later", {}).items():
+            print(f"      note: {rel} was written again after that run, by {', '.join(runs)}; this restore went back past "
+                  f"{'that run' if len(runs) == 1 else 'those runs'} too")
         if res["state_before_restore"]:
             print(f"      the state before this restore was saved in {res['state_before_restore']}")
     elif cmd == "examples":

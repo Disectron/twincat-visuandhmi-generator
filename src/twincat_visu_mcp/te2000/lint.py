@@ -31,6 +31,9 @@ Version history
   2.0  2026-12-05  Rewritten on top of schema.py/page.py. The L1-L11 rule set of 1.x is retired: several of
                    those rules were wrong for TE2000 1.14 (units are optional, containers nest, class-names
                    and hex colours are valid, TcHmiRegion is a System control).
+  2.1  2026-12-06  collect_files() refuses a path that does not exist, in this server's words. Before, the path
+                   went on to be opened and the answer was the raw "[Errno 2] No such file or directory"
+                   (second end-to-end test, note 6).
 """
 
 from __future__ import annotations
@@ -235,6 +238,11 @@ def lint_file(path: Path, db: Optional[SchemaDB], ids: dict[str, str], prefix: O
 
 
 def collect_files(paths: list[Path]) -> list[Path]:
+    """The page files the given files and folders mean. Raises ValueError for a path that does not exist."""
+    missing = [str(q) for q in paths if not q.exists()]
+    if missing:
+        quoted = ", ".join(f"'{m}'" for m in missing[:5]) + (" ..." if len(missing) > 5 else "")
+        raise ValueError(f"{quoted} {'does' if len(missing) == 1 else 'do'} not exist: give existing page files or folders.")
     files: list[Path] = []
     for q in paths:
         if q.is_dir():
