@@ -222,7 +222,8 @@ def test_touch_a_shape_with_a_press_trigger_is_operable():
     symbol = script("trigger", [{"event": "%s%PLC1.MAIN.b%/s%", "actions": []}])
     r = check(ctl("s1", RECT, box(0, 0, 20, 20), own) + ctl("s2", RECT, box(50, 0, 20, 20), by_id) + ctl("s3", RECT, box(100, 0, 20, 20), other)
               + ctl("s4", RECT, box(150, 0, 20, 20), symbol))
-    assert [x[2] for x in rules(r, "TOUCH")] == ["s1", "s2"]
+    [touch] = [f for f in r["findings"] if f.rule == "TOUCH"]                 # one line per type and size (design.py 1.2)
+    assert touch.control == "s1" and touch.message.endswith("(s1, s2)") and touch.message.startswith("2 TcHmiRectangle are 20 x 20 px")
 
 
 def test_touch_unknown_size_is_counted_not_guessed():

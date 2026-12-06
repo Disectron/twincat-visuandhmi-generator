@@ -131,7 +131,8 @@ def test_renderer_adapters_offer_the_same_calls():
     names = lambda text: set(re.findall(r"^    (?:async )?([a-z]\w*)\([^)]*\) \{", text, re.M))
     null = names((CTRL / "adapter" / "nullRenderer.js").read_text(encoding="utf-8")) - {"constructor", "names", "of"}
     three = names((CTRL / "adapter" / "threeRenderer.js").read_text(encoding="utf-8")) - {"constructor"}
-    assert null == three == {"clear", "setBackground", "setLights", "addPart", "loadModel", "updatePart", "setCamera", "resize", "render", "pick", "dispose"}
+    assert null == three == {"clear", "setBackground", "setLights", "addPart", "loadModel", "dropModel", "updatePart", "setCamera", "resize", "render",
+                             "pick", "dispose"}
 
 
 def test_pages_for_the_browser_exist():

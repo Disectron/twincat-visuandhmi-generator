@@ -83,3 +83,23 @@ Decisions taken while building (object if you disagree):
 Tests: 1,925 Python tests collected and 497 JavaScript tests listed here, NOT run. Expected values come from
 calling the functions by hand.
 
+### First run of batch 3 on GitHub: failed (2026-12-06)
+
+The job log could not be read from here. Two expectations were found wrong by reading the tests against the
+batch 3 code, and corrected:
+- `test_design.py::test_touch_a_shape_with_a_press_trigger_is_operable` expected two TOUCH lines for two
+  rectangles of the same size; batch 3 gives one line per type and size.
+- `test_scene3d_static.py::test_renderer_adapters_offer_the_same_calls` listed the renderer calls without the
+  new `dropModel`.
+
+### No skipped tests (Ryan, 2026-12-06)
+
+- `tests/conftest.py` reports every skipped test as failed.
+- The 83 real-package tests run on GitHub: `tools/fetch-test-packages.ps1` fetches Framework 14.3.500 and
+  Controls 14.4.64 from nuget.org (pinned versions, SHA-512 checked) and the workflow points
+  TWINCAT_VISU_PACKAGES at them. Every value these tests assert was measured here first with the same two
+  packages: all hold.
+- The workflow fails when its result file holds a skipped test (second guard).
+- `run-tests.ps1` fetches the same packages when no `-Packages` folder is given, fails when Node.js is missing
+  instead of skipping the 3D control tests, and returns 1 for any failure.
+

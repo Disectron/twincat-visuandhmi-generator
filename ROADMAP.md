@@ -7,7 +7,7 @@ Ryan's PC or a file loaded in TcXaeShell, not a statement in this file.
 
 | Step | Proof |
 |---|---|
-| Run the test suite (`run-tests.cmd -Packages ...`) | `test-results.txt` with 0 failed |
+| Run the test suite (`run-tests.cmd`; GitHub Actions runs it on every push, no test skipped) | `test-results.txt` with 0 failed |
 | Load `examples\dosing-valve.bundle.json` in TcHmiProject6 | the three files open in the Designer, cards show, a lamp turns green on a real BOOL |
 | Fetch the public repositories (`examples-fetch`) | most repositories `fetched`, failures explained in `fetch-log.txt` |
 | WebGL test on the CX9240 (`controls\webgl-probe.html`) | the verdict line |

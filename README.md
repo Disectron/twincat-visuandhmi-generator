@@ -248,8 +248,9 @@ identical, 204 are blocked (controls from packages not ingested), 24 are rejecte
 
 ## Tests
 
-    run-tests.cmd                                     unit tests, step-by-step progress, log in test-results.txt
-    run-tests.cmd -Packages "C:\...\Packages"          plus tests against Beckhoff's real packages
+    run-tests.cmd                                     every test, step-by-step progress, log in test-results.txt
+                                                      (fetches Beckhoff's packages from nuget.org the first time)
+    run-tests.cmd -Packages "C:\...\Packages"          the real-package tests against your project's packages instead
     controls\run-3d-tests.cmd                         unit tests of the 3D control in your browser
 
 `run-tests.cmd` starts `run-tests.ps1` (Windows blocks .ps1 files by default). The runner uses a virtual
@@ -257,10 +258,13 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.5.0:** 1,925 Python tests and 497 JavaScript tests. They run on GitHub Actions
-(Windows, Python 3.11) with every push; batches 1 and 2 of 0.5.0 passed there. The 83 tests against Beckhoff's
-real packages are skipped on GitHub (the packages are not public) and have not been run on the reference PC
-since 0.4.0: `run-tests.cmd -Packages <folder>`.
+**State of the tests in 0.5.0:** 1,925 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
+(Windows, Python 3.11) with every push. **No test may be skipped:** `tests/conftest.py` reports a skipped test as
+failed, and the workflow checks the result file once more. The tests against Beckhoff's real packages run there
+too: `tools/fetch-test-packages.ps1` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
+versions, SHA-512 checked; nothing from Beckhoff is kept in the repository). `run-tests.cmd` does the same on
+the PC when no `-Packages` folder is given, and fails when Node.js is missing instead of skipping the 3D
+control tests.
 
 **GitHub Actions** (`.github/workflows/tests.yml`, Windows runners only): every push and pull request runs the
 Python tests on 3.11 (the version on the reference PC) with line and branch coverage, and the 3D control's JavaScript tests on

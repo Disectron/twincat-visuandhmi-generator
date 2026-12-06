@@ -1,13 +1,31 @@
-"""Shared fixtures.
+"""Shared fixtures, and the rule that no test may be skipped.
 
 The unit tests never depend on Beckhoff's real packages: `mini_packages` writes a small synthetic package
 tree (same file layout and JSON keys as the real one) and `db` ingests it. Tests that use the real packages
-are in test_real_packages.py and only run when TWINCAT_VISU_PACKAGES points at them.
+are in test_real_packages.py; they need TWINCAT_VISU_PACKAGES (run-tests.ps1 and the GitHub workflow fetch the
+packages with tools/fetch-test-packages.ps1) and FAIL without it.
+
+No test may be skipped (Ryan, 2026-12-06): a skipped test reads as "fine" in a summary although it proved
+nothing. pytest_runtest_makereport below turns every skip into a failure that names the reason.
+
+Version history
+  1.0  2026-12-05  First version.
+  1.1  2026-12-06  A skipped test is reported as failed.
 """
 import json
 from pathlib import Path
 
 import pytest
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    report = outcome.get_result()
+    if report.skipped and not hasattr(report, "wasxfail"):
+        reason = report.longrepr[2] if isinstance(report.longrepr, tuple) and len(report.longrepr) == 3 else str(report.longrepr)
+        report.outcome = "failed"
+        report.longrepr = f"this test was skipped ({reason}), and no test may be skipped: make it run, or delete it"
 
 FW = "tchmi:framework#/definitions/"
 GEN = "tchmi:general#/definitions/"

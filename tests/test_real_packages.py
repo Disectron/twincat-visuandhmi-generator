@@ -1,5 +1,11 @@
-"""Checks against Beckhoff's real packages. Skipped unless TWINCAT_VISU_PACKAGES points at the folder that
-holds Beckhoff.TwinCAT.HMI.Framework.* and Beckhoff.TwinCAT.HMI.Controls.* (set it in run-tests.ps1)."""
+"""Checks against Beckhoff's real packages. TWINCAT_VISU_PACKAGES must point at the folder that holds
+Beckhoff.TwinCAT.HMI.Framework.* and Beckhoff.TwinCAT.HMI.Controls.*: run-tests.ps1 and the GitHub workflow
+fetch Framework 14.3.500 and Controls 14.4.64 from nuget.org with tools/fetch-test-packages.ps1. Without it
+every test here FAILS (no test may be skipped); before 2026-12-06 they were skipped, also on GitHub.
+
+Version history
+  1.0  2026-12-05  First version.
+  1.1  2026-12-06  Fails instead of skipping when the packages are not given."""
 import os
 from pathlib import Path
 
@@ -11,7 +17,17 @@ from twincat_visu_mcp.te2000 import page as pg
 from twincat_visu_mcp.te2000.lint import lint_file
 
 PKG = os.environ.get("TWINCAT_VISU_PACKAGES", "")
-pytestmark = pytest.mark.skipif(not PKG or not Path(PKG).is_dir(), reason="TWINCAT_VISU_PACKAGES not set")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _packages_are_given():
+    """Module scope, so it runs before the module fixture `real`, which would otherwise fail first with a
+    less helpful message."""
+    if not PKG or not Path(PKG).is_dir():
+        pytest.fail(f"TWINCAT_VISU_PACKAGES is {'not set' if not PKG else repr(PKG) + ', not a folder'}. Run the tests with "
+                    "run-tests.cmd (it fetches the packages), or: powershell -File tools\\fetch-test-packages.ps1 -Destination "
+                    ".test-packages, then set TWINCAT_VISU_PACKAGES to that folder", pytrace=False)
+
 
 BTN = "TcHmi.Controls.Beckhoff.TcHmiButton"
 
