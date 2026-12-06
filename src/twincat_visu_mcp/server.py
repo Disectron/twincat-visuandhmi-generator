@@ -68,6 +68,11 @@ Version history
                    tchmiconfig.json content / userControls / views as the Designer does; schema references reach
                    the Packages folder that is really there (solution level); a file held open by another
                    program is named, with what to do (te2000_build_page too).
+  0.5.5  2026-12-06  Engine stability S5: te2000_apply_bundle (plan and apply) checks a trigger's Function actions
+                   against the function descriptions of the ingested packages and the project (number of
+                   parameters, letter case of the name); te2000_schema_ingest reads the function descriptions and
+                   adds a package that holds only functions (add); schema status and ingest show each package's
+                   function count.
 """
 
 from __future__ import annotations
@@ -246,6 +251,12 @@ class NoArgs(_In):
     pass
 
 
+def _package_line(p: dict) -> str:
+    """'- Beckhoff.TwinCAT.HMI.Functions.14.7.3: 0 controls, 2 functions, version 14.7.3.0' (functions only when it has some)."""
+    functions = f", {p['functions']} functions" if p.get("functions") else ""
+    return f"- {p['name']}: {p['controls']} controls{functions}, version {', '.join(p['versions'])}"
+
+
 @mcp.tool(name="te2000_schema_status", annotations=_ann("Schema status"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_schema_status(params: NoArgs) -> str:
@@ -253,7 +264,7 @@ def te2000_schema_status(params: NoArgs) -> str:
     db = SchemaDB.require()
     s = db.summary()
     md = [f"**{s['controls']} controls, {s['attributes']} attributes, {s['value_types']} value types** (ingested {s['generated']})"]
-    md += [f"- {p['name']}: {p['controls']} controls, version {', '.join(p['versions'])}" for p in s["packages"]]
+    md += [_package_line(p) for p in s["packages"]]
     return _out(s, params.response_format, "\n".join(md))
 
 
@@ -265,13 +276,13 @@ class IngestIn(_In):
 @mcp.tool(name="te2000_schema_ingest", annotations=_ann("Ingest control schema", read_only=False, destructive=True), **_TOOL_OPTIONS)
 @_wrap
 def te2000_schema_ingest(params: IngestIn) -> str:
-    """Read Beckhoff's HMI packages (every control's Description.json and the Types.Schema.json files) into the control schema that all build and check tools use. Needed once per PC and again after a TE2000 package update. One version per package is read: when a folder holds two versions the newest is used as a whole and the other is listed as skipped. Only reads the package folders; writes one index file into the server's data folder."""
+    """Read Beckhoff's HMI packages (every control's Description.json, the Types.Schema.json files and the function descriptions *.function.json) into the control schema that all build and check tools use. A package that holds only functions (Beckhoff.TwinCAT.HMI.Functions) is added with add=true. Needed once per PC and again after a TE2000 package update. One version per package is read: when a folder holds two versions the newest is used as a whole and the other is listed as skipped. Only reads the package folders; writes one index file into the server's data folder."""
     idx = schema_mod.ingest([resolve_in_roots(f) for f in params.folders], add=params.add)
     s = SchemaDB(idx).summary()
     data = {**s, "index": str(schema_mod.index_path()), "skipped_versions": idx.get("skipped_versions", []),
             "unreadable_files": len(idx.get("skipped", [])), "framework_events": idx.get("framework_events", []), "note": idx.get("note")}
     md = [f"**Schema ingested: {s['controls']} controls, {s['attributes']} attributes, {s['value_types']} value types** -> `{schema_mod.index_path()}`"]
-    md += [f"- {p['name']}: {p['controls']} controls, version {', '.join(p['versions'])}" for p in s["packages"]]
+    md += [_package_line(p) for p in s["packages"]]
     if idx.get("skipped_versions"):
         md.append(f"Older versions found and not read: {', '.join(idx['skipped_versions'])}")
     if not idx.get("framework_events"):

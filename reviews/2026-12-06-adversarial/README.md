@@ -210,6 +210,38 @@ Branch `fix/e2e-2026-12-06` at the commit with `run-local-ci.ps1` 1.2 (pytest in
 - Open: the Designer step (Ryan), the first-start install time against Claude Code's start timeout (58-63 s
   measured), Function actions not checked against function descriptions.
 
+### Function actions against the function descriptions (0.5.5, engine stability S5)
+
+The rule was measured before release on the 54 public projects (by `.hmiproj`) that ship function descriptions
+of their own (251 functions; 705 Function actions in triggers and 143 elsewhere, 399 + 10 of them to a
+function the project describes):
+- First rule (every Function object, every argument counted): 29 warnings on the 409, 25 of them false. 21
+  came from a `ctx` argument (type ContextReference) that the framework puts in and the page never passes -
+  Beckhoff's own recipe samples call DeleteRecipe(ctx, recipeReference) with one parameter; 4 from Function
+  objects outside the trigger list (row classes providers, formatters), which the control calls with its own
+  leading parameters.
+- With both exceptions: 4 warnings, each a real mismatch between a page and its project's description
+  (F_NumInputOpen called with 0 of its 3 required parameters, three times; AddToTrendChart with one more than
+  it takes).
+- Unknown names. The first build of 0.5.5 dropped the warning for a full name in a namespace whose functions
+  are known, on the claim that Beckhoff's recipe functions (TcHmi.Functions.Beckhoff.TeachRecipe ...) live in
+  another package than Beckhoff.TwinCAT.HMI.Functions. That claim was inferred from the names and never
+  measured. Ryan's local CI run of that build contradicted it (the examples' 10 recipe calls were described,
+  and RecipeManagement 25.0.122 holds no description), and the function descriptions of his packages
+  confirmed it: Functions 14.7.3 holds 60, the six recipe functions among them; BaseTemplate 14.7.4 and
+  Controls 14.9.10 one each. Without the rule the engine could not catch an invented Beckhoff name, the most
+  likely mistake of an agent writing triggers.
+- Measured again before the correction, with the engine's own rule, on all 761 trigger Function actions of the
+  public projects against those 62 descriptions and each project's own: 301 calls into the packages, none
+  warned (the parameter-count rule's first test on Beckhoff's functions); 399 into a project's own functions,
+  4 warned (the mismatches above); the name rule 12, every one in a "Neuer Ordner" (new folder) copy of a
+  user control calling functions its project does not describe. A short name nothing has, and a full name in a
+  namespace nothing describes (49 calls), are left alone. The rule is back; a name that differs in letter case
+  alone is still reported first.
+- Not checked: parameter types (BigInt, Locale, ProjectLocale, TimeZone have no schema in any package), and
+  functions of packages that are not ingested. The pinned packages of the GitHub run hold no Functions
+  package; the sweep's check of the built-in examples therefore proves the rule on Ryan's packages only.
+
 ### The open Designer questions, answered from the public projects (0.5.4, engine stability S1-S4)
 
 Ryan does not know the answers, so they were measured in the corpus (386 repositories: 204 tchmiconfig.json, 194

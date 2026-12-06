@@ -23,7 +23,8 @@ is swept completely the moment it is pointed at:
              engine's reference check (no REF warning)
   themes     every value in Beckhoff's own .theme files names a property the control has and fits its type
   examples   every built-in example page lints without ERROR, never rebuilds into a different page, and
-             passes through the design check without a crash
+             passes through the design check without a crash; every Function action in them that calls a
+             function these packages describe passes it a number of parameters the function takes
   patterns   every packaged pattern builds (page, control, snippet) or plans cleanly (bundle)
   bundles    every example bundle in examples/ plans cleanly into a minimal project
   house      the house theme fits the properties of these packages
@@ -51,6 +52,12 @@ Version history
                    function descriptions use and the server's general type table does not hold (BigInt, Locale,
                    ProjectLocale, TimeZone in Functions 14.7.3) are notes: nothing in the server reads function
                    descriptions yet. The value-type note names the packages, not two equal folder names.
+  1.2  2026-12-06  Engine stability S5: the engine checks Function actions against the function descriptions, so
+                   the notes say so; new check of the Function actions in the built-in examples (a function the
+                   packages describe must take the number of parameters Beckhoff's own pages pass; functions they
+                   do not describe are a note, as the pinned packages hold no Functions package). The engine's
+                   namespace rule makes a name in a namespace the packages describe an offender (Ryan's packages:
+                   all 25 such calls of the examples described).
 """
 import json
 import os
@@ -333,9 +340,10 @@ def test_every_type_the_packages_use_resolves(sweep):
             offenders.append(f"{where}: type {problem}")
     notes = [f"{len(external)} type(s) the HMI server defines at run time accept any value: {', '.join(sorted(external))}"] if external else []
     if sweep.function_files:
-        notes.append(f"{len(sweep.function_files)} function description(s): types checked; Function action names are not checked against them")
+        notes.append(f"{len(sweep.function_files)} function description(s): types checked; Function actions are checked against "
+                     "them by name and number of parameters, not by type")
     notes += [f"function descriptions use {ref}, which the server's type table does not hold ({len(w)}x: {', '.join(w[:4])}"
-              f"{' ...' if len(w) > 4 else ''}); no effect until Function actions are checked" for ref, w in sorted(unread.items())]
+              f"{' ...' if len(w) > 4 else ''}); parameter types of Function actions are not checked" for ref, w in sorted(unread.items())]
     _verdict("types: every type the packages use resolves", n, offenders, notes,
              may_be_none=("event arguments", "function parameters and results", "function descriptions"))
 
@@ -649,6 +657,45 @@ def test_every_built_in_example_page(sweep):
         except Exception as e:                      # noqa: BLE001 - a crash on a real page is the finding
             offenders.append(f"{f.name}: design check raised {type(e).__name__}: {e}")
     _verdict("examples: every built-in example page", n, offenders)
+
+
+def _function_actions(value):
+    """Every Function action ({"objectType": "Function", "fn": ...}) inside a JSON value."""
+    if isinstance(value, dict):
+        if value.get("objectType") == "Function" and isinstance(value.get("fn"), str):
+            yield value
+        for v in value.values():
+            yield from _function_actions(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _function_actions(v)
+
+
+def test_every_function_action_of_the_built_in_examples(sweep):
+    """Every Function action in a trigger of the built-in examples through the engine's own rule (engine._check_function_call):
+    a warning there is a warning the user would get on a page made from Beckhoff's examples, so it is an offender.
+    A function these packages do not describe is a note (a sample project's own function, or a package that is not
+    among the given ones - Beckhoff.TwinCAT.HMI.Functions is a package of its own)."""
+    functions = sweep.db.function_descriptions()
+    lib = Library({BUILTIN: builtin_root()})
+    n = {"function actions": 0, "described": 0}
+    offenders, unknown = [], {}
+    for f in lib.files(BUILTIN):
+        for c in lib.page(f).controls():
+            for s in c.scripts:
+                for action in _function_actions(s.value) if s.valid and s.target == "data-tchmi-trigger" else []:
+                    n["function actions"] += 1
+                    desc = schema.find_function(functions, action["fn"])
+                    n["described"] += desc is not None
+                    told = []
+                    engine._check_function_call(action, desc, lambda what, text: told.append(f"{f.name} {c.label}: {text}"), functions)
+                    offenders += told
+                    if desc is None and not told:
+                        unknown.setdefault(action["fn"], []).append(f.name)
+    notes = [f"{len(unknown)} function name(s) these packages do not describe, in namespaces they do not describe either (the "
+             "engine leaves them alone): " + ", ".join(f"{k} ({len(v)}x)" for k, v in sorted(unknown.items())[:12])
+             + (" ..." if len(unknown) > 12 else "")] if unknown else []
+    _verdict("functions: every Function action of the built-in examples", n, offenders, notes, may_be_none=("described",))
 
 
 def test_every_packaged_pattern_builds_or_plans(sweep, tmp_path):

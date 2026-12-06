@@ -30,6 +30,7 @@ Version history
                    that need no prefix.
   0.5.3  2026-12-06  restore names the later runs that wrote the same files again (the restore goes back past them);
                    check and design refuse a path that does not exist with FAILED and exit code 1.
+  0.5.5  2026-12-06  schema-ingest shows each package's function count.
 """
 
 from __future__ import annotations
@@ -116,7 +117,8 @@ def main(argv: list[str] | None = None) -> int:
         s = schema.SchemaDB(idx).summary()
         print(f"[2/2] written to {schema.index_path()}")
         for p in s["packages"]:
-            print(f"      {p['name']}: {p['controls']} controls, version {', '.join(p['versions'])}")
+            functions = f", {p['functions']} functions" if p.get("functions") else ""
+            print(f"      {p['name']}: {p['controls']} controls{functions}, version {', '.join(p['versions'])}")
         print(f"DONE: {s['controls']} controls, {s['attributes']} attributes, {s['value_types']} value types"
               + (f"; {len(idx['skipped'])} unreadable file(s) skipped" if idx["skipped"] else ""))
         if idx.get("skipped_versions"):
