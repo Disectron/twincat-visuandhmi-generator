@@ -2,12 +2,15 @@
 
   serve                      run the MCP server on stdio (default)
   paths                      show data dir and allowed roots
-  schema-ingest <folder>...  read Beckhoff's HMI packages into the control schema (run once per TE2000 update)
+  schema-ingest <folder>...  read Beckhoff's HMI packages into the control schema (run once per TE2000 update;
+                             --add keeps what is already ingested)
+  backups / restore <run>    list the backup runs; put the files of one run back into its project
   schema-status              what is ingested
   check <path>...            lint pages from the command line
   design <path>...           design check from the command line (--profile strict|balanced|showcase)
   apply <bundle.json>        the engine: write every file of a bundle into a project (--project <folder>;
-                             plan only unless --write; --overwrite; --register adds the .hmiproj entries)
+                             plan only unless --write; --overwrite; --register adds the project-file entries and
+                             the entries in tchmiconfig.json / Manifest.json)
   examples                   list the example sources
   examples-fetch <folder>    download the HMI files of the listed public repositories for the example search
   patterns / pattern-verify <name> / pattern-unverify <name>
@@ -21,6 +24,10 @@ Version history
                    modules they belonged to.
   0.3  2026-12-05  apply (engine), design, examples, examples-fetch, patterns, pattern-verify added.
   0.4  2026-12-05  tf1800-map, tf1800-probe added.
+  0.5  2026-12-06  backups, restore; schema-ingest --add (adversarial review 2026-12-06).
+                   Batch 3: tf1800-probe shows what the map had and --save refuses a file that does not prove
+                   the sheet; design says when no page file was found (exit code 1); apply passes the ids
+                   that need no prefix.
 """
 
 from __future__ import annotations
@@ -47,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("paths", help="show data dir and allowed roots")
     si = sub.add_parser("schema-ingest", help="read Beckhoff HMI packages (Description.json, Types.Schema.json) into the control schema")
     si.add_argument("folders", nargs="+", help="folder(s) holding the Beckhoff.TwinCAT.HMI.* packages")
+    si.add_argument("--add", action="store_true", help="keep what is already ingested; replace only the packages found now")
     sub.add_parser("schema-status", help="show the ingested packages")
     ck = sub.add_parser("check", help="lint pages")
     ck.add_argument("paths", nargs="+")
@@ -59,8 +67,13 @@ def main(argv: list[str] | None = None) -> int:
     apl.add_argument("bundle", help="bundle JSON file")
     apl.add_argument("--project", required=True, help="TE2000 project folder")
     apl.add_argument("--write", action="store_true", help="write the files (default: plan only)")
-    apl.add_argument("--overwrite", action="store_true", help="allow replacing existing files (.bak copies are kept)")
-    apl.add_argument("--register", action="store_true", help="add the missing <Content> entries to the .hmiproj (.bak copy is kept)")
+    apl.add_argument("--overwrite", action="store_true", help="allow replacing existing files (each is first copied to the run's backup folder)")
+    apl.add_argument("--register", action="store_true", help="add the missing <Content> entries to the project file and the entries in tchmiconfig.json / Manifest.json")
+    bk = sub.add_parser("backups", help="list the backup runs (files the server replaced, one folder per run)")
+    bk.add_argument("--project", default=None, help="only runs of the project folder with this name")
+    rs = sub.add_parser("restore", help="put the files of one backup run back into its project")
+    rs.add_argument("run", help="run folder, as printed by 'backups'")
+    rs.add_argument("--remove-created", action="store_true", help="also delete the files that run created")
     sub.add_parser("examples", help="list the example sources")
     ef = sub.add_parser("examples-fetch", help="download HMI files of the listed public repositories (needs git)")
     ef.add_argument("folder", help="destination folder; add it to TWINCAT_VISU_EXAMPLES afterwards")
@@ -94,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         from .te2000 import schema
         print(f"[1/2] reading packages from {len(args.folders)} folder(s) ...", flush=True)
         try:
-            idx = schema.ingest([Path(f) for f in args.folders])
+            idx = schema.ingest([Path(f) for f in args.folders], add=args.add)
         except ValueError as e:
             print(f"FAILED: {e}", file=sys.stderr)
             return 1
@@ -104,6 +117,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"      {p['name']}: {p['controls']} controls, version {', '.join(p['versions'])}")
         print(f"DONE: {s['controls']} controls, {s['attributes']} attributes, {s['value_types']} value types"
               + (f"; {len(idx['skipped'])} unreadable file(s) skipped" if idx["skipped"] else ""))
+        if idx.get("skipped_versions"):
+            print(f"      older versions found and not read: {', '.join(idx['skipped_versions'])}")
+        if idx.get("note"):
+            print(f"      NOTE: {idx['note']}")
     elif cmd == "schema-status":
         from .te2000.schema import SchemaDB
         db = SchemaDB.load()
@@ -128,6 +145,9 @@ def main(argv: list[str] | None = None) -> int:
         from .te2000.lint import collect_files
         prof = design.load_profile(args.profile)
         files = collect_files([Path(p).expanduser().resolve() for p in args.paths])
+        if not files:
+            print("NO PAGE FILES (.content, .view, .usercontrol, .partial) under the given paths: nothing was checked.")
+            return 1
         n_warn = 0
         for i, f in enumerate(files, 1):
             fs = [x for x in design.check_file(f, prof)["findings"] if args.all or x.level != "INFO"]
@@ -149,10 +169,12 @@ def main(argv: list[str] | None = None) -> int:
             if not root.is_dir():
                 raise ValueError(f"'{root}' is not a folder")
             print(f"[2/4] planning against {root} ...", flush=True)
-            pl = engine.plan(bundle, root, db, lambda fn: prefix_for(fn, house))
+            pl = engine.plan(bundle, root, db, lambda fn: prefix_for(fn, house), None, tuple(house.get("unprefixed_ids", [])))
         except (ValueError, OSError) as e:
             print(f"FAILED: {e}", file=sys.stderr)
             return 1
+        if pl["registration"].get("note"):
+            print(f"      note: {pl['registration']['note']}")
         for o in pl["outputs"]:
             print(f"      {o.action:9} {o.path} ({o.kind})")
         for x in pl["problems"]:
@@ -175,10 +197,31 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as e:
             print(f"FAILED: {e}", file=sys.stderr)
             return 1
-        print(f"[4/4] DONE: {len(res['written'])} written, {len(res['unchanged'])} unchanged, backups: {', '.join(res['backups']) or 'none'}")
+        print(f"[4/4] DONE: {len(res['written'])} written, {len(res['unchanged'])} unchanged, "
+              f"replaced files backed up: {len(res['backups'])}" + (f" in {res['backup_folder']}" if res["backup_folder"] else ""))
         if res["not_in_project_file"]:
             print(f"      Next: add to the project in the Solution Explorer (Add > Existing Item), or run again with --register: "
                   f"{', '.join(res['not_in_project_file'])}")
+    elif cmd == "backups":
+        from .common import backups
+        runs = backups.list_runs(args.project)
+        if not runs:
+            print(f"No backup runs under {backups.backups_root()}")
+        for r in runs:
+            print(f"{r['folder']}\n    {r['label'] or '-'}: {len(r['replaced'])} replaced, {len(r['created'])} created; project {r['project_root']}")
+    elif cmd == "restore":
+        from .common import backups
+        print(f"[1/2] reading the run {args.run} ...", flush=True)
+        try:
+            res = backups.restore(Path(args.run), args.remove_created)
+        except ValueError as e:
+            print(f"FAILED: {e}", file=sys.stderr)
+            return 1
+        print(f"[2/2] DONE: {len(res['restored'])} file(s) put back in {res['project_root']}, {len(res['removed'])} removed")
+        for rel in res["restored"]:
+            print(f"      restored {rel}")
+        if res["state_before_restore"]:
+            print(f"      the state before this restore was saved in {res['state_before_restore']}")
     elif cmd == "examples":
         from .te2000.examples import ENV_EXAMPLES, Library
         st = Library().status()
@@ -237,14 +280,25 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"[2/3] matching {len(sh['properties'])} typed values in {el['identifier']} ({el['type']}) ...", flush=True)
         res = members.match_probe(el, sh["properties"])
+        mmap = members.MemberMap.load()
         for r in res:
-            print(f"      {r['status']:9} {r['property']}" + (f" -> {r['ids']}" if r["ids"] else ""))
+            before = mmap.get(r["ids"][0], el["type"]) if r["status"] == "found" else None
+            had = f"   (map had: {before.get('path') or before.get('role')} [{before['evidence']}])" if before else "   (new)" if r["status"] == "found" else ""
+            print(f"      {r['status']:9} {r['property']}" + (f" -> {r['ids']}" if r["ids"] else "") + had)
         found = sum(r["status"] == "found" for r in res)
+        refusals = members.probe_refusals(res, el["type"], sh)
+        for x in refusals:
+            print(f"      CHECK     {x}")
+        if args.save and refusals:
+            print(f"[3/3] NOT STORED: {len(refusals)} check(s) failed (see CHECK lines). This file does not prove the sheet's "
+                  "properties; correct the probe visualisation in TcXaeShell, save it again and repeat.", file=sys.stderr)
+            return 1
         if args.save:
             stored = members.learn(res, el["type"], f"{Path(args.file).name} ({args.sheet})")
             print(f"[3/3] DONE: {len(stored)} member id(s) stored as PROBE in {members.user_map_path()}")
         else:
-            print(f"[3/3] DONE: {found} found, nothing stored (add --save to store them)")
+            print(f"[3/3] DONE: {found} found, nothing stored (add --save to store them"
+                  + (f"; --save would be refused: {len(refusals)} check(s) failed" if refusals else "") + ")")
     elif cmd == "lessons":
         for x in ls.list_lessons(None, args.status):
             print(f"{x['id']:5} {x['status']:9} {x['evidence']:8} {x['title']}")

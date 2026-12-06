@@ -17,6 +17,8 @@ Pattern entry
 
 Version history
   1.0  2026-12-05  First version.
+  1.1  2026-12-06  Adversarial review 2026-12-06, batch 3 (D-F10): save() does not replace a user pattern a
+                   human has marked as verified.
 """
 
 from __future__ import annotations
@@ -114,6 +116,11 @@ def save(name: str, title: str, use_when: str, kind: str, spec: Optional[dict[st
         raise ValueError("give exactly one of: spec, bundle, reference")
     if any(p["name"] == name for p in builtin()):
         raise ValueError(f"'{name}' is a built-in pattern; choose another name")
+    if any(p.get("name") == name and p.get("designer_verified") for p in user()):
+        # review D-F10: saving again replaced a pattern a human had loaded in the Designer and marked verified,
+        # and the copy that replaced it was unverified - the checked content was gone without a trace
+        raise ValueError(f"'{name}' is a user pattern a human has marked as verified in the Designer; it is not replaced. "
+                         f"Save under another name, or a human takes the mark away first: twincat-visu-mcp pattern-unverify {name}")
     entry: dict[str, Any] = {"name": name, "title": title, "origin": "user", "kind": kind, "designer_verified": False,
                              "use_when": use_when, "adapt": adapt or [], "needs": needs or [],
                              "saved": datetime.now(timezone.utc).strftime("%Y-%m-%d")}

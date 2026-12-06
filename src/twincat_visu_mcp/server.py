@@ -2,7 +2,8 @@
 
 Never print to stdout - it carries the protocol. Diagnostics go to stderr.
 
-Tools (all prefixed te2000_):
+Tools prefixed te2000_ (HMI, TE2000 1.14):
+  schema_ingest   read Beckhoff's packages into the control schema (once per PC, again after a TE2000 update)
   schema_status   which Beckhoff packages are ingested
   schema_get      attributes / events / functions of one control (source: Beckhoff's Description.json)
   schema_search   find controls, attributes or value types by keyword
@@ -16,6 +17,7 @@ Tools (all prefixed te2000_):
   examples_status / find_examples / example_get   search real Designer-written pages, get one as a spec
   pattern_list / pattern_get / pattern_save       named reusable pieces (Beckhoff, house, user)
   design_check    house design rules (touch size, font size, contrast, ...) with three profiles
+  house_theme     the house palette as a theme section for a bundle
   lessons_list / lessons_add_pending   mistake log (never changes a rule by itself)
 Tools prefixed tf1800_ (PLC HMI, .TcVIS files, read-only):
   scan_files / find_elements / diff_files   read, search, compare; members named from the member map
@@ -35,12 +37,27 @@ Version history
        2026-12-05  te2000_apply_bundle takes localization, code_behind, theme and controls (formats.py);
                    te2000_house_theme returns the house palette as a theme section.
        2026-12-06  No folder restriction unless TWINCAT_VISU_ROOTS is set (config.py 1.1).
+  0.5  2026-12-06  Adversarial review 2026-12-06, batch 1: te2000_build_page writes only inside the project folder,
+                   asks for overwrite before replacing a parameter file too, and copies replaced files (bytes) to
+                   the run's backup folder instead of X.bak; te2000_apply_bundle reports the project folder it
+                   chose and the backup folder; OSError inside a tool is reported as a tool error.
+                   Batch 2: te2000_schema_ingest (a plugin-only install had no way to follow "ingest first");
+                   te2000_lint_files says in its headline when no schema was there to check against; any other
+                   exception inside a tool is reported with its type instead of a bare "Error executing tool".
+                   Batch 3 (D-F8, D-F14, E-F4, E-F7, E-F11): every tool result is held to an output budget
+                   (OUTPUT_BUDGET characters) and says what it left out; lint and manifest take offset / limit;
+                   tf1800_scan_files reads 10 files by default (was 40); the four tools that replace files or
+                   the schema carry destructiveHint; te2000_type_get no longer cuts a schema at 12,000
+                   characters without saying so; te2000_apply_bundle lists its INFO lines; the design check
+                   and the linter say when no page file was found; te2000_pattern_save checks every section
+                   of a bundle and does not replace a pattern a human has verified.
 """
 
 from __future__ import annotations
 
 import functools
 import json
+import re
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -55,6 +72,7 @@ except ModuleNotFoundError:  # MCP Python SDK 2.x renamed FastMCP to MCPServer
     from mcp.server.mcpserver.exceptions import ToolError
 
 from .common import lessons as lessons_store
+from .common.backups import BackupRun
 from .common.fsio import atomic_write_text
 from .common.registry import load_house, packaged_text, prefix_for
 from .common.fsio import atomic_write_json
@@ -63,6 +81,7 @@ from .te2000 import build as builder
 from .te2000 import design, engine, manifest
 from .te2000 import formats as fm
 from .te2000 import patterns as pattern_store
+from .te2000 import schema as schema_mod
 from .te2000 import usercontrol as uc
 from .te2000.examples import Library
 from .te2000.lint import SKIP_DIRS, collect_files, lint_file
@@ -77,8 +96,9 @@ mcp = FastMCP("twincat_visu_mcp")
 Fmt = Literal["markdown", "json"]
 
 
-def _ann(title: str, read_only: bool = True, idempotent: bool = True) -> ToolAnnotations:
-    return ToolAnnotations(title=title, readOnlyHint=read_only, destructiveHint=False, idempotentHint=idempotent, openWorldHint=False)
+def _ann(title: str, read_only: bool = True, idempotent: bool = True, destructive: bool = False) -> ToolAnnotations:
+    """destructive=True for a tool that can replace what is there (project files, a saved pattern, the schema)."""
+    return ToolAnnotations(title=title, readOnlyHint=read_only, destructiveHint=destructive, idempotentHint=idempotent, openWorldHint=False)
 
 
 def _wrap(fn):
@@ -86,13 +106,111 @@ def _wrap(fn):
     def inner(*a, **k):
         try:
             return fn(*a, **k)
-        except (AccessError, builder.SpecError, engine.BundleError, tcvis.TcVisError, ValueError, FileNotFoundError, NotADirectoryError) as e:
+        except (AccessError, builder.SpecError, engine.BundleError, tcvis.TcVisError, ValueError, OSError) as e:
             raise ToolError(str(e)) from None
+        except ToolError:
+            raise
+        except Exception as e:      # a defect in this server: say what it was instead of a bare "Error executing tool"
+            raise ToolError(f"Internal error in {fn.__name__} ({type(e).__name__}: {e}). Nothing more was done; "
+                            "report this with the arguments of the call.") from None
     return inner
 
 
-def _out(data: Any, fmt: Fmt, md: str) -> str:
-    return json.dumps(data, indent=2, ensure_ascii=False) if fmt == "json" else md
+# Largest tool result in characters. Claude Code refuses or cuts results above about 25,000 tokens; before
+# this limit tf1800_scan_files with default arguments returned 343,000 characters and its JSON 1.5 million
+# (review D-F8). A result above the budget is shortened and SAYS what it left out.
+OUTPUT_BUDGET = 60_000
+NARROW = "Narrow the call: fewer paths, a filter, a higher min_level, or offset / limit where the tool has them."
+
+
+def _dump(data: Any) -> str:
+    return json.dumps(data, indent=2, ensure_ascii=False)
+
+
+def _lists(node: Any, path: str = "", depth: int = 0):
+    """(path, owner, key) of every list with more than one item, at most five levels down. owner[key] is the list."""
+    if isinstance(node, dict):
+        items = list(node.items())
+    elif isinstance(node, list):
+        items = list(enumerate(node))
+    else:
+        return
+    for k, v in items:
+        here = f"{path}[{k}]" if isinstance(node, list) else (f"{path}.{k}" if path else str(k))
+        if isinstance(v, list) and len(v) > 1:
+            yield here, node, k
+        if depth < 4 and isinstance(v, (dict, list)):
+            yield from _lists(v, here, depth + 1)
+
+
+def _fit_json(data: Any, budget: int) -> str:
+    """JSON text of `data` within the budget. Too long: the largest list is shortened, again and again (never
+    cut in the middle of a value), and "truncated" names each shortened list with how many of its items are
+    shown."""
+    text = _dump(data)
+    if len(text) <= budget:
+        return text
+    import copy
+    data = copy.deepcopy(data) if isinstance(data, dict) else {"result": copy.deepcopy(data)}
+    cut: dict[str, dict[str, int]] = {}
+    for _ in range(40):
+        sized = [(len(json.dumps(owner[key], ensure_ascii=False)), path, owner, key) for path, owner, key in _lists(data)
+                 if not path.startswith("truncated")]
+        if not sized:
+            break
+        size, path, owner, key = max(sized, key=lambda t: t[0])
+        total = cut.get(path, {}).get("total", len(owner[key]))
+        n = len(owner[key])
+        # room this list may take = the budget less everything else; its items are taken as equally long, and
+        # the loop comes back when the first ones were longer than the rest
+        as_written = len(_dump(owner[key])) * 1.1            # deeper indentation inside the whole text
+        room = budget - (len(text) - as_written) - 600       # 600: the "truncated" note itself
+        keep = int(n * room / as_written * 0.95) if room > 0 else n // 2
+        keep = max(1, min(keep, n - 1))
+        owner[key] = owner[key][:keep]
+        cut[path] = {"shown": keep, "total": total}
+        data["truncated"] = {"lists": cut, "budget_characters": budget, "hint": NARROW}
+        text = _dump(data)
+        if len(text) <= budget:
+            return text
+    return _dump({"truncated": {"lists": cut, "budget_characters": budget, "size_characters": len(text),
+                                "hint": "The result does not fit even with its lists shortened. " + NARROW}})
+
+
+def _fit_markdown(md: str, budget: int) -> str:
+    if len(md) <= budget:
+        return md
+    kept = md[:budget]
+    if "\n" in kept:
+        kept = kept[:kept.rfind("\n")]
+    more = md.count("\n") - kept.count("\n")
+    if kept.count("```") % 2:
+        kept += "\n```"                       # do not leave a code block open
+    return kept + f"\n\n**Output cut at {budget:,} characters: {more} more line(s) not shown.** {NARROW}"
+
+
+ECHO_LIMIT = 30_000      # a writer leaves the text of what it wrote out of its answer above this many characters
+
+
+def _out(data: Any, fmt: Fmt, md: str, whole: str = "") -> str:
+    """The tool result, held to OUTPUT_BUDGET.
+
+    whole  non-empty for a result that is something to BUILD FROM (a spec, a bundle): shortened, it would build
+           a different page, so above the budget the call is refused and this text says how to ask for less.
+           (168 of the 2,467 public pages give a spec above the budget.)"""
+    if whole:
+        size = len(_dump(data)) if fmt == "json" else len(md)
+        if size > OUTPUT_BUDGET:
+            raise ValueError(f"The result is {size:,} characters, above the output budget of {OUTPUT_BUDGET:,}. It is not shortened: "
+                             f"a shortened spec would build a different page. {whole}")
+    return _fit_json(data, OUTPUT_BUDGET) if fmt == "json" else _fit_markdown(md, OUTPUT_BUDGET)
+
+
+def _page(items: list[Any], offset: int, limit: int) -> tuple[list[Any], Optional[str]]:
+    """(items[offset:offset+limit], a line that says how to get the rest or None)."""
+    part = items[offset:offset + limit]
+    rest = len(items) - offset - len(part)
+    return part, (f"{rest} more not shown: call again with offset={offset + len(part)}" if rest > 0 else None)
 
 
 class _In(BaseModel):
@@ -115,6 +233,33 @@ def te2000_schema_status(params: NoArgs) -> str:
     md = [f"**{s['controls']} controls, {s['attributes']} attributes, {s['value_types']} value types** (ingested {s['generated']})"]
     md += [f"- {p['name']}: {p['controls']} controls, version {', '.join(p['versions'])}" for p in s["packages"]]
     return _out(s, params.response_format, "\n".join(md))
+
+
+class IngestIn(_In):
+    folders: list[str] = Field(..., min_length=1, max_length=20, description="Folder(s) that hold the Beckhoff.TwinCAT.HMI.* package folders, e.g. the 'Packages' folder of the HMI project, or the folder of an own framework control.")
+    add: bool = Field(False, description="True = keep what is already ingested and replace only the packages found now (to add an own control or one more package). False = the schema is replaced by what these folders hold.")
+
+
+@mcp.tool(name="te2000_schema_ingest", annotations=_ann("Ingest control schema", read_only=False, destructive=True))
+@_wrap
+def te2000_schema_ingest(params: IngestIn) -> str:
+    """Read Beckhoff's HMI packages (every control's Description.json and the Types.Schema.json files) into the control schema that all build and check tools use. Needed once per PC and again after a TE2000 package update. One version per package is read: when a folder holds two versions the newest is used as a whole and the other is listed as skipped. Only reads the package folders; writes one index file into the server's data folder."""
+    idx = schema_mod.ingest([resolve_in_roots(f) for f in params.folders], add=params.add)
+    s = SchemaDB(idx).summary()
+    data = {**s, "index": str(schema_mod.index_path()), "skipped_versions": idx.get("skipped_versions", []),
+            "unreadable_files": len(idx.get("skipped", [])), "framework_events": idx.get("framework_events", []), "note": idx.get("note")}
+    md = [f"**Schema ingested: {s['controls']} controls, {s['attributes']} attributes, {s['value_types']} value types** -> `{schema_mod.index_path()}`"]
+    md += [f"- {p['name']}: {p['controls']} controls, version {', '.join(p['versions'])}" for p in s["packages"]]
+    if idx.get("skipped_versions"):
+        md.append(f"Older versions found and not read: {', '.join(idx['skipped_versions'])}")
+    if not idx.get("framework_events"):
+        md.append("note: no framework event list in these folders (no framework package, or one that lists no events); "
+                  "code-behind events are checked against a built-in list")
+    if idx.get("note"):
+        md.append(f"**note:** {idx['note']}")
+    if idx.get("skipped"):
+        md.append(f"{len(idx['skipped'])} unreadable file(s) skipped")
+    return _out(data, params.response_format, "\n".join(md))
 
 
 class SchemaGetIn(_In):
@@ -187,8 +332,22 @@ def te2000_type_get(params: TypeIn) -> str:
     if not known:
         near = [t for t in db.types if params.type.lower() in t.lower()][:15]
         raise ValueError(f"Type '{params.type}' is not in the ingested schema." + (f" Similar: {', '.join(near)}" if near else ""))
-    data = {"type": ref, "kinds": sorted(db.kinds(ref)), "schema": schema}
-    return _out(data, params.response_format, f"## {ref}\nJSON kinds: {', '.join(data['kinds'])}\n\n```json\n{json.dumps(schema, indent=2)[:12000]}\n```")
+    # "propertiesMeta" (display names and order for the Designer's editors) says nothing about what a value
+    # must look like. Before, the text was cut at 12,000 characters without a word and Trigger lost its action
+    # list (review E-F4).
+    shape = _without(schema, "propertiesMeta")
+    data = {"type": ref, "kinds": sorted(db.kinds(ref)), "schema": shape, "left_out": ["propertiesMeta"] if shape != schema else []}
+    md = f"## {ref}\nJSON kinds: {', '.join(data['kinds'])}\n" + ("(propertiesMeta left out: display data for the Designer's editors)\n" if shape != schema else "")
+    return _out(data, params.response_format, md + f"\n```json\n{json.dumps(shape, indent=2)}\n```")
+
+
+def _without(node: Any, key: str) -> Any:
+    """Copy of a JSON value without every member called `key`."""
+    if isinstance(node, dict):
+        return {k: _without(v, key) for k, v in node.items() if k != key}
+    if isinstance(node, list):
+        return [_without(v, key) for v in node]
+    return node
 
 
 # ----------------------------------------------------------------------------------------------- project
@@ -232,6 +391,8 @@ class LintIn(_In):
     expected_width: Optional[int] = Field(None, ge=1, le=20000, description="Pixel width of the region .content pages are shown in (optional size check).")
     expected_height: Optional[int] = Field(None, ge=1, le=20000, description="Pixel height of that region.")
     min_level: Literal["ERROR", "WARN", "INFO"] = Field("WARN", description="Lowest severity to list.")
+    offset: int = Field(0, ge=0, description="Skip this many findings (to read on after a first call).")
+    limit: int = Field(200, ge=1, le=2000, description="Most findings to list in one call.")
 
 
 @mcp.tool(name="te2000_lint_files", annotations=_ann("Check TE2000 pages"))
@@ -248,11 +409,20 @@ def te2000_lint_files(params: LintIn) -> str:
         findings += lint_file(f, db, ids, prefix_for(f.name, house), size, tuple(house.get("unprefixed_ids", [])))
     order = {"ERROR": 0, "WARN": 1, "INFO": 2}
     counts = {lv: sum(f.level == lv for f in findings) for lv in order}
-    shown = [f for f in findings if order[f.level] <= order[params.min_level]]
+    at_level = [f for f in findings if order[f.level] <= order[params.min_level]]
+    shown, more = _page(at_level, params.offset, params.limit)
     data = {"files": len(files), "ids": len(ids), "schema": db.summary() if db else None, "counts": counts,
-            "findings": [f.dict() for f in shown]}
+            "findings_at_level": len(at_level), "offset": params.offset, "more": more, "findings": [f.dict() for f in shown]}
     md = [f"**{len(files)} file(s), {len(ids)} ids: {counts['ERROR']} error(s), {counts['WARN']} warning(s), {counts['INFO']} info**"]
-    md += [f"- `{f.level}` {f.file}:{f.line} [{f.rule}] {f.control}: {f.message}" for f in shown[:400]] or ["Nothing at this level."]
+    if db is None:
+        data["not_checked"] = "no control schema ingested: attributes, values and types were NOT checked"
+        md.insert(0, "**NO CONTROL SCHEMA: only the page structure was checked, not attributes, values or types.** "
+                     "Call te2000_schema_ingest with the project's Packages folder, then lint again.")
+    if not files:
+        md.append("No page files (.content, .view, .usercontrol, .partial) found under the given paths.")
+    md += [f"- `{f.level}` {f.file}:{f.line} [{f.rule}] {f.control}: {f.message}" for f in shown] or ["Nothing at this level."]
+    if more:
+        md.append(f"**{more}.**")
     return _out(data, params.response_format, "\n".join(md))
 
 
@@ -311,40 +481,56 @@ class BuildIn(_In):
     expected_width: Optional[int] = Field(None, ge=1, le=20000, description="Pixel width of the region this .content is shown in (optional size check).")
     expected_height: Optional[int] = Field(None, ge=1, le=20000)
     write: bool = Field(False, description="False = preview only (default). True = write the file.")
-    overwrite: bool = Field(False, description="Allow replacing an existing file. A .bak copy is kept.")
+    overwrite: bool = Field(False, description="Allow replacing an existing file (the page and, for a user control, its parameter file). The old file is first copied to this run's backup folder in the data folder.")
 
 
-@mcp.tool(name="te2000_build_page", annotations=_ann("Build TE2000 page", read_only=False))
+@mcp.tool(name="te2000_build_page", annotations=_ann("Build TE2000 page", read_only=False, destructive=True))
 @_wrap
 def te2000_build_page(params: BuildIn) -> str:
-    """Build ONE .content / .view / .usercontrol from a spec. Every control and property is checked against Beckhoff's control schema (unknown property, wrong value type, non-container with children are rejected, all problems listed at once), then the file is written in the Designer's format. A .usercontrol also gets its X.usercontrol.json parameter file. Preview by default (write=false); never overwrites without overwrite=true. Returns the markup and the binding manifest. For several files at once, PLC symbols or project-file entries use te2000_apply_bundle."""
+    """Build ONE .content / .view / .usercontrol from a spec. Every control and property is checked against Beckhoff's control schema (unknown property, wrong value type, non-container with children are rejected, all problems listed at once), then the file is written in the Designer's format. A .usercontrol also gets its X.usercontrol.json parameter file. Preview by default (write=false); never replaces a file without overwrite=true, and then first copies it to a backup folder in the data folder. Writes only inside project_root. Returns the markup and the binding manifest. For several files at once, PLC symbols or project-file entries use te2000_apply_bundle."""
     root = resolve_in_roots(params.project_root)
     if not root.is_dir():
         raise ValueError(f"'{root}' is not a folder.")
     db = SchemaDB.require()
     house = load_house("te2000")
     spec = _spec_dict(params.spec)
+    rel_dir = params.relative_dir.replace("\\", "/")
+    if rel_dir.startswith("/") or re.match(r"^[A-Za-z]:", rel_dir) or ".." in rel_dir.split("/"):
+        raise ValueError(f"relative_dir '{params.relative_dir}' must be a folder inside the project (no '..', no absolute path).")
     target = resolve_in_roots(root / params.relative_dir / spec["file_name"])
+    if root.resolve() not in target.resolve().parents:
+        raise ValueError(f"'{target}' is outside the project folder '{root}'; this tool writes only inside the project.")
     size = (params.expected_width, params.expected_height) if params.expected_width and params.expected_height else None
     res = builder.build(spec, db, collect_ids(root, exclude=target), size, prefix_for(spec["file_name"], house),
                         uc.project_user_controls(root, SKIP_DIRS),
-                        uc.schema_ref_for(params.relative_dir, engine._framework_version(root)))
+                        uc.schema_ref_for(params.relative_dir, engine._framework_version(root)),
+                        tuple(house.get("unprefixed_ids", [])))
     errs = [f.dict() for f in res["errors"]]
     written = None
+    backup_folder = None
     companion = target.with_name(target.name + ".json") if res["companion"] is not None else None
     if params.write:
         if errs:
             raise ValueError("Not written - the built page has errors: " + "; ".join(f"[{e['rule']}] {e['control']}: {e['message']}" for e in errs))
-        if target.exists():
-            if not params.overwrite:
-                raise ValueError(f"{target.name} already exists. Re-run with overwrite=true (a .bak copy is kept).")
-            atomic_write_text(target.with_suffix(target.suffix + ".bak"), target.read_text(encoding="utf-8-sig"))
-        atomic_write_text(target, res["text"])
+        existing = [p.name for p in (target, companion) if p is not None and p.exists()]
+        if existing and not params.overwrite:
+            raise ValueError(f"{', '.join(existing)} already exist(s). Re-run with overwrite=true (the old file is first copied to the backup folder).")
+        run = BackupRun(root, label=f"build_page {spec['file_name']}")
+        try:
+            for path, text in ((target, res["text"]), (companion, res["companion"])):
+                if path is None:
+                    continue
+                existed = path.is_file()
+                run.save(path)
+                atomic_write_text(path, text)
+                if not existed:
+                    run.created_file(path)
+        except Exception as exc:
+            left = run.rollback()
+            run.close()
+            raise ValueError(f"Nothing kept - writing failed and the files were put back: {exc}" + (f" ({'; '.join(left)})" if left else "")) from exc
+        backup_folder = run.close()
         written = str(target)
-        if companion is not None:
-            if companion.exists():
-                atomic_write_text(companion.with_suffix(companion.suffix + ".bak"), companion.read_text(encoding="utf-8-sig"))
-            atomic_write_text(companion, res["companion"])
     notes = [f.dict() for f in res["findings"] if f.level != "ERROR"]
     next_step = None
     if written:
@@ -357,17 +543,23 @@ def te2000_build_page(params: BuildIn) -> str:
         if not pf or rel not in listed:
             next_step = (f"{target.name} is not listed in the project file yet. In the TE2000 Solution Explorer: right-click the "
                          f"folder > Add > Existing Item > {target.name}. Until then the page is not part of the HMI.")
+    # the page text is an echo of what was built; above ECHO_LIMIT it is left out so that the answer still says
+    # what was written (a result above the budget would lose that line)
+    echo = len(res["text"]) <= ECHO_LIMIT
     data = {"written": written, "file": spec["file_name"], "errors": errs, "notes": notes, "bindings": res["bindings"],
-            "next_step": next_step, "text": res["text"],
+            "next_step": next_step, "text": res["text"] if echo else None, "backup_folder": backup_folder,
+            "text_left_out": None if echo else f"{len(res['text']):,} characters" + (f": read {written}" if written else "; build with write=true and read the file"),
             "parameter_file": {"name": companion.name, "written": bool(written), "text": res["companion"]} if companion is not None else None}
     md = [f"**Written:** `{written}`" if written else "**Preview only** (write=false)", f"{len(errs)} error(s), {len(notes)} note(s)"]
+    if backup_folder:
+        md.append(f"The replaced file(s) were copied to `{backup_folder}` first.")
     if next_step:
         md.append(f"**Next step:** {next_step}")
     md += [f"- ERROR [{e['rule']}] {e['control']}: {e['message']}" for e in errs]
     md += [f"- {n['level']} [{n['rule']}] {n['control']}: {n['message']}" for n in notes]
     if res["bindings"]:
         md += ["", "Bindings in this page:"] + [f"- `{b['control']}`.{b['attribute']} <- {b['kind']} `{b['expression']}`" for b in res["bindings"]]
-    md += ["", "```html", res["text"], "```"]
+    md += ["", "```html", res["text"], "```"] if echo else ["", f"Page text left out of this answer ({data['text_left_out']})."]
     if companion is not None:
         md += ["", f"Parameter file `{companion.name}` ({'written' if written else 'preview'}): add it to the project as well.",
                "```json", res["companion"], "```"]
@@ -376,6 +568,8 @@ def te2000_build_page(params: BuildIn) -> str:
 
 class ManIn(_In):
     paths: list[str] = Field(..., min_length=1, max_length=200, description="Files or folders.")
+    offset: int = Field(0, ge=0, description="Skip this many bindings (to read on after a first call).")
+    limit: int = Field(200, ge=1, le=2000, description="Most bindings to list in one call.")
 
 
 @mcp.tool(name="te2000_binding_manifest", annotations=_ann("Binding manifest"))
@@ -386,8 +580,11 @@ def te2000_binding_manifest(params: ManIn) -> str:
     for f in collect_files([resolve_in_roots(p) for p in params.paths]):
         for r in manifest.extract(parse_file(f)):
             rows.append({"file": f.name, **r})
-    md = [f"**{len(rows)} binding(s)**"] + [f"- {r['file']}:{r['line']} `{r['control']}`.{r['attribute']} [{r['kind']}] `{r['expression']}`" for r in rows[:500]]
-    return _out({"count": len(rows), "bindings": rows}, params.response_format, "\n".join(md))
+    shown, more = _page(rows, params.offset, params.limit)
+    md = [f"**{len(rows)} binding(s)**"] + [f"- {r['file']}:{r['line']} `{r['control']}`.{r['attribute']} [{r['kind']}] `{r['expression']}`" for r in shown]
+    if more:
+        md.append(f"**{more}.**")
+    return _out({"count": len(rows), "offset": params.offset, "more": more, "bindings": shown}, params.response_format, "\n".join(md))
 
 
 # ------------------------------------------------------------------------------------------------ engine
@@ -412,8 +609,8 @@ class ApplyIn(_In):
     project_root: str = Field(..., description="TE2000 project folder.")
     bundle: Bundle
     write: bool = Field(False, description="False = plan only (default): shows every file and finding, writes nothing. True = write all files.")
-    overwrite: bool = Field(False, description="Allow replacing existing files. A .bak copy of each is kept.")
-    register_in_project: bool = Field(False, description="Also add the missing <Content> entries to the .hmiproj / .hmiextproj and the entries in Properties/tchmiconfig.json (languages, dependencyFiles, themes) and Manifest.json (modules); a .bak copy of each is kept. Not yet tried on a Designer: ask the user before setting it, and have the project closed or reloaded.")
+    overwrite: bool = Field(False, description="Allow replacing existing files. Each replaced file is first copied to this run's backup folder in the data folder (the result names it).")
+    register_in_project: bool = Field(False, description="Also add the missing <Content> entries to the .hmiproj / .hmiextproj and the entries in Properties/tchmiconfig.json (languages, dependencyFiles, themes) and Manifest.json (modules); the old files go to the run's backup folder. Not yet tried on a Designer: ask the user before setting it, and have the project closed or reloaded.")
     include_text: bool = Field(False, description="Include the full text of every output file in the result.")
 
 
@@ -425,33 +622,45 @@ def _bundle_dict(b: Bundle) -> dict[str, Any]:
     return d
 
 
-@mcp.tool(name="te2000_apply_bundle", annotations=_ann("Apply a bundle (engine)", read_only=False))
+@mcp.tool(name="te2000_apply_bundle", annotations=_ann("Apply a bundle (engine)", read_only=False, destructive=True))
 @_wrap
 def te2000_apply_bundle(params: ApplyIn) -> str:
-    """The engine: turn ONE bundle into every TwinCAT 3 HMI file it needs, in one step. A bundle holds any mix of .content / .view / .usercontrol specs, plus optional localization (.localization files), code_behind (.ts/.js ES modules), theme (.theme + style sheet) and controls (framework-control skeletons). All of it is checked together (ids across files, user-control parameters, targets of regions and hosts, %l% keys against the language files, code-behind events against the schema, theme properties against their types); then all files are written or none: pages, X.usercontrol.json parameter files, the extra formats and, only with register_in_project=true, the project-file and tchmiconfig.json / Manifest.json entries. Plan only by default (write=false). The result lists every binding, i.e. the PLC symbols the pages expect. Use this instead of several te2000_build_page calls whenever more than one file belongs together."""
+    """The engine: turn ONE bundle into every TwinCAT 3 HMI file it needs, in one step. A bundle holds any mix of .content / .view / .usercontrol specs, plus optional localization (.localization files), code_behind (.ts/.js ES modules), theme (.theme + style sheet) and controls (framework-control skeletons). All of it is checked together (ids across files, user-control parameters, targets of regions and hosts, %l% keys against the language files, code-behind events against the schema, theme properties against their types); then all files are written or none: pages, X.usercontrol.json parameter files, the extra formats and, only with register_in_project=true, the project-file and tchmiconfig.json / Manifest.json entries. project_root is the folder of ONE HMI project (a folder holding exactly one project below it is accepted and named in the result; several are refused); nothing is written outside that project. Replaced files are first copied to a backup folder in the data folder. With write=true the bundle itself is also kept as <data folder>/bundles/<name>.bundle.json (replacing an earlier one of that name). Plan only by default (write=false). The result lists every binding, i.e. the PLC symbols the pages expect. Use this instead of several te2000_build_page calls whenever more than one file belongs together."""
     root = resolve_in_roots(params.project_root)
     if not root.is_dir():
         raise ValueError(f"'{root}' is not a folder.")
     db = SchemaDB.require()
     house = load_house("te2000")
     bundle = _bundle_dict(params.bundle)
-    pl = engine.plan(bundle, root, db, lambda fn: prefix_for(fn, house), resolve_in_roots)
+    pl = engine.plan(bundle, root, db, lambda fn: prefix_for(fn, house), resolve_in_roots, tuple(house.get("unprefixed_ids", [])))
     result = None
     if params.write:
         result = engine.apply(pl, params.overwrite, params.register_in_project)
         saved = data_dir() / "bundles" / f"{pl['name']}.bundle.json"
         atomic_write_json(saved, bundle)
         result["bundle_saved_as"] = str(saved)
-    data = {**engine.public_plan(pl, params.include_text), "applied": result}
+    texts = sum(len(o.text) for o in pl["outputs"] if o.data is None)
+    echo = params.include_text and texts <= ECHO_LIMIT
+    data = {**engine.public_plan(pl, echo), "applied": result}
+    if params.include_text and not echo:
+        data["text_left_out"] = f"{texts:,} characters in {len(pl['outputs'])} file(s): above {ECHO_LIMIT:,}; read the files after writing"
     counts = {lv: sum(f.level == lv for f in pl["findings"]) for lv in ("ERROR", "WARN", "INFO")}
     md = [f"**Bundle '{pl['name']}': {'applied' if result else 'plan only (write=false)'}** - {len(pl['outputs'])} file(s), "
           f"{len(pl['problems'])} problem(s), {counts['ERROR']} error(s), {counts['WARN']} warning(s), {counts['INFO']} info"]
+    if pl["project_dir"] != pl["root"]:
+        md.append(f"Project folder used: `{pl['project_dir']}` (every 'dir' is relative to it)")
     md += [f"- {o.action:9} `{o.path}` ({o.kind}, {len(o.payload())} bytes)" for o in pl["outputs"]]
     md += [f"- PROBLEM {x}" for x in pl["problems"]]
     md += [f"- {f.level} {f.file}:{f.line} [{f.rule}] {f.control}: {f.message}" for f in pl["findings"] if f.level != "INFO"]
+    # INFO lines were counted in the headline and never shown (review E-F7): shown now, after the others
+    info = [f for f in pl["findings"] if f.level == "INFO"]
+    md += [f"- INFO {f.file}:{f.line} [{f.rule}] {f.control}: {f.message}" for f in info[:40]]
+    if len(info) > 40:
+        md.append(f"- ... {len(info) - 40} more INFO line(s) (all of them with response_format=json)")
     reg = pl["registration"]
     if result:
-        md.append(f"Written: {len(result['written'])}, unchanged: {len(result['unchanged'])}, backups: {', '.join(result['backups']) or 'none'}")
+        md.append(f"Written: {len(result['written'])}, unchanged: {len(result['unchanged'])}, replaced files backed up: "
+                  + (f"{len(result['backups'])} in `{result['backup_folder']}`" if result["backup_folder"] else "none"))
         if result["registered"]:
             md.append(f"Added to {reg['project_file']}: {', '.join(result['registered'])}. Reload the project in TcXaeShell.")
         if result["not_in_project_file"]:
@@ -473,10 +682,12 @@ def te2000_apply_bundle(params: ApplyIn) -> str:
     symbols = sorted({b["expression"].split("|")[0].strip() for b in pl["bindings"] if b["marker"] == "s"})
     if symbols:
         md.append(f"PLC / server symbols the bundle binds to ({len(symbols)}): " + ", ".join(f"`{x}`" for x in symbols[:60]))
-    if params.include_text:
+    if echo:
         for o in pl["outputs"]:
             if o.data is None:
                 md += ["", f"`{o.path}`", "```", o.text, "```"]
+    elif params.include_text:
+        md.append(f"File texts left out of this answer ({data['text_left_out']}).")
     return _out(data, params.response_format, "\n".join(md))
 
 
@@ -492,9 +703,11 @@ def te2000_house_theme(params: HouseThemeIn) -> str:
     theme = fm.house_theme(load_house("te2000"), params.name)
     theme["activate"] = params.activate
     checked, problems = fm.check_theme(theme, SchemaDB.load())
-    data = {"theme": theme, "problems": problems}
-    md = [f"**Theme section '{params.name}'** ({len(theme['classes'])} classes)" + (" - problems: " + "; ".join(problems) if problems else ""),
-          "```json", json.dumps(theme, indent=2), "```"]
+    notes = checked["notes"] if checked else []
+    data = {"theme": theme, "problems": problems, "notes": notes}
+    md = [f"**Theme section '{params.name}'** ({len(theme['classes'])} classes)" + (" - problems: " + "; ".join(problems) if problems else "")]
+    md += [f"- note: {n}" for n in notes]
+    md += ["```json", json.dumps(theme, indent=2), "```"]
     return _out(data, params.response_format, "\n".join(md))
 
 
@@ -511,7 +724,7 @@ def _lib() -> Library:
 
 
 class ExStatusIn(_In):
-    refresh: bool = Field(False, description="Read the example folders again (after adding files or changing TWINCAT_VISU_EXAMPLES).")
+    refresh: bool = Field(False, description="Read the example folders again after files were added to them. A changed folder LIST (TWINCAT_VISU_EXAMPLES, or the plugin option 'Example repositories folder') needs a restart of the server.")
 
 
 @mcp.tool(name="te2000_examples_status", annotations=_ann("Example sources"))
@@ -589,7 +802,8 @@ def te2000_example_get(params: ExGetIn) -> str:
     md += ["", "```json", json.dumps(g["spec"], indent=1, ensure_ascii=False), "```"]
     if params.include_markup:
         md += ["", "```html", g["markup"], "```"]
-    return _out(g, params.response_format, "\n".join(md))
+    return _out(g, params.response_format, "\n".join(md),
+                whole="Ask for one control and everything inside it (control_id), and leave include_markup off.")
 
 
 # ---------------------------------------------------------------------------------------------- patterns
@@ -630,7 +844,7 @@ def te2000_pattern_get(params: PatGetIn) -> str:
     body = r["bundle"] if r["bundle"] is not None else r["spec"]
     md += ["", f"{'Bundle for te2000_apply_bundle' if r['bundle'] is not None else 'Spec for te2000_build_page'}:", "```json",
            json.dumps(body, indent=1, ensure_ascii=False), "```"]
-    return _out(r, params.response_format, "\n".join(md))
+    return _out(r, params.response_format, "\n".join(md), whole="This pattern is too large to hand over in one piece; take its parts with te2000_example_get.")
 
 
 class PatSaveIn(_In):
@@ -645,10 +859,10 @@ class PatSaveIn(_In):
     needs: list[str] = Field(default_factory=list, max_length=12, description="What it needs on the server / PLC side.")
 
 
-@mcp.tool(name="te2000_pattern_save", annotations=_ann("Save a pattern", read_only=False))
+@mcp.tool(name="te2000_pattern_save", annotations=_ann("Save a pattern", read_only=False, destructive=True))
 @_wrap
 def te2000_pattern_save(params: PatSaveIn) -> str:
-    """Save a page, a group of controls or a bundle as a named user pattern for reuse. It is checked against the control schema first and refused when it does not build. It is stored as NOT loaded in a Designer; only a human marks it verified ('twincat-visu-mcp pattern-verify <name>'). Saving again under the same name replaces the pattern."""
+    """Save a page, a group of controls or a bundle as a named user pattern for reuse. It is checked against the control schema first and refused when it does not build. It is stored as NOT loaded in a Designer; only a human marks it verified ('twincat-visu-mcp pattern-verify <name>'). A bundle is checked in all its sections (files, localization, code_behind, theme, controls). Saving again under the same name replaces the pattern, except one a human has marked verified: that is refused."""
     db = SchemaDB.require()
     given = {"page": params.spec, "snippet": params.controls, "bundle": params.bundle}[params.kind]
     if given is None:
@@ -671,6 +885,14 @@ def te2000_pattern_save(params: PatSaveIn) -> str:
                 known |= set(builder.build(f["spec"], db, known, user_controls=ucs)["ids"])
             except builder.SpecError as e:
                 problems += [f"{f['spec']['file_name']}: {x}" for x in e.problems]
+        # the other sections of a bundle were saved unchecked (review D-F10): the same checks the engine runs
+        problems += fm.check_localization(bundle.get("localization"))[1]
+        problems += fm.check_code_behind(bundle.get("code_behind"))[1]
+        problems += fm.check_theme(bundle.get("theme"), db)[1]
+        for c in bundle.get("controls") or []:
+            problems += fm.check_control(c, db)[1]
+        if not bundle["files"] and not any(bundle.get(k) for k in ("localization", "code_behind", "theme", "controls")):
+            problems.append("the bundle has nothing in it: no files and no localization, code_behind, theme or controls")
         if problems:
             raise ValueError("Not saved - the bundle does not build:\n- " + "\n- ".join(problems))
     e = pattern_store.save(params.name, params.title, params.use_when, params.kind, spec=spec, bundle=bundle, adapt=params.adapt, needs=params.needs)
@@ -712,12 +934,18 @@ def te2000_design_check(params: DesignIn) -> str:
     shown = [x for x in findings if params.min_level == "INFO" or x.level == "WARN"]
     data = {"profile": params.profile, "thresholds": prof, "files": len(files), "px_per_mm": ppm, "counts": counts, "coverage": cov,
             "findings": [x.dict() for x in shown]}
-    md = [f"**Design check, profile '{params.profile}': {len(files)} file(s), {counts['WARN']} warning(s), {counts['INFO']} info**",
-          f"Coverage: touch size checked on {cov.get('touch_checked', 0)} of {cov.get('operable', 0)} operable controls; "
+    md = [f"**Design check, profile '{params.profile}'" + (f" ({len(prof['_overrides'])} setting(s) overridden in te2000.design.user.json: "
+                                                              f"{', '.join(prof['_overrides'])})" if prof.get("_overrides") else "")
+          + f": {len(files)} file(s), {counts['WARN']} warning(s), {counts['INFO']} info**",
+          f"Coverage: touch size checked on {cov.get('touch_checked', 0)} of {cov.get('operable', 0)} operable controls "
+          f"({cov.get('touch_too_small', 0)} below the minimum; {cov.get('not_operable_now', 0)} more are hidden or disabled by a fixed value); "
           f"contrast on {cov.get('contrast_checked', 0)} texts ({cov.get('contrast_unknown_background', 0)} more have a theme-defined background); "
           f"{cov.get('font_checked', 0)} font sizes; bounds on {cov.get('bounds_checked', 0)} controls."
           + ("" if size else " Give page_width / page_height to check sizes set in % or by anchors.")]
-    md += [f"- `{x.level}` {x.file}:{x.line} [{x.rule}] {x.control}: {x.message}" for x in shown[:400]] or ["Nothing at this level."]
+    if not files:
+        data["not_checked"] = "no page files found under the given paths"
+        md.insert(0, "**NO PAGE FILES (.content, .view, .usercontrol, .partial) under the given paths: nothing was checked.**")
+    md += [f"- `{x.level}` {x.file}:{x.line} [{x.rule}] {x.control}: {x.message}" for x in shown] or ["Nothing at this level."]
     return _out(data, params.response_format, "\n".join(md))
 
 
@@ -725,8 +953,8 @@ def te2000_design_check(params: DesignIn) -> str:
 
 class VisScanIn(_In):
     paths: list[str] = Field(..., min_length=1, max_length=100, description="Files or folders; folders are searched for .TcVIS.")
-    include_members: bool = Field(False, description="Also return every element's raw (member id, value) pairs. Long.")
-    max_files: int = Field(40, ge=1, le=400)
+    include_members: bool = Field(False, description="Also return every element's raw (member id, value) pairs. Several times longer; use it for one file.")
+    max_files: int = Field(10, ge=1, le=400, description="Most files to read in one call. One visualisation is about 30,000 characters of JSON and a result is held to 60,000, so ask for few files or use tf1800_find_elements.")
 
 
 @mcp.tool(name="tf1800_scan_files", annotations=_ann("Read TF1800 visualisations"))
@@ -751,12 +979,16 @@ def tf1800_scan_files(params: VisScanIn) -> str:
     for v in out:
         md.append(f"- **{v['name']}** ({Path(v['file']).name}): {v['element_count']} element(s), background {v['background_color']}: "
                   + ", ".join(f"{k} {n}" for k, n in list(v["element_types"].items())[:10]))
-        for e in v["elements"][:60]:
+        for e in v["elements"][:25]:
             bits = ([f"variables {', '.join(e['expressions'][:4])}"] if e["expressions"] else []) + ([f"texts {', '.join(repr(t) for t in e['texts'][:4])}"] if e["texts"] else [])
             md.append(f"    {e['identifier']} {e['type']}" + (": " + "; ".join(bits) if bits else ""))
             known = [f"{m['name'] or m['role']}={m['value']} [{m['evidence']}]" for m in e["known"][:12]]
             if known:
                 md.append(f"        known: {', '.join(known)}; {e['unknown_members']} member(s) not known yet")
+        if len(v["elements"]) > 25:
+            md.append(f"    ... {len(v['elements']) - 25} more element(s): read this file alone with response_format=json, or use tf1800_find_elements")
+    if len(files) > len(out) + len(bad):
+        md.append(f"**{len(files) - len(out) - len(bad)} more file(s) not read (max_files={params.max_files}).**")
     return _out(data, params.response_format, "\n".join(md))
 
 
@@ -774,7 +1006,8 @@ def tf1800_find_elements(params: VisFindIn) -> str:
     from .te2000.examples import source_roots
     roots = [resolve_in_roots(p) for p in params.paths] if params.paths else [p for n, p in source_roots().items() if n != "beckhoff-te2000-client-samples"]
     if not roots:
-        raise ValueError("No folders to search: give paths, or set TWINCAT_VISU_EXAMPLES to folders that hold .TcVIS files.")
+        raise ValueError("No folders to search: give paths, or set the example folders (TWINCAT_VISU_EXAMPLES, in the plugin the option "
+                         "'Example repositories folder') to folders that hold .TcVIS files and restart the server.")
     r = tcvis.find(tcvis.collect(roots), params.element_type, params.text, params.limit)
     md = [f"**{r['total']} element(s)** in {r['files']} file(s)" + (f" ({r['unreadable']} unreadable)" if r["unreadable"] else "")]
     md += [f"- {Path(h['file']).name} `{h['identifier']}` {h['type']}: variables {h['expressions'] or '-'}, texts {h['texts'] or '-'}" for h in r["hits"]]
@@ -879,10 +1112,14 @@ def tf1800_probe_check(params: ProbeIn) -> str:
         before = mmap.get(r["ids"][0], el["type"]) if r["status"] == "found" else None
         r["map_before"] = {"label": before.get("path") or before.get("role"), "evidence": before["evidence"]} if before else None
     counts = {k: sum(r["status"] == k for r in res) for k in ("found", "ambiguous", "missing")}
+    refusals = tf_members.probe_refusals(res, el["type"], sh)
     md = [f"**Probe {Path(params.file).name}, element {el['identifier']} ({el['type']}): {counts['found']} found, {counts['ambiguous']} ambiguous, {counts['missing']} missing**"]
     md += [f"- {r['property']}: {r['status']}" + (f" -> member {r['ids'][0]}" + (f" (map had: {r['map_before']['label']} [{r['map_before']['evidence']}])" if r["map_before"] else " (new)") if r["status"] == "found" else f" {r['ids']}" if r["ids"] else "") for r in res]
-    md.append("Store the found ones: `python -m twincat_visu_mcp tf1800-probe <file> --sheet " + params.sheet + " --save`")
-    return _out({"element": el["identifier"], "element_type": el["type"], "counts": counts, "results": res}, params.response_format, "\n".join(md))
+    md += [f"- CHECK FAILED: {x}" for x in refusals]
+    md.append("**This file does not prove the sheet's properties: `--save` will refuse it.** Correct the probe visualisation in TcXaeShell and save it again."
+              if refusals else "Store the found ones: `python -m twincat_visu_mcp tf1800-probe <file> --sheet " + params.sheet + " --save`")
+    return _out({"element": el["identifier"], "element_type": el["type"], "counts": counts, "save_refused_because": refusals, "results": res},
+                params.response_format, "\n".join(md))
 
 
 def _probe_element(v: dict[str, Any], element_type: str, identifier: str) -> dict[str, Any]:

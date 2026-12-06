@@ -1,5 +1,7 @@
 """engine.py: one bundle -> every HMI file, all or nothing; and project.add_content_entries."""
 import json
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
 
@@ -256,12 +258,14 @@ def test_apply_refuses_to_replace_without_overwrite(db, project):
     assert not (project / "Pages" / "New.content").exists()
 
 
-def test_apply_with_overwrite_keeps_a_backup(db, project):
+def test_apply_with_overwrite_keeps_a_backup(db, project, env):
     a = {"dir": "Pages", "spec": {"file_name": "Old.content", "root": {"id": "Old"}, "controls": [{"type": "TcHmiButton", "id": "old_Go"}]}}
     before = (project / "Pages" / "Old.content").read_text(encoding="utf-8")
     res = engine.apply(engine.plan(bundle(a), project, db), overwrite=True)
-    assert res["backups"] == ["Pages/Old.content.bak"]
-    assert (project / "Pages" / "Old.content.bak").read_text(encoding="utf-8") == before
+    assert res["backups"] == ["Pages/Old.content"]
+    copy = Path(res["backup_folder"]) / "files" / "Pages" / "Old.content"
+    assert copy.read_text(encoding="utf-8") == before and env["data"] in copy.parents
+    assert not list(project.rglob("*.bak"))
     assert "old_Go" in (project / "Pages" / "Old.content").read_text(encoding="utf-8")
 
 
@@ -286,7 +290,7 @@ def test_apply_rolls_back_when_a_write_fails(db, project, monkeypatch):
             raise OSError("disk full")
         real(path, data)
     monkeypatch.setattr(engine, "_write_bytes", flaky)
-    with pytest.raises(ValueError, match="rolled back"):
+    with pytest.raises(ValueError, match="every file was put back"):
         engine.apply(pl, overwrite=True)
     assert (project / "Pages" / "Old.content").read_text(encoding="utf-8") == before
     assert not (project / "Pages" / "New1.content").exists() and not (project / "Pages" / "New2.content").exists()
@@ -296,11 +300,11 @@ def test_apply_rolls_back_when_a_write_fails(db, project, monkeypatch):
 def test_apply_register_adds_the_entries_and_keeps_a_backup(db, project):
     res = engine.apply(engine.plan(bundle(valves_page(), valve_uc()), project, db), register=True)
     assert res["registered"] == ["Pages\\Valves.content", "UserControls\\Valve.usercontrol", "UserControls\\Valve.usercontrol.json"]
-    assert res["not_in_project_file"] == [] and "Hmi.hmiproj.bak" in res["backups"]
+    assert res["not_in_project_file"] == [] and "Hmi.hmiproj" in res["backups"]
     text = (project / "Hmi.hmiproj").read_text(encoding="utf-8")
     assert {"pages/valves.content", "usercontrols/valve.usercontrol", "usercontrols/valve.usercontrol.json"} <= registered_files(text)
     assert "<DependentUpon>UserControls\\Valve.usercontrol</DependentUpon>" in text
-    assert (project / "Hmi.hmiproj.bak").read_text(encoding="utf-8") == HMIPROJ
+    assert (Path(res["backup_folder"]) / "files" / "Hmi.hmiproj").read_text(encoding="utf-8") == HMIPROJ
     assert engine.plan(bundle(valves_page(), valve_uc()), project, db)["registration"]["missing"] == []
 
 
@@ -315,7 +319,7 @@ def test_apply_register_keeps_bom_and_windows_line_ends(db, project):
 def test_apply_register_with_nothing_missing_does_not_touch_the_project_file(db, project):
     a = {"dir": "Pages", "spec": {"file_name": "Old.content", "root": {"id": "Old"}, "controls": [{"type": "TcHmiButton", "id": "old_Go"}]}}
     res = engine.apply(engine.plan(bundle(a), project, db), overwrite=True, register=True)
-    assert res["registered"] == [] and not (project / "Hmi.hmiproj.bak").exists()
+    assert res["registered"] == [] and "Hmi.hmiproj" not in res["backups"]
     assert (project / "Hmi.hmiproj").read_text(encoding="utf-8") == HMIPROJ
 
 
@@ -400,3 +404,151 @@ def test_result_is_still_well_formed_xml():
     import xml.dom.minidom
     new, _ = add_content_entries(HMIPROJ, [("Pages/A.content", None), ("UC/V.usercontrol", None), ("UC/V.usercontrol.json", "UC/V.usercontrol")])
     xml.dom.minidom.parseString(new)
+
+
+# ------------------------------------------------------ adversarial review 2026-12-06, batch 1 (engine 1.2)
+
+def _hmi(folder, hmiproj=HMIPROJ):
+    (folder / "Pages").mkdir(parents=True)
+    (folder / (folder.name + ".hmiproj")).write_text(hmiproj, encoding="utf-8")
+    (folder / "packages.config").write_text(PACKAGES, encoding="utf-8")
+    return folder
+
+
+def _page(name="Dose.content", directory="Pages", ids=("dos_Go",)):
+    return {"dir": directory, "spec": {"file_name": name, "controls": [{"type": "TcHmiButton", "id": i} for i in ids]}}
+
+
+def test_solution_folder_with_one_project_is_re_rooted_and_named(db, env):
+    sol = env["roots"] / "Sol"
+    hmi = _hmi(sol / "DrumHmi")
+    pl = engine.plan(bundle(_page()), sol, db)
+    assert pl["ok"] and [o.path for o in pl["outputs"]] == ["DrumHmi/Pages/Dose.content"]
+    assert pl["project_dir"] == str(hmi.resolve()) and "project folder: DrumHmi" in pl["registration"]["note"]
+    assert pl["registration"]["missing"] == [{"path": "Pages/Dose.content", "depends_on": None}]
+    res = engine.apply(pl, register=True)
+    assert (hmi / "Pages" / "Dose.content").is_file() and not (sol / "Pages").exists()
+    assert res["registered"] == ["Pages\\Dose.content"] and res["not_in_project_file"] == []
+
+
+def test_user_control_in_a_re_rooted_project_keeps_project_relative_names(db, env):
+    sol = env["roots"] / "Sol"
+    hmi = _hmi(sol / "DrumHmi")
+    pl = engine.plan(bundle(valves_page(), valve_uc()), sol, db)
+    assert pl["ok"], pl["problems"]
+    assert pl["outputs"][2].depends_on == "DrumHmi/UserControls/Valve.usercontrol"
+    assert {"path": "UserControls/Valve.usercontrol.json", "depends_on": "UserControls/Valve.usercontrol"} in pl["registration"]["missing"]
+    assert not [f for f in pl["findings"] if f.rule == "TARGET"]
+
+
+def test_several_projects_below_the_folder_are_refused(db, env):
+    sol = env["roots"] / "Machines"
+    _hmi(sol / "Archive_OldLine")
+    _hmi(sol / "DrumFiller")
+    with pytest.raises(engine.BundleError) as e:
+        engine.plan(bundle(_page()), sol, db)
+    assert "holds 2 projects" in e.value.problems[0] and "Archive_OldLine" in e.value.problems[0] and "DrumFiller" in e.value.problems[0]
+
+
+def test_project_file_in_the_folder_wins_over_deeper_ones(db, project):
+    _hmi(project / "Samples" / "Old")
+    pl = engine.plan(bundle(_page()), project, db)
+    assert pl["ok"] and pl["project_dir"] == str(project.resolve()) and "ignored" in pl["registration"]["note"]
+    assert [o.path for o in pl["outputs"]] == ["Pages/Dose.content"]
+
+
+def test_two_project_files_in_one_folder_are_refused(db, project):
+    (project / "Second.hmiproj").write_text(HMIPROJ, encoding="utf-8")
+    with pytest.raises(engine.BundleError, match="holds 2 project files"):
+        engine.plan(bundle(_page()), project, db)
+
+
+def test_folder_name_with_ampersand_and_brackets_keeps_the_project_file_well_formed(db, project):
+    b = bundle(_page("Alarm.content", "Pumps & Valves", ("pv_Go",)), _page("Legacy.content", "Pages (old)", ("po_Go",)))
+    res = engine.apply(engine.plan(b, project, db), register=True)
+    text = (project / "Hmi.hmiproj").read_text(encoding="utf-8")
+    assert 'Include="Pumps &amp; Valves\\Alarm.content"' in text and 'Include="Pages %28old%29\\Legacy.content"' in text
+    assert [e.get("Include") for e in ET.fromstring(text).iter("Content")][-2:] == ["Pumps & Valves\\Alarm.content", "Pages %28old%29\\Legacy.content"]
+    assert res["not_in_project_file"] == []
+    assert engine.plan(b, project, db)["registration"]["missing"] == []          # recognised on the next plan: no second entry
+
+
+def test_two_outputs_for_one_path_are_a_problem(db, env):
+    ext = env["roots"] / "Ext"
+    ext.mkdir()
+    (ext / "Ext.hmiextproj").write_text(HMIPROJ.replace('"Desktop.view"', '"Manifest.json"'), encoding="utf-8")
+    (ext / "Manifest.json").write_text('{"modules": []}', encoding="utf-8")
+    pl = engine.plan({"name": "c", "controls": [{"name": "DosingGauge", "dir": "Gauges"}, {"name": "LevelGauge", "dir": "Gauges"}]}, ext, db)
+    assert not pl["ok"] and any("Gauges/Description.json would be written twice" in p for p in pl["problems"])
+    with pytest.raises(ValueError, match="Nothing written"):
+        engine.apply(pl)
+    assert not (ext / "Gauges").exists()
+
+
+def test_several_framework_projects_are_refused(db, env):
+    top = env["roots"] / "Top"
+    for n in ("A", "B"):
+        (top / n).mkdir(parents=True)
+        (top / n / f"{n}.hmiextproj").write_text(HMIPROJ, encoding="utf-8")
+    pl = engine.plan({"name": "c", "controls": [{"name": "DosingGauge"}]}, top, db)
+    assert not pl["ok"] and "holds 2 projects" in pl["problems"][0]
+
+
+def test_the_original_survives_two_overwrites_and_no_bak_is_left_in_the_project(db, project):
+    target = project / "Pages" / "Old.content"
+    original = target.read_bytes()
+    first = {"dir": "Pages", "spec": {"file_name": "Old.content", "root": {"id": "Old"}, "controls": [{"type": "TcHmiButton", "id": "old_A"}]}}
+    second = {"dir": "Pages", "spec": {"file_name": "Old.content", "root": {"id": "Old"}, "controls": [{"type": "TcHmiButton", "id": "old_B"}]}}
+    r1 = engine.apply(engine.plan(bundle(first), project, db), overwrite=True)
+    after_first = target.read_bytes()
+    r2 = engine.apply(engine.plan(bundle(second), project, db), overwrite=True)
+    assert r1["backup_folder"] != r2["backup_folder"]
+    assert (Path(r1["backup_folder"]) / "files" / "Pages" / "Old.content").read_bytes() == original
+    assert (Path(r2["backup_folder"]) / "files" / "Pages" / "Old.content").read_bytes() == after_first
+    assert not list(project.rglob("*.bak")) and not list(project.rglob("*.tmp"))
+
+
+def test_a_failing_project_file_write_rolls_everything_back(db, project, monkeypatch):
+    before = {p.relative_to(project).as_posix(): p.read_bytes() for p in project.rglob("*") if p.is_file()}
+    pl = engine.plan(bundle(valves_page(), valve_uc()), project, db)
+    real = engine._write_bytes
+
+    def locked(path, data):
+        if path.name == "Hmi.hmiproj":
+            raise PermissionError("being used by another process")
+        real(path, data)
+    monkeypatch.setattr(engine, "_write_bytes", locked)
+    with pytest.raises(ValueError, match="Nothing kept .* step 4 of 4"):
+        engine.apply(pl, register=True)
+    after = {p.relative_to(project).as_posix(): p.read_bytes() for p in project.rglob("*") if p.is_file()}
+    assert after == before
+
+
+def test_a_project_file_that_cannot_take_entries_stops_before_anything_is_written(db, project):
+    (project / "Hmi.hmiproj").write_text("<Project>\n</Project>\n", encoding="utf-8")
+    pl = engine.plan(bundle(_page()), project, db)
+    with pytest.raises(ValueError, match="Nothing written - Hmi.hmiproj"):
+        engine.apply(pl, register=True)
+    assert not (project / "Pages" / "Dose.content").exists()
+
+
+def test_commented_out_entry_is_not_listed_and_new_entries_go_outside_the_comment():
+    text = HMIPROJ.replace('    <Folder Include="Pages" />',
+                           '    <!-- removed: <Content Include="Pages\\Gone.content"><SubType>Content</SubType></Content> -->\n    <Folder Include="Pages" />')
+    assert "pages/gone.content" not in registered_files(text)
+    new, added = add_content_entries(text, [("Pages/Gone.content", None), ("Pages/New.content", None)])
+    assert added == ["Pages\\Gone.content", "Pages\\New.content"]
+    assert [e.get("Include") for e in ET.fromstring(new).iter("Content")] == ["Desktop.view", "Pages\\Old.content", "Pages\\Gone.content", "Pages\\New.content"]
+
+
+def test_designer_escapes_are_recognised_as_listed():
+    text = HMIPROJ.replace('Include="Pages\\Old.content"', 'Include="Pages %28old%29\\Recipe &amp; Batch.content"')
+    assert "pages (old)/recipe & batch.content" in registered_files(text)
+    assert add_content_entries(text, [("Pages (old)/Recipe & Batch.content", None)]) == (text, [])
+
+
+@pytest.mark.parametrize("path", ["a (b)/x.content", "a & b/x.content", "50%/x.content", "it's/x;y@z.content", "q?*$/x.content", 'a"b<c>/x.content'])
+def test_item_escape_round_trips_and_stays_well_formed(path):
+    from twincat_visu_mcp.te2000.project import item_escape, item_unescape
+    assert item_unescape(item_escape(path)) == path
+    ET.fromstring(f'<P><Content Include="{item_escape(path)}" /></P>')

@@ -4,18 +4,19 @@ import asyncio
 import json
 import os
 import sys
+from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from conftest import BTN, SYS, page_src
+from conftest import BTN, SYS, page_src, write_packages
 from twincat_visu_mcp.te2000 import schema
 
 EXPECTED = {"te2000_schema_status", "te2000_schema_get", "te2000_schema_search", "te2000_type_get", "te2000_scan_project",
             "te2000_lint_files", "te2000_build_page", "te2000_binding_manifest", "te2000_lessons_list", "te2000_lessons_add_pending",
             "te2000_apply_bundle", "te2000_examples_status", "te2000_find_examples", "te2000_example_get", "te2000_pattern_list",
             "te2000_pattern_get", "te2000_pattern_save", "te2000_design_check", "tf1800_scan_files", "tf1800_find_elements",
-            "tf1800_diff_files", "tf1800_member_map", "tf1800_probe_sheet", "tf1800_probe_check", "te2000_house_theme"}
+            "tf1800_diff_files", "tf1800_member_map", "tf1800_probe_sheet", "tf1800_probe_check", "te2000_house_theme", "te2000_schema_ingest"}
 
 
 def failed(res) -> bool:
@@ -62,7 +63,7 @@ def test_schema_tools_explain_missing_ingest(env):
     async def body(s):
         return await call(s, "te2000_schema_status")
     r = run(env, body)
-    assert failed(r) and "schema-ingest" in text(r)
+    assert failed(r) and "schema-ingest" in text(r) and "te2000_schema_ingest" in text(r)
 
 
 def test_schema_tools(env, mini_packages):
@@ -132,9 +133,11 @@ def test_build_preview_write_overwrite_and_rejection(env, mini_packages):
     assert w["written"] == str(target.resolve()) and target.exists() and "Existing Item" in w["next_step"]
     assert 'id="alm_ack"' in target.read_text(encoding="utf-8")
     assert failed(again) and "overwrite=true" in text(again)
-    assert not failed(over) and target.with_suffix(".content.bak").exists()
+    ov = json.loads(text(over))
+    assert not failed(over) and not target.with_suffix(".content.bak").exists()
+    assert (Path(ov["backup_folder"]) / "files" / "Pages" / target.name).is_file()
     assert failed(rejected) and "'colour' is not a property" in text(rejected)
-    assert failed(escape) and "outside the allowed folders" in text(escape)
+    assert failed(escape) and "inside the project" in text(escape)
 
 
 def test_build_refuses_an_id_used_in_another_file(env, mini_packages):
@@ -371,3 +374,187 @@ def test_house_theme_and_bundle_sections_over_stdio(env, mini_packages):
     assert p["registration"]["config"] == [{"path": "Properties/tchmiconfig.json", "changes": ["languages: de -> Localization/de.localization"]}]
     assert "Configuration changed: Properties/tchmiconfig.json" in text(applied)
     assert json.loads((root / "Properties" / "tchmiconfig.json").read_text(encoding="utf-8"))["languages"] == {"de": "Localization/de.localization"}
+
+
+# ------------------------------------------------------------ review 2026-12-06, batch 2 (server 0.5)
+
+def test_schema_ingest_tool(env):
+    """A plugin-only install has no command line: the schema is ingested through a tool."""
+    packages = write_packages(env["roots"] / "Packages")
+    own = env["roots"] / "Own"
+    from conftest import _write, desc
+    _write(own / "Transflo.Controls.1.0.0" / "Gauge" / "Description.json", desc("Gauge", "TcHmi.Controls.Transflo", f"{SYS}.TcHmiControl", version="1.0.0.0"))
+
+    async def body(s):
+        return (await call(s, "te2000_schema_status"),
+                await call(s, "te2000_schema_ingest", folders=[str(packages)]),
+                await call(s, "te2000_schema_ingest", folders=[str(own)], add=True, response_format="json"),
+                await call(s, "te2000_schema_ingest", folders=[str(own)], response_format="json"),
+                await call(s, "te2000_schema_ingest", folders=[str(env["roots"] / "Nope")]),
+                await call(s, "te2000_schema_ingest", folders=[str(env["tmp"])]),
+                await call(s, "te2000_schema_ingest", folders=[]),
+                await call(s, "te2000_schema_status", response_format="json"))
+    before, first, added, replaced, missing, outside, empty, after = run(env, body)
+    assert failed(before)
+    assert not failed(first) and "**Schema ingested: 14 controls" in text(first) and "Beckhoff.TwinCAT.HMI.Controls.14.1.0: 4 controls" in text(first)
+    assert "checked against a built-in list" in text(first) and "1 unreadable file(s) skipped" in text(first)
+    a = json.loads(text(added))
+    assert a["controls"] == 15 and a["note"] is None and a["index"].endswith("te2000.schema.json") and a["unreadable_files"] == 0
+    r = json.loads(text(replaced))
+    assert r["controls"] == 1 and r["note"].startswith("the index was REPLACED and no longer holds: Beckhoff.TwinCAT.HMI.Controls")
+    assert failed(missing) and "not a folder" in text(missing)
+    assert failed(outside) and "outside the allowed folders" in text(outside)
+    assert failed(empty)
+    assert json.loads(text(after))["controls"] == 1
+
+
+def test_lint_says_when_there_was_no_schema_to_check_against(env):
+    (env["roots"] / "A.content").write_text(page_src(f'<div id="b" data-tchmi-type="{BTN}" data-tchmi-nonsense="1"></div>'), encoding="utf-8")
+    (env["roots"] / "Empty").mkdir()
+
+    async def body(s):
+        return (await call(s, "te2000_lint_files", paths=[str(env["roots"])]),
+                await call(s, "te2000_lint_files", paths=[str(env["roots"])], response_format="json"),
+                await call(s, "te2000_lint_files", paths=[str(env["roots"] / "Empty")]))
+    md, js, empty = run(env, body)
+    assert text(md).startswith("**NO CONTROL SCHEMA: only the page structure was checked") and "te2000_schema_ingest" in text(md)
+    d = json.loads(text(js))
+    assert d["schema"] is None and "NOT checked" in d["not_checked"] and d["counts"]["ERROR"] == 0
+    assert "No page files (.content, .view, .usercontrol, .partial) found under the given paths." in text(empty)
+
+
+def test_lint_with_a_schema_has_no_such_headline(env, mini_packages):
+    schema.ingest([mini_packages])
+    (env["roots"] / "A.content").write_text(page_src(f'<div id="b" data-tchmi-type="{BTN}" data-tchmi-text="Level %s%PLC1.x%/s% mm"></div>'), encoding="utf-8")
+
+    async def body(s):
+        return (await call(s, "te2000_lint_files", paths=[str(env["roots"])]),
+                await call(s, "te2000_lint_files", paths=[str(env["roots"])], response_format="json"))
+    md, js = run(env, body)
+    assert text(md).startswith("**1 file(s), ") and "NO CONTROL SCHEMA" not in text(md) and "[BIND]" in text(md)
+    d = json.loads(text(js))
+    assert "not_checked" not in d and [f["rule"] for f in d["findings"] if f["level"] == "WARN"] == ["BIND"]
+
+
+def test_design_check_names_overridden_settings_and_refuses_a_wrong_override(env):
+    (env["roots"] / "Small.content").write_text(page_src(f'<div id="b" data-tchmi-type="{BTN}" data-tchmi-width="100" data-tchmi-height="20"></div>'), encoding="utf-8")
+    env["data"].mkdir(parents=True, exist_ok=True)
+    user = env["data"] / "te2000.design.user.json"
+    user.write_text(json.dumps({"balanced": {"touch_min_px": 10, "overlap": "INFO"}, "strict": {"overlap": "warn"}}), encoding="utf-8")
+
+    async def body(s):
+        return (await call(s, "te2000_design_check", paths=[str(env["roots"])]),
+                await call(s, "te2000_design_check", paths=[str(env["roots"])], profile="showcase"),
+                await call(s, "te2000_design_check", paths=[str(env["roots"])], profile="strict"))
+    balanced, showcase, strict = run(env, body)
+    assert text(balanced).startswith("**Design check, profile 'balanced' (2 setting(s) overridden in te2000.design.user.json: overlap, touch_min_px): "
+                                     "1 file(s), 0 warning(s)")
+    assert text(showcase).startswith("**Design check, profile 'showcase': 1 file(s)")
+    assert failed(strict) and 'strict.overlap must be "WARN", "INFO" or null' in text(strict) and "te2000.design.user.json" in text(strict)
+
+
+def test_server_started_through_the_plugin_launcher(env, mini_packages):
+    """plugin/launch.py is what Claude Code starts; the dependencies are importable here, so it installs nothing."""
+    schema.ingest([mini_packages])
+    launcher = Path(__file__).resolve().parent.parent / "plugin" / "launch.py"
+
+    async def go():
+        e = session_env(env)
+        e.pop("TWINCAT_VISU_ROOTS")                      # the plugin sets no folder restriction
+        e["TWINCAT_VISU_DEPS"] = str(env["tmp"] / "deps")
+        params = StdioServerParameters(command=sys.executable, args=[str(launcher)], env=e)
+        async with stdio_client(params) as (r, w):
+            async with ClientSession(r, w) as s:
+                await s.initialize()
+                return {t.name for t in (await s.list_tools()).tools}, await call(s, "te2000_schema_status", response_format="json")
+    names, status = asyncio.run(go())
+    assert names == EXPECTED and json.loads(text(status))["controls"] == 14
+    assert not (env["tmp"] / "deps").exists()            # nothing was installed
+
+
+# ------------------------------------------------------------ review 2026-12-06, batch 3 (server 0.5)
+
+def hint(tool, name):
+    """An annotation by its protocol name; MCP Python SDK 2.x exposes it in snake case."""
+    snake = {"destructiveHint": "destructive_hint", "readOnlyHint": "read_only_hint"}[name]
+    return getattr(tool.annotations, name, getattr(tool.annotations, snake, None))
+
+
+def test_annotations_paging_and_what_a_tool_says_when_it_checked_nothing(env, mini_packages):
+    schema.ingest([mini_packages])
+    work = env["roots"] / "L"
+    work.mkdir()
+    (work / "A.content").write_text(page_src("\n".join(f'<div id="b{i}" data-tchmi-type="{BTN}" data-tchmi-nonsense="1"></div>' for i in range(7))), encoding="utf-8")
+    (work / "B.content").write_text(page_src(f'<div id="x" data-tchmi-type="{BTN}" data-tchmi-text="%s%PLC1.a%/s%" data-tchmi-tooltip="%s%PLC1.b%/s%"></div>',
+                                             root_id="B"), encoding="utf-8")
+    (env["roots"] / "Empty").mkdir()
+    vis = env["roots"] / "Vis"
+    vis.mkdir()
+    for i in range(12):
+        (vis / f"V{i:02}.TcVIS").write_text(VIS.replace("{x}", "5"), encoding="utf-8")
+
+    async def body(s):
+        return ((await s.list_tools()).tools,
+                await call(s, "te2000_lint_files", paths=[str(work / "A.content")], limit=3, response_format="json"),
+                await call(s, "te2000_lint_files", paths=[str(work / "A.content")], limit=3, offset=6, response_format="json"),
+                await call(s, "te2000_lint_files", paths=[str(work / "A.content")], limit=3),
+                await call(s, "te2000_binding_manifest", paths=[str(work)], limit=1, response_format="json"),
+                await call(s, "te2000_binding_manifest", paths=[str(work)], limit=1, offset=1),
+                await call(s, "te2000_design_check", paths=[str(env["roots"] / "Empty")]),
+                await call(s, "te2000_design_check", paths=[str(env["roots"] / "Empty")], response_format="json"),
+                await call(s, "te2000_type_get", type="SolidColor", response_format="json"),
+                await call(s, "tf1800_scan_files", paths=[str(vis)]),
+                await call(s, "tf1800_scan_files", paths=[str(vis)], response_format="json"))
+    tools, first, last, md, man, man_rest, design_md, design_json, type_json, scan_md, scan_json = run(env, body)
+    by_name = {t.name: t for t in tools}
+    assert {n for n, t in by_name.items() if hint(t, "destructiveHint")} == {"te2000_apply_bundle", "te2000_build_page", "te2000_pattern_save",
+                                                                           "te2000_schema_ingest"}
+    assert {n for n, t in by_name.items() if not hint(t, "readOnlyHint")} == {"te2000_apply_bundle", "te2000_build_page", "te2000_pattern_save",
+                                                                            "te2000_schema_ingest", "te2000_lessons_add_pending"}
+    f = json.loads(text(first))
+    assert (f["findings_at_level"], f["offset"], f["more"]) == (7, 0, "4 more not shown: call again with offset=3")
+    assert [x["control"] for x in f["findings"]] == ["b0", "b1", "b2"]
+    r = json.loads(text(last))
+    assert r["more"] is None and [x["control"] for x in r["findings"]] == ["b6"]
+    assert text(md).splitlines()[-1] == "**4 more not shown: call again with offset=3.**"
+    m = json.loads(text(man))
+    assert (m["count"], m["more"]) == (2, "1 more not shown: call again with offset=1") and [b["expression"] for b in m["bindings"]] == ["PLC1.a"]
+    assert text(man_rest).splitlines() == ["**2 binding(s)**", "- B.content:2 `x`.data-tchmi-tooltip [server symbol] `PLC1.b`"]
+    assert text(design_md).startswith("**NO PAGE FILES (.content, .view, .usercontrol, .partial) under the given paths: nothing was checked.**")
+    assert json.loads(text(design_json))["not_checked"] == "no page files found under the given paths"
+    assert json.loads(text(type_json))["left_out"] == []
+    assert "**10 of 12 visualisation(s) read**" in text(scan_md) and "**2 more file(s) not read (max_files=10).**" in text(scan_md)
+    j = json.loads(text(scan_json))
+    assert (j["files_found"], j["files_read"]) == (12, 10) and len(text(scan_json)) <= 60000
+
+
+def test_without_allowed_folders_reading_is_free_and_writing_stays_inside_the_project(env, mini_packages):
+    """The plugin sets no TWINCAT_VISU_ROOTS (decision D3): every tool reads where it is pointed; a tool that
+    writes still writes only inside the project folder it was given."""
+    schema.ingest([mini_packages])
+    outside = env["tmp"] / "Elsewhere"                # not under env["roots"]
+    (outside / "Hmi").mkdir(parents=True)
+    (outside / "Hmi" / "Hmi.hmiproj").write_text('<Project>\n  <ItemGroup>\n    <Content Include="Old.content">\n      <SubType>Content</SubType>\n    </Content>\n'
+                                                 '  </ItemGroup>\n</Project>\n', encoding="utf-8")
+    (outside / "A.content").write_text(page_src(f'<div id="b" data-tchmi-type="{BTN}"></div>'), encoding="utf-8")
+    desktop = {"file_name": "Desktop.view", "root": {"props": {"width": 800, "height": 480}}, "controls": [
+        {"type": "TcHmiRegion", "id": "MainRegion", "props": {"left": 0, "top": 0, "width": 100, "height": 100}},
+        {"type": "TcHmiButton", "id": "Other", "props": {"left": 0, "top": 200, "width": 100, "height": 50}}]}
+
+    async def go():
+        e = session_env(env)
+        e.pop("TWINCAT_VISU_ROOTS")
+        params = StdioServerParameters(command=sys.executable, args=["-m", "twincat_visu_mcp"], env=e)
+        async with stdio_client(params) as (r, w):
+            async with ClientSession(r, w) as s:
+                await s.initialize()
+                return (await call(s, "te2000_lint_files", paths=[str(outside / "A.content")]),
+                        await call(s, "te2000_apply_bundle", project_root=str(outside / "Hmi"), bundle={"name": "d", "files": [{"dir": "", "spec": desktop}]}),
+                        await call(s, "te2000_build_page", project_root=str(outside / "Hmi"), spec=desktop, relative_dir="..", write=True),
+                        await call(s, "te2000_build_page", project_root=str(outside / "Hmi"), spec=desktop, write=True))
+    lint, plan, escape, written = asyncio.run(go())
+    assert not failed(lint) and text(lint).startswith("**1 file(s), ")
+    assert not failed(plan) and "1 info" in text(plan).splitlines()[0]
+    assert "- INFO Desktop.view:4 [PREFIX] Other: id lacks the page prefix 'dsk_'" in text(plan) and "MainRegion: id lacks" not in text(plan)
+    assert failed(escape) and "must be a folder inside the project" in text(escape) and not (outside / "Desktop.view").exists()
+    assert not failed(written) and (outside / "Hmi" / "Desktop.view").is_file()

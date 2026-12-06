@@ -40,7 +40,8 @@ def test_apply_write_and_register(setup, env, capsys):
     assert cli.main(["apply", f, "--project", str(setup), "--write", "--register"]) == 0
     out = capsys.readouterr().out
     assert "[4/4] DONE: 3 written, 0 unchanged" in out and "register: 3 entries added to Hmi.hmiproj" in out
-    assert (setup / "UserControls" / "Valve.usercontrol.json").is_file() and (setup / "Hmi.hmiproj.bak").is_file()
+    assert (setup / "UserControls" / "Valve.usercontrol.json").is_file() and "replaced files backed up: 1 in " in out
+    assert not list(setup.rglob("*.bak"))
     assert cli.main(["apply", f, "--project", str(setup), "--write"]) == 0
     assert "[4/4] DONE: 0 written, 3 unchanged" in capsys.readouterr().out
 
@@ -70,7 +71,8 @@ def test_apply_needs_overwrite_for_existing_files(setup, env, capsys):
     assert cli.main(["apply", f2, "--project", str(setup), "--write"]) == 1
     assert "would be replaced" in capsys.readouterr().err
     assert cli.main(["apply", f2, "--project", str(setup), "--write", "--overwrite"]) == 0
-    assert (setup / "UserControls" / "Valve.usercontrol.bak").is_file()
+    from twincat_visu_mcp.common import backups
+    assert any("UserControls/Valve.usercontrol" in r["replaced"] for r in backups.list_runs())
 
 
 @pytest.mark.parametrize("content,message", [("{ not json", "FAILED"), ('{"name": "x", "files": []}', "nothing to create"), ('"text"', "must be an object")])
@@ -145,21 +147,106 @@ def test_examples_fetch_without_git(env, capsys, monkeypatch):
 
 
 
-def test_tf1800_map_and_probe_commands(env, capsys):
+def full_probe_file(folder, sheet="rectangle", swap=None, name="Probe.TcVIS"):
+    """A probe visualisation with every value of the sheet typed in: position and size in the members their
+    paths hash to, the rest in members of their own. swap=(i, j) exchanges two typed values."""
     from test_tf1800 import element, member, visu
     from twincat_visu_mcp.tf1800 import members
-    f = env["tmp"] / "Probe.TcVIS"
-    f.write_text(visu([element("GenElemInst_1", "VisuFbElemSimple", "Rectangle",
-                               [member(members.member_id("m_StaticPosition.iX"), "111"), member(9, '"PROBE_TEXT"')])]), encoding="utf-8")
+    sh = members.probe_sheets()["sheets"][sheet]
+    raws = [sorted(members.stored_forms(p["value"]))[0] for p in sh["properties"]]
+    if swap:
+        raws[swap[0]], raws[swap[1]] = raws[swap[1]], raws[swap[0]]
+    ids = [members.member_id(members.EXPECTED_PATHS[p["property"]]) if p["property"] in members.EXPECTED_PATHS else 9000 + i
+           for i, p in enumerate(sh["properties"])]
+    f = folder / name
+    f.write_text(visu([element("GenElemInst_1", sh["element_type"], "Probe", [member(i, r) for i, r in zip(ids, raws)])]), encoding="utf-8")
+    return f
+
+
+def test_tf1800_map_and_probe_commands(env, capsys):
+    from twincat_visu_mcp.tf1800 import members
+    f = full_probe_file(env["tmp"])
     assert cli.main(["tf1800-map"]) == 0
     assert "PROBE 0" in capsys.readouterr().out
     assert cli.main(["tf1800-probe", str(f), "--sheet", "rectangle"]) == 0
     out = capsys.readouterr().out
-    assert "[1/3]" in out and "found     Position > X" in out and "nothing stored" in out and not members.user_map_path().exists()
+    assert "[1/3]" in out and "found     Position > X -> [1649127785]   (map had: m_StaticPosition.iX [DICTIONARY])" in out
+    assert "found     Texts > Text -> [9005]   (new)" in out and "CHECK" not in out
+    assert "25 found, nothing stored (add --save to store them)" in out and not members.user_map_path().exists()
     assert cli.main(["tf1800-probe", str(f), "--sheet", "rectangle", "--save"]) == 0
-    assert "2 member id(s) stored as PROBE" in capsys.readouterr().out
+    assert "25 member id(s) stored as PROBE" in capsys.readouterr().out
     assert cli.main(["tf1800-map"]) == 0
-    assert "PROBE 2" in capsys.readouterr().out
+    assert "PROBE 25" in capsys.readouterr().out
+    assert members.MemberMap.load().writable(members.member_id("m_StaticPosition.iHeight"), "VisuFbElemSimple")
     assert cli.main(["tf1800-probe", str(f), "--sheet", "nope"]) == 1
     assert cli.main(["tf1800-probe", str(f), "--sheet", "button"]) == 1
     assert "give identifier" in capsys.readouterr().err
+
+
+def test_tf1800_probe_save_is_refused_for_a_file_that_is_not_the_probe(env, capsys):
+    """Review Y-F3: one matching value out of 25 was stored as PROBE, the level that allows writing."""
+    from test_tf1800 import element, member, visu
+    from twincat_visu_mcp.tf1800 import members
+    f = env["tmp"] / "NotAProbe.TcVIS"
+    f.write_text(visu([element("GenElemInst_1", "VisuFbElemSimple", "Rectangle",
+                               [member(members.member_id("m_StaticPosition.iWidth"), "144"), member(9, '"PROBE_TEXT"')])]), encoding="utf-8")
+    assert cli.main(["tf1800-probe", str(f), "--sheet", "rectangle"]) == 0
+    out = capsys.readouterr().out
+    assert "--save would be refused: 3 check(s) failed" in out
+    assert cli.main(["tf1800-probe", str(f), "--sheet", "rectangle", "--save"]) == 1
+    captured = capsys.readouterr()
+    assert "CHECK     position and size must all be found; not found: Position > X, Position > Y, Position > Width" in captured.out
+    assert "CHECK     only 2 of 25 typed values were found; at least half are needed" in captured.out
+    assert ("CHECK     'Position > Height' was found in member 2422045748, which is m_StaticPosition.iWidth; "
+            "m_StaticPosition.iHeight is member 2134141914") in captured.out
+    assert "NOT STORED: 3 check(s) failed" in captured.err and not members.user_map_path().exists()
+
+
+def test_tf1800_probe_save_is_refused_when_two_values_were_swapped(env, capsys):
+    f = full_probe_file(env["tmp"], swap=(2, 3))            # width typed into height and the other way round
+    assert cli.main(["tf1800-probe", str(f), "--sheet", "rectangle", "--save"]) == 1
+    captured = capsys.readouterr()
+    assert "'Position > Width' was found in member 2134141914, which is m_StaticPosition.iHeight" in captured.out
+    assert "NOT STORED: 2 check(s) failed" in captured.err
+
+
+def test_tf1800_probe_of_another_element_type_is_refused(env, capsys):
+    from twincat_visu_mcp.tf1800 import members
+    f = full_probe_file(env["tmp"], sheet="button")
+    assert cli.main(["tf1800-probe", str(f), "--sheet", "rectangle", "--identifier", "GenElemInst_1", "--save"]) == 1
+    captured = capsys.readouterr()
+    assert "CHECK     the element is a VisuFbElemButton, the sheet is for VisuFbElemSimple" in captured.out and not members.user_map_path().exists()
+
+
+# ------------------------------------------------------------ review 2026-12-06, batch 2 (cli 0.5)
+
+def test_schema_ingest_add_and_replace_notes(env, mini_packages, tmp_path, capsys):
+    from conftest import SYS, _write, desc
+    own = tmp_path / "own"
+    _write(own / "Transflo.Controls.1.0.0" / "Gauge" / "Description.json", desc("Gauge", "TcHmi.Controls.Transflo", f"{SYS}.TcHmiControl", version="1.0.0.0"))
+    older = mini_packages / "Beckhoff.TwinCAT.HMI.Controls.13.0.0" / "runtimes" / "x" / "TcHmiButton" / "Description.json"
+    _write(older, desc("TcHmiButton", "TcHmi.Controls.Beckhoff", f"{SYS}.TcHmiControl", version="13.0.0.0"))
+    assert cli.main(["schema-ingest", str(mini_packages)]) == 0
+    out = capsys.readouterr().out
+    assert "[1/2] reading packages from 1 folder(s)" in out and "[2/2] written to" in out and "DONE: 14 controls" in out
+    assert "older versions found and not read: Beckhoff.TwinCAT.HMI.Controls.13.0.0" in out and "NOTE:" not in out
+    assert cli.main(["schema-ingest", "--add", str(own)]) == 0
+    out = capsys.readouterr().out
+    assert "DONE: 15 controls" in out and "Transflo.Controls.1.0.0: 1 controls, version 1.0.0.0" in out and "NOTE:" not in out
+    assert cli.main(["schema-ingest", str(own)]) == 0
+    out = capsys.readouterr().out
+    assert "DONE: 1 controls" in out and "NOTE: the index was REPLACED and no longer holds: Beckhoff.TwinCAT.HMI.Controls, Beckhoff.TwinCAT.HMI.Framework." in out
+
+
+def test_schema_ingest_failure_is_reported(env, tmp_path, capsys):
+    assert cli.main(["schema-ingest", str(tmp_path / "nope")]) == 1
+    err = capsys.readouterr().err
+    assert "FAILED:" in err and "not a folder" in err
+
+
+# ------------------------------------------------------------ review 2026-12-06, batch 3 (cli)
+
+def test_design_command_on_a_folder_without_pages_is_not_a_pass(setup, env, capsys):
+    (env["tmp"] / "Empty").mkdir()
+    assert cli.main(["design", str(env["tmp"] / "Empty")]) == 1
+    assert capsys.readouterr().out.startswith("NO PAGE FILES (.content, .view, .usercontrol, .partial) under the given paths: nothing was checked.")

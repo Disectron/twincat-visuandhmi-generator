@@ -1,5 +1,5 @@
 // Unit tests: core/stl.js
-import { isBinaryStl, MAX_TRIANGLES, parseStl } from '../Scene3d/core/stl.js';
+import { checkStlSize, isBinaryStl, MAX_ASCII_BYTES, MAX_BINARY_BYTES, MAX_BYTES, MAX_TRIANGLES, parseStl } from '../Scene3d/core/stl.js';
 import { describe, expect, it } from './harness.js';
 
 /** Build a binary STL from triangles [[normal], [a], [b], [c]]. */
@@ -133,4 +133,38 @@ describe('stl: rejected input', () => {
     for (const v of [null, undefined, 'solid', 5, {}, new Uint8Array(4)]) {
         it('refuses ' + Object.prototype.toString.call(v) + ' instead of an ArrayBuffer', () => expect(() => parseStl(v)).toThrow('ArrayBuffer'));
     }
+});
+
+// Byte limits (stl.js 1.1, review 2026-12-06 Y-F1): refuse by size before any work is done.
+describe('stl: size limits', () => {
+    it('the binary limit is the size of a file with the most triangles allowed', () => expect(MAX_BINARY_BYTES).toBe(84 + MAX_TRIANGLES * 50));
+    it('the overall limit is the larger of the two', () => expect(MAX_BYTES).toBe(Math.max(MAX_BINARY_BYTES, MAX_ASCII_BYTES)));
+    it('checkStlSize accepts a size up to the limit', () => {
+        checkStlSize(0);
+        checkStlSize(MAX_BYTES);
+        expect(true).toBe(true);
+    });
+    it('checkStlSize refuses a larger size and names both sizes', () => {
+        expect(() => checkStlSize(MAX_BYTES + 1)).toThrow('the limit is ' + Math.round(MAX_BYTES / 1048576) + ' MB');
+        expect(() => checkStlSize(80 * 1048576)).toThrow('the STL file is 80.0 MB');
+    });
+    for (const v of [NaN, undefined, null, 'abc', Infinity]) {
+        it('checkStlSize says nothing when the size is not known (' + String(v) + ')', () => {
+            checkStlSize(Number(v === null ? NaN : v));
+            expect(true).toBe(true);
+        });
+    }
+    it('refuses an ASCII file above the ASCII limit before it reads it', () => {
+        const bytes = new Uint8Array(MAX_ASCII_BYTES + 1);          // zeros after the first line: never parsed
+        bytes.set([115, 111, 108, 105, 100, 32, 120, 10], 0);       // "solid x\n"
+        const started = Date.now();
+        expect(() => parseStl(bytes.buffer)).toThrow('the limit for ASCII is ' + Math.round(MAX_ASCII_BYTES / 1048576) + ' MB');
+        expect(Date.now() - started).toBeLessThan(1000);
+    });
+    it('says "not an STL file" for large data that is neither, without reading all of it', () => {
+        const bytes = new Uint8Array(MAX_ASCII_BYTES + 1);
+        bytes.fill(65);
+        expect(() => parseStl(bytes.buffer)).toThrow('not an STL file');
+    });
+    it('still reads an ASCII file below the limit', () => expect(parseStl(ascii(ASCII_ONE)).triangles).toBe(1));
 });

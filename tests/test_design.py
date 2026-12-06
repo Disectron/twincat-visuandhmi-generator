@@ -109,9 +109,47 @@ def test_unknown_profile():
 
 def test_user_overrides_change_only_known_keys(env):
     (env["data"]).mkdir(parents=True, exist_ok=True)
-    (env["data"] / "te2000.design.user.json").write_text(json.dumps({"balanced": {"touch_min_px": 44, "invented": 1}, "strict": "broken"}), encoding="utf-8")
-    assert d.load_profile("balanced")["touch_min_px"] == 44 and "invented" not in d.load_profile("balanced")
+    (env["data"] / "te2000.design.user.json").write_text(json.dumps({"balanced": {"touch_min_px": 44}, "strict": "broken"}), encoding="utf-8")
+    prof = d.load_profile("balanced")
+    assert prof["touch_min_px"] == 44 and prof["_overrides"] == ["touch_min_px"]
     assert d.load_profile("strict") == d.PROFILES["strict"] and d.PROFILES["balanced"]["touch_min_px"] == 40
+
+
+@pytest.mark.parametrize("override,fragment", [
+    ({"strict": {"overlap": "warn"}}, 'strict.overlap must be "WARN", "INFO" or null'),       # lower case switched the rule off silently
+    ({"strict": {"overlap": "ERROR"}}, 'strict.overlap must be "WARN", "INFO" or null'),
+    ({"strict": {"touch_min_px": "48px"}}, "strict.touch_min_px must be a number"),
+    ({"strict": {"font_min_px": None}}, "strict.font_min_px must be a number"),
+    ({"strict": {"font_min_px": True}}, "strict.font_min_px must be a number"),
+    ({"strict": {"contrast_min": -1}}, "strict.contrast_min must be a number"),
+    ({"strict": {"invented": 1}}, "'invented' is not a setting of profile 'strict'"),
+])
+def test_user_override_with_a_wrong_value_is_refused_by_name(env, override, fragment):
+    env["data"].mkdir(parents=True, exist_ok=True)
+    (env["data"] / "te2000.design.user.json").write_text(json.dumps(override), encoding="utf-8")
+    with pytest.raises(ValueError) as e:
+        d.load_profile("strict")
+    assert fragment in str(e.value) and "te2000.design.user.json" in str(e.value)
+
+
+def test_user_override_may_switch_a_rule_off_or_to_info(env):
+    env["data"].mkdir(parents=True, exist_ok=True)
+    (env["data"] / "te2000.design.user.json").write_text(json.dumps({"strict": {"overlap": None, "shadow": "INFO"}}), encoding="utf-8")
+    prof = d.load_profile("strict")
+    assert prof["overlap"] is None and prof["shadow"] == "INFO" and prof["_overrides"] == ["overlap", "shadow"]
+
+
+def test_override_file_with_a_byte_order_mark_is_read(env):
+    env["data"].mkdir(parents=True, exist_ok=True)
+    (env["data"] / "te2000.design.user.json").write_bytes(b"\xef\xbb\xbf" + json.dumps({"strict": {"touch_min_px": 50}}).encode("utf-8"))
+    assert d.load_profile("strict")["touch_min_px"] == 50
+
+
+def test_override_file_that_is_not_json_names_the_file(env):
+    env["data"].mkdir(parents=True, exist_ok=True)
+    (env["data"] / "te2000.design.user.json").write_text("{ broken", encoding="utf-8")
+    with pytest.raises(ValueError, match="te2000.design.user.json is not valid JSON"):
+        d.load_profile("strict")
 
 
 def test_panel_px_per_mm():
@@ -184,7 +222,8 @@ def test_touch_a_shape_with_a_press_trigger_is_operable():
     symbol = script("trigger", [{"event": "%s%PLC1.MAIN.b%/s%", "actions": []}])
     r = check(ctl("s1", RECT, box(0, 0, 20, 20), own) + ctl("s2", RECT, box(50, 0, 20, 20), by_id) + ctl("s3", RECT, box(100, 0, 20, 20), other)
               + ctl("s4", RECT, box(150, 0, 20, 20), symbol))
-    assert [x[2] for x in rules(r, "TOUCH")] == ["s1", "s2"]
+    [touch] = [f for f in r["findings"] if f.rule == "TOUCH"]                 # one line per type and size (design.py 1.2)
+    assert touch.control == "s1" and touch.message.endswith("(s1, s2)") and touch.message.startswith("2 TcHmiRectangle are 20 x 20 px")
 
 
 def test_touch_unknown_size_is_counted_not_guessed():
@@ -331,7 +370,7 @@ def test_overlap_of_operable_siblings():
 
 def test_overlap_ignores_shapes_hidden_controls_and_other_parents():
     stacked = ctl("shadow", RECT, box(4, 4, 100, 50)) + ctl("face", RECT, box(0, 0, 100, 50))
-    alternates = ctl("a", attrs=box(0, 100, 100, 50) + ' data-tchmi-visibility="%s%PLC1.MAIN.v%/s%"') + ctl("b", attrs=box(0, 100, 100, 50))
+    alternates = ctl("a", attrs=box(0, 100, 100, 50) + ' data-tchmi-visibility="Collapsed"') + ctl("b", attrs=box(0, 100, 100, 50))
     apart = ctl("c1", CONTAINER, box(300, 0, 200, 100), ctl("x", attrs=box(0, 0, 100, 50))) + ctl("c2", CONTAINER, box(300, 0, 200, 100), ctl("y", attrs=box(0, 0, 100, 50)))
     assert rules(check(stacked + alternates + apart), "OVERLAP") == []
 
@@ -428,7 +467,8 @@ def test_coverage_counts_every_control():
 def test_empty_and_broken_pages_do_not_crash():
     assert d.check_page(pg.parse_text("", "x.content"), d.load_profile("balanced"))["findings"] == []
     two_roots = pg.parse_text(page_src(ctl("a", attrs=box(0, 0, 10, 10))) + "\n" + page_src(ctl("b", attrs=box(0, 0, 10, 10)), root_id="Second"), "x.content")
-    assert [f.control for f in d.check_page(two_roots, d.load_profile("balanced"))["findings"] if f.rule == "TOUCH"] == ["a", "b"]
+    [touch] = [f for f in d.check_page(two_roots, d.load_profile("balanced"))["findings"] if f.rule == "TOUCH"]
+    assert touch.control == "a" and touch.message == "2 TcHmiButton are 10 x 10 px; the minimum target is 40 px (a, b)"
 
 
 def test_check_file_reads_from_disk(tmp_path):

@@ -1,5 +1,5 @@
 // Unit tests: core/scheduler.js
-import { QUALITY_STEPS, Scheduler } from '../Scene3d/core/scheduler.js';
+import { BACKOFF_LIMIT_MS, QUALITY_STEPS, Scheduler } from '../Scene3d/core/scheduler.js';
 import { describe, expect, it } from './harness.js';
 
 describe('scheduler: frame rate', () => {
@@ -116,5 +116,79 @@ describe('scheduler: quality', () => {
         const s = new Scheduler();
         feed(s, 1, 7);
         expect(s.frames).toBe(7);
+    });
+});
+
+// Back-off (scheduler.js 1.1, review 2026-12-06 Y-F1): at the lowest resolution a slow picture is drawn less often.
+describe('scheduler: back-off', () => {
+    /** Bring a 30 fps scheduler to the lowest resolution with pictures of `ms` milliseconds, then feed 20 more. */
+    const slow = (ms) => {
+        const s = new Scheduler({ maxFps: 30 });
+        for (let i = 0; i < 60; i++) { s.rendered(i * 1000, ms); }
+        return s;
+    };
+    it('does not back off while a lower resolution is still left', () => {
+        const s = new Scheduler({ maxFps: 30 });
+        for (let i = 0; i < 20; i++) { s.rendered(i * 1000, 300); }
+        expect(s.qualityFactor()).toBe(QUALITY_STEPS[1]);
+        expect(s.backoff).toBe(0);
+        expect(s.takeOverload()).toBe(false);
+    });
+    it('at the lowest resolution the gap becomes twice the time a picture takes', () => {
+        const s = slow(300);
+        expect(s.qualityFactor()).toBe(QUALITY_STEPS[2]);
+        expect(s.backoff).toBeCloseTo(600);
+        expect(s.interval()).toBeCloseTo(600);
+    });
+    it('then waits that long before the next picture', () => {
+        const s = slow(300);
+        s.request();
+        const last = s.lastRender;
+        expect(s.shouldRender(last + 100)).toBe(false);
+        expect(s.shouldRender(last + 590)).toBe(false);
+        expect(s.shouldRender(last + 600)).toBe(true);
+    });
+    it('leaves at least half of the time free when every frame is dirty', () => {
+        const s = slow(300);
+        let busy = 0;
+        const from = s.lastRender + 1000, span = 60000;
+        for (let t = from; t < from + span; t += 1) {
+            s.request();
+            if (s.shouldRender(t)) { s.rendered(t, 300); busy += 300; t += 299; }
+        }
+        expect(busy / span).toBeLessThan(0.51);
+    });
+    it('reports the overload once', () => {
+        const s = slow(300);
+        expect(s.takeOverload()).toBe(true);
+        expect(s.takeOverload()).toBe(false);
+        for (let i = 0; i < 40; i++) { s.rendered(100000 + i * 1000, 300); }
+        expect(s.takeOverload()).toBe(false);
+    });
+    it('reports again after resetOverload (a new scene)', () => {
+        const s = slow(300);
+        s.takeOverload();
+        s.resetOverload();
+        expect(s.backoff).toBe(0);
+        for (let i = 0; i < 20; i++) { s.rendered(200000 + i * 1000, 300); }
+        expect(s.takeOverload()).toBe(true);
+    });
+    it('never waits longer than the limit', () => {
+        const s = slow(60000);
+        expect(s.backoff).toBe(BACKOFF_LIMIT_MS);
+    });
+    it('stops backing off when pictures are fast again', () => {
+        const s = slow(300);
+        for (let i = 0; i < 20; i++) { s.rendered(100000 + i * 1000, 5); }
+        expect(s.backoff).toBe(0);
+        expect(s.interval()).toBeCloseTo(1000 / 30);
+    });
+    it('a picture that is fast enough at the lowest resolution does not back off', () => {
+        const s = new Scheduler({ maxFps: 30 });
+        for (let i = 0; i < 40; i++) { s.rendered(i * 1000, 50); }
+        for (let i = 0; i < 20; i++) { s.rendered(50000 + i * 1000, 20); }
+        expect(s.qualityFactor()).toBe(QUALITY_STEPS[2]);
+        expect(s.backoff).toBe(0);
+        expect(s.takeOverload()).toBe(false);
     });
 });

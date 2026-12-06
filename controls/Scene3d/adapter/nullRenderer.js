@@ -8,7 +8,9 @@
 //   setBackground(color | null)           null = transparent
 //   setLights(ambient, directional)
 //   addPart(part)                         part as produced by core/scene.js; parents are added before children
-//   loadModel(name, url) -> Promise       load the geometry of an "stl" part; rejects with an Error on failure
+//   loadModel(name, url) -> Promise       load the geometry of an "stl" part; resolves with { triangles } (or
+//                                         nothing when the count is not known), rejects with an Error on failure
+//   dropModel(name)                       take the loaded geometry of an "stl" part away again (scene budget)
 //   updatePart(name, state, changed)      state from core/motion.js; `changed` lists the keys that differ
 //   setCamera(position, target, fovDegrees)
 //   resize(width, height, pixelRatio)
@@ -18,6 +20,7 @@
 //
 // Version history
 //   1.0  2026-12-05  First version.
+//   1.1  2026-12-06  loadModel resolves with the triangle count; dropModel (scene-wide triangle budget).
 
 export class NullRenderer {
     constructor() {
@@ -25,6 +28,7 @@ export class NullRenderer {
         this.parts = new Map();
         this.pickResult = null;          // tests set this to choose what pick() returns
         this.modelError = null;          // tests set this to make loadModel() fail
+        this.modelTriangles = {};        // tests set name -> triangle count that loadModel() reports
         this.renders = 0;
         this.disposed = false;
     }
@@ -49,8 +53,12 @@ export class NullRenderer {
     addPart(part) { this._log('addPart', [part]); this.parts.set(part.name, { part, state: null }); }
     loadModel(name, url) {
         this._log('loadModel', [name, url]);
-        return this.modelError === null ? Promise.resolve() : Promise.reject(new Error(this.modelError));
+        if (this.modelError !== null) {
+            return Promise.reject(new Error(this.modelError));
+        }
+        return Promise.resolve(name in this.modelTriangles ? { triangles: this.modelTriangles[name] } : undefined);
     }
+    dropModel(name) { this._log('dropModel', [name]); }
     updatePart(name, state, changed) {
         this._log('updatePart', [name, state, changed]);
         if (this.parts.has(name)) {

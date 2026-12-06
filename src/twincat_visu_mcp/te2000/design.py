@@ -11,9 +11,12 @@ Profiles
   showcase   demo / marketing screens: decoration allowed, only the hard readability limits remain
 
 Rules
-  TOUCH     an operable control is smaller than the minimum target size
+  TOUCH     an operable control is smaller than the minimum target size (one line per control type and size
+            on a page, with the number of controls; hidden and disabled controls are not counted)
   FONT      text is set smaller than the minimum size
-  CONTRAST  text colour against the background behind it is below the minimum contrast ratio
+  CONTRAST  text colour against the background behind it is below the minimum contrast ratio. "Behind it" is
+            the control's own background, then every control drawn earlier whose box contains the text's box (a
+            card built from a rectangle or container lying under the text), then the ancestors
             (ratio as defined by WCAG 2.x; 4.5 / 3.0 for large text is its AA level, 7.0 / 4.5 its AAA level)
   BOUNDS    a control reaches beyond its parent
   OVERLAP   two operable controls with the same parent overlap
@@ -27,6 +30,17 @@ anchors or by a grid cell without a known page size, colours that come from the 
 
 Version history
   1.0  2026-12-05  First version.
+  1.1  2026-12-06  Adversarial review 2026-12-06, batch 2: user overrides are validated (Y-F4).
+  1.2  2026-12-06  Adversarial review 2026-12-06, batch 3 (precision before coverage):
+                   - OVERLAP skipped every control that had a visibility attribute, also "Visible" (the Designer
+                     writes it 367 times in the pages studied). Now only Collapsed / Hidden are skipped; a bound
+                     visibility counts as visible (C-F5).
+                   - CONTRAST read only the backgrounds of ancestors. A card is usually a rectangle or container
+                     that lies UNDER the text as a sibling: its fill is now the background. Where such a layer
+                     has no fixed colour the case is counted as unknown, not guessed (C-F4).
+                   - TOUCH gave one line per control: 3,191 lines on the 2,467 public pages, 1,215 of them the
+                     same "TcHmiCheckbox 100 x 26". Now one line per type and size on a page. Controls that are
+                     hidden or disabled by a fixed value are not operable and not counted (Y consensus 4).
 """
 
 from __future__ import annotations
@@ -68,6 +82,14 @@ OPERABLE = {"TcHmiButton", "TcHmiToggleButton", "TcHmiStateButton", "TcHmiCheckb
 POINTER_EVENTS = (".onpressed", ".onclick", ".onmouseclick", ".onmousedown", ".onmouseup", ".ontouchstart", ".ontouchend",
                   ".onstatepressed", ".onstatereleased", ".ontoggle")
 GRIDS = {"TcHmiGrid"}
+FILL = "data-tchmi-fill-color"
+# Controls that paint nothing of their own when no background colour is set (Base theme): a text on top of one
+# of these still shows what lies further below. Every other control without a fixed colour is themed or an
+# image: the background under the text is then unknown.
+# The shapes are in the list because their own style sheet says so: "fill: transparent" in Style.css of
+# TcHmiRectangle, TcHmiEllipse and TcHmiPolygon (Controls 14.4.64).
+SEE_THROUGH = {"TcHmiContainer", "TcHmiGrid", "TcHmiRegion", "TcHmiTextblock", "TcHmiUserControlHost", "TcHmiContent", "TcHmiView",
+               "TcHmiUserControl", "TcHmiPartial", "TcHmiRectangle", "TcHmiEllipse", "TcHmiPolygon"}
 TEXT_COLOR = "data-tchmi-text-color"
 BACKGROUND = "data-tchmi-background-color"
 COLOR_TARGETS = ("data-tchmi-background-color", "data-tchmi-fill-color", "data-tchmi-border-color", "data-tchmi-text-color",
@@ -86,9 +108,21 @@ def load_profile(name: str) -> dict[str, Any]:
     if name not in PROFILES:
         raise ValueError(f"Unknown profile '{name}'. Available: {', '.join(PROFILES)}.")
     prof = copy.deepcopy(PROFILES[name])
-    over = read_json(data_dir() / "te2000.design.user.json", {})
+    path = data_dir() / "te2000.design.user.json"
+    over = read_json(path, {})
     if isinstance(over, dict) and isinstance(over.get(name), dict):
-        prof.update({k: v for k, v in over[name].items() if k in prof})
+        # A wrong value must not switch a rule off without a trace (review Y-F4: "warn" in lower case gave
+        # findings a level nothing counted or showed; "48px" crashed the tool).
+        for k, v in over[name].items():
+            if k not in prof:
+                raise ValueError(f"{path}: '{k}' is not a setting of profile '{name}' (settings: {', '.join(sorted(prof))})")
+            if isinstance(PROFILES[name][k], str) or PROFILES[name][k] is None:
+                if v not in ("WARN", "INFO", None):
+                    raise ValueError(f"{path}: {name}.{k} must be \"WARN\", \"INFO\" or null (rule off), not {v!r}")
+            elif isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
+                raise ValueError(f"{path}: {name}.{k} must be a number of 0 or more, not {v!r}")
+            prof[k] = v
+        prof["_overrides"] = sorted(over[name])
     return prof
 
 
@@ -255,7 +289,54 @@ def _is_operable(c: Control) -> bool:
 
 
 def _hidden(c: Control) -> bool:
-    return "data-tchmi-visibility" in c.attrs
+    """Hidden by a fixed value. A bound visibility counts as visible: the control is shown in some state, and
+    that is the state the rules are about."""
+    return c.attrs.get("data-tchmi-visibility") in ("Collapsed", "Hidden")
+
+
+def _hidden_or_inside_hidden(c: Control) -> bool:
+    cur: Optional[Control] = c
+    while cur is not None:
+        if _hidden(cur):
+            return True
+        cur = cur.parent
+    return False
+
+
+def _disabled(c: Control) -> bool:
+    """Disabled by a fixed value on the control or an ancestor (a bound is-enabled counts as enabled)."""
+    cur: Optional[Control] = c
+    while cur is not None:
+        if (cur.attrs.get("data-tchmi-is-enabled") or "").strip().lower() == "false":
+            return True
+        cur = cur.parent
+    return False
+
+
+def absolute_boxes(page: Page, lay: dict[int, dict[str, Any]]) -> dict[int, Optional[tuple[float, float, float, float]]]:
+    """id(control) -> (x, y, w, h) in px from the page's top left corner, or None when any part of the way
+    there is unknown (% or anchors without a page size, a grid cell, a bound value)."""
+    out: dict[int, Optional[tuple[float, float, float, float]]] = {}
+    for c in page.controls():                       # parents come before their children
+        g = lay[id(c)]
+        if c.parent is None:
+            out[id(c)] = (0.0, 0.0, g["w"], g["h"]) if None not in (g["w"], g["h"]) else None
+            continue
+        p = out.get(id(c.parent))
+        if p is None or g["in_grid"] or None in (g["x"], g["y"], g["w"], g["h"]):
+            # the page root may have no size of its own: its children still sit at their own left / top
+            if c.parent.parent is None and not g["in_grid"] and None not in (g["x"], g["y"], g["w"], g["h"]):
+                out[id(c)] = (g["x"], g["y"], g["w"], g["h"])
+            else:
+                out[id(c)] = None
+            continue
+        out[id(c)] = (p[0] + g["x"], p[1] + g["y"], g["w"], g["h"])
+    return out
+
+
+def _contains(outer: tuple[float, float, float, float], inner: tuple[float, float, float, float]) -> bool:
+    return (outer[0] <= inner[0] + 0.5 and outer[1] <= inner[1] + 0.5
+            and outer[0] + outer[2] >= inner[0] + inner[2] - 0.5 and outer[1] + outer[3] >= inner[1] + inner[3] - 0.5)
 
 
 # ------------------------------------------------------------------------------------------------ check
@@ -269,8 +350,8 @@ def check_page(page: Page, profile: dict[str, Any], page_size: Optional[tuple[fl
                 when the HMI is shown unscaled (browser zoom 100 %, no viewport scaling)."""
     name = Path(page.path).name
     out: list[Finding] = []
-    cov = {"controls": 0, "operable": 0, "touch_checked": 0, "touch_unknown_size": 0, "font_checked": 0,
-           "contrast_checked": 0, "contrast_unknown_background": 0, "bounds_checked": 0}
+    cov = {"controls": 0, "operable": 0, "not_operable_now": 0, "touch_checked": 0, "touch_unknown_size": 0, "touch_too_small": 0,
+           "font_checked": 0, "contrast_checked": 0, "contrast_unknown_background": 0, "bounds_checked": 0}
 
     def add(level: Optional[str], rule: str, c: Optional[Control], msg: str) -> None:
         if level:
@@ -287,20 +368,26 @@ def check_page(page: Page, profile: dict[str, Any], page_size: Optional[tuple[fl
             touch_min, touch_note = by_mm, f"{profile['touch_min_mm']:g} mm = {by_mm:.0f} px on this panel"
     strong: dict[tuple[int, int, int], str] = {}
     font_sizes: set[float] = set()
+    order = list(page.controls())                   # document order = the order the controls are painted in
+    index = {id(c): i for i, c in enumerate(order)}
+    box = absolute_boxes(page, lay)
+    small: dict[tuple[str, float, float], list[Control]] = {}       # TOUCH: (type, w, h) -> controls, in document order
 
-    for c in page.controls():
+    for c in order:
         cov["controls"] += 1
         g = lay[id(c)]
         operable = _is_operable(c)
-        # TOUCH
-        if operable:
+        # TOUCH (reported after the loop, one line per type and size)
+        if operable and (_hidden_or_inside_hidden(c) or _disabled(c)):
+            cov["not_operable_now"] += 1            # hidden or disabled by a fixed value: nobody presses it
+        elif operable:
             cov["operable"] += 1
             if g["w"] is None or g["h"] is None:
                 cov["touch_unknown_size"] += 1
             else:
                 cov["touch_checked"] += 1
                 if min(g["w"], g["h"]) < touch_min - 0.5:
-                    add("WARN", "TOUCH", c, f"{c.stype} is {g['w']:g} x {g['h']:g} px; the minimum target is {touch_note}")
+                    small.setdefault((c.stype, g["w"], g["h"]), []).append(c)
         # BOUNDS
         p = c.parent
         if p is not None and not g["in_grid"]:
@@ -352,7 +439,7 @@ def check_page(page: Page, profile: dict[str, Any], page_size: Optional[tuple[fl
         # CONTRAST
         fg = _colours_of(_script_value(c, TEXT_COLOR))
         if len(fg) == 1:
-            bg = _background(c, operable)
+            bg = _background(c, operable, _lower_layers(c, order, index, box))
             if bg is None:
                 cov["contrast_unknown_background"] += 1
             else:
@@ -364,6 +451,15 @@ def check_page(page: Page, profile: dict[str, Any], page_size: Optional[tuple[fl
                 if worst < need - 0.005:
                     add("WARN", "CONTRAST", c, f"text contrast is {worst:.2f}:1; the minimum is {need:g}:1"
                                                + (" for large text" if large else ""))
+
+    # TOUCH: one line per control type and size, so twelve equal checkboxes are one finding, not twelve
+    for (stype, w, h), ctrls in small.items():
+        cov["touch_too_small"] += len(ctrls)
+        if len(ctrls) == 1:
+            add("WARN", "TOUCH", ctrls[0], f"{stype} is {w:g} x {h:g} px; the minimum target is {touch_note}")
+        else:
+            names = ", ".join(k.label for k in ctrls[:6]) + (f" and {len(ctrls) - 6} more" if len(ctrls) > 6 else "")
+            add("WARN", "TOUCH", ctrls[0], f"{len(ctrls)} {stype} are {w:g} x {h:g} px; the minimum target is {touch_note} ({names})")
 
     # OVERLAP: operable siblings
     if profile["overlap"]:
@@ -387,26 +483,73 @@ def check_page(page: Page, profile: dict[str, Any], page_size: Optional[tuple[fl
     return {"findings": out, "coverage": cov}
 
 
-def _background(c: Control, operable: bool) -> Optional[list[RGBA]]:
-    """Opaque colour(s) behind a control's text: its own background, else the nearest ancestor's, with
-    half-transparent layers blended. None when the theme decides (no fixed colour up to the root, or an
-    operable control without its own background). A gradient yields each of its stop colours."""
-    layers: list[list[RGBA]] = []
-    cur: Optional[Control] = c
-    first = True
+def _set_colour(c: Control, target: str) -> Any:
+    """What a colour attribute is set to: the value of its JSON block, or the attribute text when it is given
+    as text (the Designer writes a binding that way: data-tchmi-fill-color="%s%...%/s%"). None when not set.
+    A text is never a fixed colour here, so the caller counts it as unknown instead of as not set."""
+    val = _script_value(c, target)
+    if val is None and (c.attrs.get(target) or "").strip():
+        return c.attrs[target]
+    return val
+
+
+def _lower_layers(c: Control, order: list[Control], index: dict[int, int],
+                  box: dict[int, Optional[tuple[float, float, float, float]]]) -> list[tuple[Control, bool]]:
+    """What lies under `c`, from the top layer down, as (control, is an ancestor): its ancestors, and every
+    control that is painted before `c`, is not an ancestor, is not hidden, and whose box contains the box of
+    `c` (a card made from a rectangle, a coloured container next to it). Controls are painted in document
+    order, so a later control lies above an earlier one. Without a known box for `c` only the ancestors."""
+    ancestors: list[Control] = []
+    cur = c.parent
     while cur is not None:
-        val = _script_value(cur, BACKGROUND)
-        cols = _colours_of(val)
-        if val is not None and not cols:
-            return None                      # a background is set but is not a fixed colour
-        if not cols and first and operable:
+        ancestors.append(cur)
+        cur = cur.parent
+    out = [(a, True) for a in ancestors]
+    own = box.get(id(c))
+    if own is not None:
+        chain = {id(a) for a in ancestors}
+        for k in order[:index[id(c)]]:
+            b = box.get(id(k))
+            if id(k) not in chain and b is not None and _contains(b, own) and not _hidden_or_inside_hidden(k):
+                out.append((k, False))
+    return sorted(out, key=lambda item: index[id(item[0])], reverse=True)
+
+
+def _background(c: Control, operable: bool, lower: Optional[list[tuple[Control, bool]]] = None) -> Optional[list[RGBA]]:
+    """Opaque colour(s) behind a control's text: its own background, then the layers under it from the top
+    down (`lower`, see _lower_layers; without it the ancestors), with half-transparent layers blended.
+    None when it cannot be told from the file: no fixed colour down to the root, an operable control without
+    its own background (themed), a layer whose colour is bound, a layer under the text that is themed or an
+    image, or one that sets a z-index (its place in the stack is then not the document order).
+    A gradient yields each of its stop colours."""
+    if lower is None:
+        lower = []
+        cur = c.parent
+        while cur is not None:
+            lower.append((cur, True))
+            cur = cur.parent
+    layers: list[list[RGBA]] = []
+    done = False
+    for n, (cur, in_chain) in enumerate([(c, True)] + lower):
+        # a shape under the text paints its fill over its background; both count, the fill first
+        vals = [v for v in ((_set_colour(cur, FILL) if not in_chain else None), _set_colour(cur, BACKGROUND)) if v is not None]
+        if not vals and n == 0 and operable:
             return None                      # themed background of the control itself
-        first = False
-        if cols:
+        if not in_chain:
+            if (cur.attrs.get("data-tchmi-zindex") or "").strip():
+                return None                  # its place in the stack is not the document order
+            if not vals and cur.stype not in SEE_THROUGH:
+                return None                  # themed control or image under the text
+        for val in vals:
+            cols = _colours_of(val)
+            if not cols:
+                return None                  # a colour is set but is not a fixed colour
             layers.append(cols)
             if all(x[3] >= 0.999 for x in cols):
+                done = True
                 break
-        cur = cur.parent
+        if done:
+            break
     else:
         return None
     result = layers[-1]

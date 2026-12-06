@@ -2,6 +2,7 @@
 
 Version history
   1.0  2026-12-05  First version.
+  1.1  2026-12-06  launch.py 1.1: arguments are passed on, version check of the dependencies, purge().
 """
 import importlib.util
 import json
@@ -192,4 +193,49 @@ def test_main_runs_the_server_module_without_arguments(launch, monkeypatch, tmp_
     monkeypatch.setattr(launch.runpy, "run_module", lambda name, run_name, alter_sys: seen.update(name=name, run_name=run_name, argv=list(sys.argv)))
     monkeypatch.setattr(sys, "argv", ["launch.py", "--junk"])
     launch.main()
-    assert seen == {"prepared": True, "name": "twincat_visu_mcp", "run_name": "__main__", "argv": ["twincat_visu_mcp"]}
+    assert seen == {"prepared": True, "name": "twincat_visu_mcp", "run_name": "__main__", "argv": ["twincat_visu_mcp", "--junk"]}
+
+
+def test_main_without_arguments_serves(launch, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(launch, "prepare", lambda: None)
+    monkeypatch.setattr(launch.runpy, "run_module", lambda name, run_name, alter_sys: seen.update(argv=list(sys.argv)))
+    monkeypatch.setattr(sys, "argv", ["launch.py"])
+    launch.main()
+    assert seen == {"argv": ["twincat_visu_mcp"]}
+
+
+@pytest.mark.parametrize("requirement,have,ok", [
+    ("mcp>=1.2.0", "1.2.0", True), ("mcp>=1.2.0", "2.3.0", True), ("mcp>=1.2.0", "0.9.1", False), ("mcp>=1.2.0", "1.1.9", False),
+    ("pydantic>=2", "2.11.3", True), ("pydantic>=2", "1.10.13", False), ("pydantic >= 2", "2.0", True),
+])
+def test_version_ok(launch, requirement, have, ok):
+    assert launch.version_ok(requirement, lambda name: have) is ok
+
+
+def test_version_ok_asks_for_the_distribution_by_name(launch):
+    asked = []
+    launch.version_ok("pydantic >= 2", lambda name: asked.append(name) or "2.0")
+    assert asked == ["pydantic"]
+
+
+def test_version_ok_when_the_version_cannot_be_read(launch):
+    def missing(name):
+        raise LookupError(name)
+    assert launch.version_ok("mcp>=1.2.0", missing) is True
+
+
+def test_purge_forgets_only_the_named_packages(launch, monkeypatch):
+    for name in ("fakepkg", "fakepkg.sub", "fakepkg_other", "keepme"):
+        monkeypatch.setitem(sys.modules, name, object())
+    launch.purge(("fakepkg",))
+    assert "fakepkg" not in sys.modules and "fakepkg.sub" not in sys.modules
+    assert "fakepkg_other" in sys.modules and "keepme" in sys.modules
+
+
+def test_importable_but_too_old_dependencies_do_not_count(launch, monkeypatch):
+    purged = []
+    monkeypatch.setattr(launch, "version_ok", lambda requirement: not requirement.startswith("mcp"))
+    monkeypatch.setattr(launch, "purge", purged.append)
+    assert launch.have_dependencies() is False
+    assert purged == [("mcp", "pydantic", "pydantic_core")]

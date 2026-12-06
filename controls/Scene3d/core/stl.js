@@ -10,8 +10,23 @@
 //
 // Version history
 //   1.0  2026-12-05  First version.
+//   1.1  2026-12-06  Byte limits before any work is done (adversarial review 2026-12-06, Y-F1). 1.0 turned an
+//                    ASCII file of any size into one string before it counted a triangle: 77 MB took 1.2 s of
+//                    the browser's main thread and 200 MB of memory on a server processor. checkStlSize() lets
+//                    the renderer refuse a download by its Content-Length, before reading it.
 
 export const MAX_TRIANGLES = 400000;
+export const MAX_BINARY_BYTES = 84 + MAX_TRIANGLES * 50;      // a binary STL with MAX_TRIANGLES triangles
+export const MAX_ASCII_BYTES = 25 * 1024 * 1024;              // about 100,000 triangles as text
+export const MAX_BYTES = Math.max(MAX_BINARY_BYTES, MAX_ASCII_BYTES);
+
+/** Throws when a file of this many bytes is larger than any STL this reader accepts. */
+export function checkStlSize(byteLength) {
+    if (Number.isFinite(byteLength) && byteLength > MAX_BYTES) {
+        throw new Error('the STL file is ' + (byteLength / 1048576).toFixed(1) + ' MB; the limit is '
+            + Math.round(MAX_BYTES / 1048576) + ' MB (reduce the model, or save it as binary STL)');
+    }
+}
 
 function computeNormal(p, o) {
     const ux = p[o + 3] - p[o], uy = p[o + 4] - p[o + 1], uz = p[o + 5] - p[o + 2];
@@ -112,6 +127,14 @@ export function parseStl(buffer) {
         return parseBinary(buffer);
     }
     const bytes = new Uint8Array(buffer);
+    // look at the start before the whole file is turned into text
+    if (!/^\s*solid\b/.test(String.fromCharCode.apply(null, bytes.subarray(0, 256)))) {
+        throw new Error('this is not an STL file (neither binary STL of the stated size nor ASCII starting with "solid")');
+    }
+    if (buffer.byteLength > MAX_ASCII_BYTES) {
+        throw new Error('the ASCII STL file is ' + (buffer.byteLength / 1048576).toFixed(1) + ' MB; the limit for ASCII is '
+            + Math.round(MAX_ASCII_BYTES / 1048576) + ' MB (save the model as binary STL: it is a fifth of the size)');
+    }
     let text = '';
     for (let i = 0; i < bytes.length; i += 32768) {
         text += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));

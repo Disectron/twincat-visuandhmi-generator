@@ -1,0 +1,115 @@
+# Adversarial review 2026-12-06 — index
+
+- `verdict.md`  the result: fix list in order, capability gaps, open checks
+- `facts.md`    what the moderator re-ran, with status per claim
+- `problem.md`, `r2-instructions.md`  briefs given to the reviewers
+- `r1/seatA.md` … `seatE.md`  round-1 reports (own words)
+- `r2/seatX.md`, `seatY.md`   round-2 cross-attack reports (own words)
+
+## Decisions (gate answered by Ryan on 2026-12-06; the gate is closed)
+
+| # | Question | Answer |
+|---|---|---|
+| D1 | What to fix now | All three batches, as one release |
+| D2 | Where backups go | A per-run folder in the data folder (`<data>/backups/<project>/<UTC stamp>/`), with a restore command; no `.bak` beside project files |
+| D3 | Write limits without an allow-list | Each call may write only inside the HMI project folder (or framework project folder) it names; reading stays unrestricted |
+| D4 | Capabilities after the fixes | All four, in batches: project-context tool, preview wireframe, editing existing pages, operator-HMI patterns |
+
+## Locked without asking (technical, one right answer; object if you disagree)
+
+| # | Item |
+|---|---|
+| L1 | `project_root`: a project file directly in it wins; exactly one below is used and named in the plan; several below are refused |
+| L2 | Project-file entries are MSBuild-escaped and XML-escaped on write, decoded on read |
+| L3 | New checks that had 0 false hits on 2,533 real pages are ERRORs (required trigger keys, objects with no known key); the reference pass and the older Condition shape are WARNs |
+| L4 | The whole-value binding rule applies to attributes and typed values, not inside trigger JSON |
+| L5 | Framework events come from the framework's own Description.json |
+| L6 | Work goes to one branch, pushed batch by batch so CI checks each batch; merged once at the end = one release (0.5.0) |
+
+## Progress on branch `fix/review-2026-12-06`
+
+| Batch | State | What |
+|---|---|---|
+| 1 | pushed (`b49306f`), green on GitHub (Windows, Python 3.11) | one project per plan, project-file escaping, write confinement, run-folder backups, single rollback |
+| 2 | pushed (`7e91bb5`), green on GitHub (Windows, Python 3.11) | whole-value bindings, object key rule, integer ranges, required trigger keys, one-version ingest with `add`, `te2000_schema_ingest`, real framework events, REF and host PARAM warnings, comment-safe generated text, member collisions of a control, launcher passes arguments on |
+| 3 | built; delivered as a zip for the push from the PC | design-check precision, output budget, annotations, pattern save, theme check, TF1800 `--save` guards, Scene3d, fixtures with real shapes; version 0.5.0 |
+
+### Batch 2: measured before release (2,533 Designer-written pages, real 14.4.64 / 14.3.500 schema)
+
+| Measure | Before | After |
+|---|---|---|
+| page -> spec -> page | 1,997 identical / 498 blocked / 32 rejected / 6 differs | the same |
+| lint of Beckhoff's sample pages | 0 findings | 0 findings |
+| the 14 packaged patterns, with and without an id prefix | all plan | all plan |
+| both example bundles (`examples/*.bundle.json`) | plan, no warning | plan, no warning |
+
+Two rules were relaxed because Designer-written pages broke them: parameter names with a leading underscore
+(`data-tchmi-_reload`) and the empty function expression `%f%%/f%`.
+
+Deviations from the locked items:
+- L3: the older Condition shape (`expressions` with `true` / `false`) is accepted without a warning. The
+  trigger check returns errors only, and 518 Designer-written actions use that shape.
+- Found while writing the tests and fixed in the same batch: a damaged `te2000.schema.json` stopped the ingest
+  that would have replaced it; `te2000_schema_ingest` did not go through the folder check when
+  `TWINCAT_VISU_ROOTS` is set; the host PARAM warning showed the file name in lower case; the ingest note
+  blamed a missing framework package when the package was there and listed no events.
+
+Tests for batch 2 were collected here (1,842) and NOT run: the rule stays that test runs happen on GitHub
+Actions (Windows) and on Ryan's PC. Their expected values come from calling the functions by hand.
+
+### Batch 3: measured before release (2,467 public pages and Beckhoff's 66 sample pages)
+
+| Measure | Before | After |
+|---|---|---|
+| TOUCH lines, profile balanced, public pages | 3,191 | 783 (3,062 controls below the minimum; 675 operable controls are hidden or disabled by a fixed value and no longer counted) |
+| TOUCH lines, profile balanced, Beckhoff samples | 22 | 18 |
+| CONTRAST warnings, profile balanced, public pages | 499 | 479 (26 gone: measured against the wrong layer, or now unknown; 6 new: text on a card that lies under it) |
+| OVERLAP warnings | 20 | 20 (counting a bound visibility as visible adds none) |
+| page -> spec -> page, lint, the 14 packaged patterns, both example bundles | as after batch 2 | the same |
+| largest answer: `tf1800_scan_files` on the public files, default arguments, JSON | 1,501,270 characters | 25,939 |
+| house patterns against the real 14.4.64 schema (design check, plan) | no finding | no finding |
+
+Decisions taken while building (object if you disagree):
+- TOUCH keeps its thresholds. The lines came from Designer default sizes (a 26 px high checkbox), which are
+  too small for a finger by the house rule; lowering the threshold below them would switch the rule off.
+  What changed is the number of lines, not what counts as too small.
+- An answer that is built from (a spec, a bundle) is refused above the budget, not shortened: 168 of the
+  2,467 public pages give a spec above it, and half a spec builds a different page.
+- Item 19 (launcher `site.addsitedir`) is not done: it waits for the first plugin start on the Windows PC.
+- C-F13: the header of `tf1800/members.py` no longer says that every type-node name hashes to its id.
+- Y-F4 also covered the user member map: an entry without an integer id or a known evidence level is left out
+  instead of stopping every TF1800 tool.
+
+Tests: 1,925 Python tests collected and 497 JavaScript tests listed here, NOT run. Expected values come from
+calling the functions by hand.
+
+### First run of batch 3 on GitHub: failed (2026-12-06)
+
+The job log could not be read from here. Two expectations were found wrong by reading the tests against the
+batch 3 code, and corrected:
+- `test_design.py::test_touch_a_shape_with_a_press_trigger_is_operable` expected two TOUCH lines for two
+  rectangles of the same size; batch 3 gives one line per type and size.
+- `test_scene3d_static.py::test_renderer_adapters_offer_the_same_calls` listed the renderer calls without the
+  new `dropModel`.
+
+### No skipped tests (Ryan, 2026-12-06)
+
+- `tests/conftest.py` reports every skipped test as failed.
+- The 83 real-package tests run on GitHub: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and
+  Controls 14.4.64 from nuget.org (pinned versions and content) and the workflow points
+  TWINCAT_VISU_PACKAGES at them. Every value these tests assert was measured here first with the same two
+  packages: all hold.
+- The workflow fails when its result file holds a skipped test (second guard).
+- `run-tests.ps1` fetches the same packages when no `-Packages` folder is given, fails when Node.js is missing
+  instead of skipping the 3D control tests, and returns 1 for any failure.
+
+### Second run: failed in step 3 (2026-12-06)
+
+The job stopped after about 10 seconds, in the package download. The PowerShell fetcher compared the SHA-512 of
+the whole .nupkg with the reference copy. That copy carries only Beckhoff's author signature; nuget.org adds its
+own repository signature to every package, so its file differs although the content is the same. Replaced by
+`tools/fetch_test_packages.py`: it hashes every entry of the package except the signature file (those entries
+are covered by Beckhoff's signature and cannot change). Checked here: a copy with another signature and another
+compression gives the same digest, one changed Description.json does not, and the unpacked folder gives the same
+values for every real-package test as the reference folder.
+

@@ -85,7 +85,7 @@ def test_scalars_become_attribute_text(db, key, value, attr, text):
     ("border-radius", {"topLeft": 8, "topLeftUnit": "px"}),
     ("box-shadow", [{"color": {"color": "rgba(0, 0, 0, 0.4)"}, "offsetX": 0, "offsetY": 6, "blur": 18, "inset": False}]),
     ("class-names", ["card", "elevated"]),
-    ("trigger", [{"event": "alm_btn.onPressed", "actions": [{"objectType": "WriteToSymbol"}]}]),
+    ("trigger", [{"event": "alm_btn.onPressed", "actions": [{"objectType": "WriteToSymbol", "symbolExpression": "%s%PLC1.MAIN.bAck%/s%", "value": True}]}]),
 ])
 def test_objects_and_lists_become_script_blocks(db, key, value):
     c = child(built(db, btn(**{key: value})), "alm_btn")

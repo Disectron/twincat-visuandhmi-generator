@@ -9,10 +9,19 @@
 //
 // Version history
 //   1.0  2026-12-05  First version.
+//   1.1  2026-12-06  Adversarial review 2026-12-06 (Y-F1, Y-F2):
+//                    - cancelPointers(): the control calls it when it leaves the page. A finger that was down at
+//                      that moment never sends "up"; 1.0 kept that pointer for good, so no part could be pressed
+//                      any more and one finger zoomed instead of turning.
+//                    - requestRender(): a picture is needed although nothing in the scene changed (the browser
+//                      gave the WebGL context back).
+//                    - onSlow: raised once when drawing cannot keep up at the lowest resolution and the
+//                      scheduler starts to draw less often.
+//                    - the STL models of a scene share a triangle budget (LIMITS.triangles).
 
 import { changes, evaluate } from './motion.js';
 import { Orbit } from './orbit.js';
-import { buildOrder, channelsOf, normaliseScene } from './scene.js';
+import { LIMITS, buildOrder, channelsOf, normaliseScene } from './scene.js';
 import { Scheduler } from './scheduler.js';
 
 const TAP_MOVE_LIMIT = 6;        // pixels a pointer may move and still count as a press
@@ -20,7 +29,7 @@ const TAP_MOVE_LIMIT = 6;        // pixels a pointer may move and still count as
 export class Controller {
     /**
      * @param {object} renderer  see adapter/nullRenderer.js
-     * @param {{ onLoaded?: Function, onError?: Function, onPartPressed?: Function }} callbacks
+     * @param {{ onLoaded?: Function, onError?: Function, onPartPressed?: Function, onSlow?: Function }} callbacks
      * @param {{ maxFps?: number }} options
      */
     constructor(renderer, callbacks, options) {
@@ -38,12 +47,15 @@ export class Controller {
         this.pinchDistance = 0;
         this.generation = 0;            // counts setScene calls; late model loads of an old scene are dropped
         this.pendingModels = 0;
+        this.triangles = 0;             // triangles of the STL models loaded for the current scene
     }
 
     /** Replace the scene. Returns the list of errors (empty = accepted). */
     setScene(raw) {
         this.generation++;
         const generation = this.generation;
+        this.triangles = 0;
+        this.scheduler.resetOverload();
         if (raw === null || raw === undefined) {
             this.scene = null;
             this.states = null;
@@ -74,7 +86,7 @@ export class Controller {
             if (part.shape === 'stl') {
                 this.pendingModels++;
                 Promise.resolve(this.renderer.loadModel(part.name, part.url)).then(
-                    () => this._modelDone(generation, null),
+                    (info) => this._modelDone(generation, null, part.name, info),
                     (err) => this._modelDone(generation, 'part "' + part.name + '": ' + (err && err.message ? err.message : String(err))));
             }
         }
@@ -88,11 +100,22 @@ export class Controller {
         return [];
     }
 
-    _modelDone(generation, error) {
+    _modelDone(generation, error, name, info) {
         if (generation !== this.generation) {
             return;                       // the scene was replaced while the model was loading
         }
         this.pendingModels--;
+        const count = info && Number.isFinite(info.triangles) ? info.triangles : 0;
+        if (error === null && this.triangles + count > LIMITS.triangles) {
+            // the budget of all models together: this one is taken out again, the others stay
+            if (typeof this.renderer.dropModel === 'function') {
+                this.renderer.dropModel(name);
+            }
+            error = 'part "' + name + '": its model has ' + count + ' triangles and would bring the scene to '
+                + (this.triangles + count) + '; the limit for all models of a scene together is ' + LIMITS.triangles;
+        } else {
+            this.triangles += count;
+        }
         if (error !== null) {
             this.errors.push(error);
             this._emit('onError', { errors: [error] });
@@ -216,6 +239,17 @@ export class Controller {
         this.pinchDistance = 0;
     }
 
+    /** Forget every pointer that is down: the view left the page, their "up" will never arrive. */
+    cancelPointers() {
+        this.pointers.clear();
+        this.pinchDistance = 0;
+    }
+
+    /** A picture is needed although nothing in the scene changed. */
+    requestRender() {
+        this.scheduler.request();
+    }
+
     /** Mouse wheel: positive delta moves away. */
     wheel(deltaY) {
         if (!this.interactive || this.scene === null || !Number.isFinite(deltaY) || deltaY === 0) {
@@ -245,6 +279,9 @@ export class Controller {
         const quality = this.scheduler.rendered(now, read() - start);
         if (quality !== null && this.size.width > 0) {
             this.renderer.resize(this.size.width, this.size.height, this.size.pixelRatio * quality);
+        }
+        if (this.scheduler.takeOverload()) {
+            this._emit('onSlow', { pictureMs: Math.round(this.scheduler.averageMs()), intervalMs: Math.round(this.scheduler.interval()) });
         }
         return true;
     }

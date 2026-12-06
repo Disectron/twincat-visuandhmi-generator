@@ -13,11 +13,20 @@ Version history
                    order given (<IncludeAs>JavascriptModule</IncludeAs> for code-behind modules, as in
                    Beckhoff's 1.14 samples). find_framework_projects(): .hmiextproj files of framework
                    (package) projects, where framework controls are listed.
+  2.4  2026-12-06  Review findings A-F1, B-F3, X-N3, A-F5, A-F4, B-F2:
+                   - Include / DependentUpon values are written the way the Designer writes them: MSBuild
+                     escaping (%28 for '(' ...) and then XML escaping (&amp;); registered_files() decodes both,
+                     so "Pages %28old%29" and "Recipe &amp; Batch" are recognised and not listed twice.
+                   - Entries inside XML comments are neither counted as listed nor used as the place to insert.
+                   - The new text is parsed as XML before it is returned; a result that does not parse is
+                     refused (when the text parsed before).
+                   - choose_project_file(): the one rule for which project a folder means.
 """
 
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Optional
@@ -94,7 +103,63 @@ def registered_files(hmiproj_text: str) -> set[str]:
 
     A page that exists on disk but is not listed here does not appear in the TE2000 project until it is
     added (Solution Explorer > Add > Existing Item)."""
-    return {m.group(1).replace("\\", "/").lower() for m in re.finditer(r'<Content\s+Include="([^"]+)"', hmiproj_text)}
+    text = _blank_comments(hmiproj_text)
+    return {item_unescape(m.group(1)).replace("\\", "/").lower() for m in re.finditer(r'<Content\s+Include="([^"]+)"', text)}
+
+
+# MSBuild escapes these characters in item specs as %XX (Microsoft.Build.Shared.EscapingUtilities); the Designer
+# writes e.g. "Numpad %28plusminus%29.keyboard.json" (16 of 194 public project files contain such entries).
+_MSBUILD_SPECIAL = "%*?@$();'"
+
+
+def item_escape(path: str) -> str:
+    """A path as it is written into Include="...": MSBuild-escaped, then XML-escaped."""
+    out = "".join(f"%{ord(ch):02X}" if ch in _MSBUILD_SPECIAL else ch for ch in path)
+    return out.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def item_unescape(value: str) -> str:
+    """The path an Include="..." value means: XML-unescaped, then percent-decoded."""
+    import html
+    v = html.unescape(value)
+    return re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), v)
+
+
+def _blank_comments(text: str) -> str:
+    """The text with every <!-- ... --> replaced by spaces of the same length (offsets stay valid)."""
+    return re.sub(r"<!--.*?-->", lambda m: re.sub(r"[^\r\n]", " ", m.group(0)), text, flags=re.S)
+
+
+def _parses(text: str) -> bool:
+    try:
+        ET.fromstring(text.lstrip("\ufeff").encode("utf-8"))
+        return True
+    except ET.ParseError:
+        return False
+
+
+def choose_project_file(root: Path, candidates: list[Path]) -> tuple[Optional[Path], Optional[str]]:
+    """Which project file a folder means. Returns (project file or None, note or None).
+
+      a project file directly in `root`       -> that one (deeper ones are ignored, with a note)
+      none in root, exactly one below it      -> that one; the note names its folder (the HMI project folder)
+      none in root, several below it          -> ValueError listing them: the caller must name one project
+      none at all                             -> (None, None)
+    Two project files in the same folder are refused as well: nothing says which is meant."""
+    root = root.resolve()
+    direct = [p for p in candidates if p.parent.resolve() == root]
+    if len(direct) > 1:
+        raise ValueError(f"'{root}' holds {len(direct)} project files ({', '.join(p.name for p in direct)}); "
+                         "keep one, or name the project another way")
+    if direct:
+        deeper = len(candidates) - 1
+        return direct[0], (f"{deeper} more project file(s) below this folder are ignored" if deeper else None)
+    if len(candidates) == 1:
+        return candidates[0], f"project folder: {candidates[0].parent.relative_to(root).as_posix()} (the folder given holds no project file itself)"
+    if len(candidates) > 1:
+        raise ValueError(f"'{root}' holds {len(candidates)} projects: " + ", ".join(p.relative_to(root).as_posix() for p in candidates[:8])
+                         + (" ..." if len(candidates) > 8 else "") + ". Give the folder of ONE project as project_root.")
+    return None, None
 
 
 def scan_project(root: Path) -> dict[str, Any]:
@@ -191,6 +256,7 @@ def add_content_entries(text: str, entries: list[tuple]) -> tuple[str, list[str]
     Entries already listed (compared without case) are left alone. Raises ValueError when the text has no
     <Content> entry and no </ItemGroup> to anchor on: the file is then not changed by guesswork."""
     listed = registered_files(text)
+    parsed_before = _parses(text)
     nl = "\r\n" if "\r\n" in text else "\n"
     todo = [(e[0].replace("/", "\\"), e[1].replace("/", "\\") if e[1] else None, dict(e[2]) if len(e) > 2 and e[2] else {})
             for e in entries if e[0].replace("\\", "/").lower() not in listed]
@@ -198,25 +264,29 @@ def add_content_entries(text: str, entries: list[tuple]) -> tuple[str, list[str]
     todo = [e for e in todo if not (e[0].lower() in seen or seen.add(e[0].lower()))]
     if not todo:
         return text, []
-    blocks = list(_CONTENT_BLOCK.finditer(text))
+    visible = _blank_comments(text)             # same offsets; entries inside comments are not real entries
+    blocks = list(_CONTENT_BLOCK.finditer(visible))
     if blocks:
         last = blocks[-1]
         indent, pos = last.group(1), last.end()
         lead = nl
     else:
-        m = re.search(r"([ \t]*)</ItemGroup>", text)
+        m = re.search(r"([ \t]*)</ItemGroup>", visible)
         if not m:
             raise ValueError("the project file has no <Content> entry and no <ItemGroup>; add the files in the Solution Explorer instead")
         indent, pos, lead = m.group(1) + "  ", m.start(), ""
     step = "  "
     out = []
     for inc, dep, extra in todo:
-        lines = [f'{indent}<Content Include="{inc}">', f"{indent}{step}<SubType>Content</SubType>"]
-        lines += [f"{indent}{step}<{tag}>{val}</{tag}>" for tag, val in extra.items()]
+        lines = [f'{indent}<Content Include="{item_escape(inc)}">', f"{indent}{step}<SubType>Content</SubType>"]
+        lines += [f"{indent}{step}<{tag}>{item_escape(str(val))}</{tag}>" for tag, val in extra.items()]
         if dep:
-            lines.append(f"{indent}{step}<DependentUpon>{dep}</DependentUpon>")
+            lines.append(f"{indent}{step}<DependentUpon>{item_escape(dep)}</DependentUpon>")
         lines.append(f"{indent}</Content>")
         out.append(nl.join(lines))
     block = nl.join(out)
     new = text[:pos] + lead + block + (nl if not blocks else "") + text[pos:]
+    if parsed_before and not _parses(new):
+        raise ValueError("the project file would no longer be well-formed XML after adding the entries; nothing was changed. "
+                         "Add the files in the Solution Explorer instead and report this")
     return new, [a for a, _, _ in todo]

@@ -1,6 +1,7 @@
 // Unit tests: core/controller.js with the NullRenderer (no browser, no 3D library)
 import { NullRenderer } from '../Scene3d/adapter/nullRenderer.js';
 import { Controller } from '../Scene3d/core/controller.js';
+import { LIMITS } from '../Scene3d/core/scene.js';
 import { describe, expect, it } from './harness.js';
 
 const SCENE = {
@@ -14,7 +15,8 @@ function make(options) {
     const renderer = new NullRenderer();
     const events = [];
     const controller = new Controller(renderer, {
-        onLoaded: (d) => events.push(['loaded', d]), onError: (d) => events.push(['error', d]), onPartPressed: (d) => events.push(['pressed', d])
+        onLoaded: (d) => events.push(['loaded', d]), onError: (d) => events.push(['error', d]), onPartPressed: (d) => events.push(['pressed', d]),
+        onSlow: (d) => events.push(['slow', d])
     }, options);
     return { renderer, events, controller };
 }
@@ -456,5 +458,159 @@ describe('controller: dispose', () => {
         controller.dispose();
         await tick();
         expect(events).toEqual([]);
+    });
+});
+
+// controller.js 1.1 (review 2026-12-06, Y-F1 and Y-F2)
+describe('controller: leaving the page in mid-touch', () => {
+    const ready = () => {
+        const m = make();
+        m.controller.setScene(SCENE);
+        m.controller.resize(400, 400, 1);
+        m.renderer.pickResult = 'base';
+        m.events.length = 0;
+        return m;
+    };
+    const tap = (controller, id) => { controller.pointerDown(id, 50, 50); controller.pointerUp(id, 50, 50); };
+    it('a tap presses a part', () => {
+        const { events, controller } = ready();
+        tap(controller, 1);
+        expect(events).toEqual([['pressed', { part: 'base' }]]);
+    });
+    it('without cancelPointers a finger that never came up blocks every later tap (what 1.0 did)', () => {
+        const { events, controller } = ready();
+        controller.pointerDown(1, 50, 50);          // down, then the page is switched: no "up" arrives
+        tap(controller, 2);
+        expect(events).toEqual([]);
+        expect(controller.pointers.size).toBe(1);
+    });
+    it('cancelPointers forgets the finger, and taps work again', () => {
+        const { events, controller } = ready();
+        controller.pointerDown(1, 50, 50);
+        controller.cancelPointers();
+        expect(controller.pointers.size).toBe(0);
+        tap(controller, 2);
+        expect(events).toEqual([['pressed', { part: 'base' }]]);
+    });
+    it('after cancelPointers one finger turns the camera again instead of zooming', () => {
+        const { renderer, controller } = ready();
+        controller.pointerDown(1, 50, 50);
+        controller.cancelPointers();
+        renderer.calls.length = 0;
+        controller.pointerDown(2, 100, 100);
+        controller.pointerMove(2, 150, 100);
+        const cam = renderer.of('setCamera').pop().args[0];
+        expect(Math.hypot(cam[0], cam[1], cam[2])).toBeCloseTo(500, 1e-6);      // turned: the distance did not change
+        expect(cam[0]).toBeLessThan(0);
+    });
+    it('cancelPointers ends a pinch', () => {
+        const { controller } = ready();
+        controller.pointerDown(1, 100, 100);
+        controller.pointerDown(2, 200, 100);
+        expect(controller.pinchDistance).toBe(100);
+        controller.cancelPointers();
+        expect(controller.pinchDistance).toBe(0);
+    });
+});
+
+describe('controller: a picture without a change', () => {
+    it('requestRender draws the scene again (the WebGL context came back)', () => {
+        const { renderer, controller } = make();
+        controller.setScene(SCENE);
+        controller.frame(0);
+        expect(controller.frame(1000)).toBe(false);
+        controller.requestRender();
+        expect(controller.frame(2000)).toBe(true);
+        expect(renderer.renders).toBe(2);
+    });
+});
+
+describe('controller: drawing cannot keep up', () => {
+    /** Draw `count` pictures that each take `ms` milliseconds, with values changing before every one. */
+    const drive = (controller, ms, count) => {
+        let now = 0, drawn = 0;
+        for (let guard = 0; drawn < count && guard < 100000; guard++) {
+            controller.setValues({ fLift: guard % 100 });
+            let clock = now;
+            if (controller.frame(now, () => { const t = clock; clock += ms; return t; })) { drawn++; }
+            now += 10;
+        }
+        return now;
+    };
+    it('raises onSlow once, with the time a picture takes and the new gap', () => {
+        const { events, controller } = make({ maxFps: 30 });
+        controller.setScene(SCENE);
+        controller.resize(400, 400, 1);
+        events.length = 0;
+        drive(controller, 300, 120);
+        const slow = events.filter((e) => e[0] === 'slow');
+        expect(slow).toHaveLength(1);
+        expect(slow[0][1]).toEqual({ pictureMs: 300, intervalMs: 600 });
+    });
+    it('does not raise onSlow for a scene that draws fast', () => {
+        const { events, controller } = make({ maxFps: 30 });
+        controller.setScene(SCENE);
+        controller.resize(400, 400, 1);
+        drive(controller, 2, 200);
+        expect(events.filter((e) => e[0] === 'slow')).toEqual([]);
+    });
+    it('a new scene may report again', () => {
+        const { events, controller } = make({ maxFps: 30 });
+        controller.setScene(SCENE);
+        controller.resize(400, 400, 1);
+        drive(controller, 300, 120);
+        controller.setScene(SCENE);
+        expect(controller.scheduler.backoff).toBe(0);
+        expect(controller.scheduler.takeOverload()).toBe(false);
+    });
+});
+
+describe('controller: triangle budget of a scene', () => {
+    const three = { parts: [{ name: 'a', shape: 'stl', url: 'a.stl' }, { name: 'b', shape: 'stl', url: 'b.stl' }, { name: 'c', shape: 'stl', url: 'c.stl' }] };
+    it('counts the triangles of the models it loaded', async () => {
+        const { renderer, events, controller } = make();
+        renderer.modelTriangles = { a: 1000, b: 2000 };
+        controller.setScene(three);
+        await tick();
+        expect(controller.triangles).toBe(3000);                // c reports no count: counted as 0
+        expect(events.map((e) => e[0])).toEqual(['loaded']);
+    });
+    it('takes out the model that goes over the budget and names it', async () => {
+        const { renderer, events, controller } = make();
+        renderer.modelTriangles = { a: LIMITS.triangles - 10, b: 11, c: 5 };
+        controller.setScene(three);
+        await tick();
+        expect(renderer.of('dropModel').map((c) => c.args[0])).toEqual(['b']);
+        expect(controller.triangles).toBe(LIMITS.triangles - 5);
+        const errors = events.filter((e) => e[0] === 'error');
+        expect(errors).toHaveLength(1);
+        expect(errors[0][1].errors).toHaveMessage('part "b": its model has 11 triangles');
+        expect(errors[0][1].errors).toHaveMessage('the limit for all models of a scene together is ' + LIMITS.triangles);
+        expect(events[events.length - 1][0]).toBe('loaded');
+    });
+    it('a model exactly at the budget is accepted', async () => {
+        const { renderer, events, controller } = make();
+        renderer.modelTriangles = { a: LIMITS.triangles };
+        controller.setScene({ parts: [{ name: 'a', shape: 'stl', url: 'a.stl' }] });
+        await tick();
+        expect(renderer.of('dropModel')).toHaveLength(0);
+        expect(events.map((e) => e[0])).toEqual(['loaded']);
+    });
+    it('starts counting again with a new scene', async () => {
+        const { renderer, controller } = make();
+        renderer.modelTriangles = { a: 500 };
+        controller.setScene({ parts: [{ name: 'a', shape: 'stl', url: 'a.stl' }] });
+        await tick();
+        controller.setScene({ parts: [{ name: 'a', shape: 'stl', url: 'a.stl' }] });
+        await tick();
+        expect(controller.triangles).toBe(500);
+    });
+    it('works with a renderer that has no dropModel', async () => {
+        const { renderer, events, controller } = make();
+        renderer.dropModel = undefined;
+        renderer.modelTriangles = { a: LIMITS.triangles + 1 };
+        controller.setScene({ parts: [{ name: 'a', shape: 'stl', url: 'a.stl' }] });
+        await tick();
+        expect(events[0][0]).toBe('error');
     });
 });

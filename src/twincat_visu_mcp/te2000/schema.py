@@ -13,6 +13,17 @@ and is this literal / JSON value valid for that type.
 Version history
   1.0  2026-12-05  First version: ingest, inheritance, type resolution, binding-aware validation.
   1.1  2026-12-05  compare_with_project(): ingested package versions against a project's packages.config.
+  1.2  2026-12-06  Adversarial review 2026-12-06, batch 2:
+                   - A binding counts only when it is the WHOLE value and uses a marker TE2000 knows (C-F1).
+                     Before, any %x%...%/x% anywhere in a value switched every check off for it. Not applied
+                     inside trigger JSON, where Beckhoff embeds expressions in larger ones.
+                   - An object that shares no key with its type is an error (D-F6); integer IEC types are
+                     integers with their ranges (C-F10); UINT32 and the 64-bit names added (D-F15).
+                   - check_trigger_list(): required keys per action type (C-F3, E-F1). Measured on 2,533
+                     Designer-written pages before it was made an error: 0 violations.
+                   - ingest(): ONE version per package, controls and value types from the same folder; the
+                     framework's own events are stored; add=True keeps what is already ingested (X-N2, Y-F5,
+                     D-F2). Before, controls came from the newest version and types from the first folder.
 """
 
 from __future__ import annotations
@@ -32,15 +43,46 @@ GENERAL_PREFIX = "tchmi:general#/definitions/"
 
 # %x%expression%/x% - symbol / control / localisation / function / internal / partial-parameter ... expressions
 BINDING = re.compile(r"%([a-zA-Z]+)%.*?%/\1%", re.S)
+# The markers of Beckhoff's own expression pattern (Trigger / Function schema): ^%(s|i|l|pp|tp|f|ctrl|ctx|tr|t)%.+%\/\1%$
+# In 2,533 Designer-written pages only s, ctrl, tr, f, pp, ctx, l and i occur.
+MARKERS = ("s", "i", "l", "pp", "tp", "f", "ctrl", "ctx", "tr", "t")
+# ".*", not Beckhoff's ".+": the Designer itself writes the empty function expression %f%%/f% (5 pages of one
+# public project); refusing it would reject Designer-written files.
+BINDING_FULL = re.compile(r"^\s*%(" + "|".join(MARKERS) + r")%.*%/\1%\s*$", re.S)
+
+
+def is_binding(value: Any) -> bool:
+    """True when the whole value is one expression with a known marker. Only then does TE2000 resolve it; a
+    value like 'Hidden %s%x%/s%' or '%S%x%/S%' is an ordinary (and usually wrong) literal."""
+    return isinstance(value, str) and bool(BINDING_FULL.match(value))
+
+
+def binding_note(value: Any) -> Optional[str]:
+    """None when the text holds no expression or is one whole expression; otherwise what is wrong with it."""
+    if not isinstance(value, str) or is_binding(value):
+        return None
+    m = BINDING.search(value)
+    if not m:
+        return None
+    if m.group(1) not in MARKERS:
+        return f"'%{m.group(1)}%' is not an expression marker TE2000 knows (known: {', '.join(MARKERS)})"
+    return "the expression is only part of the value; TE2000 resolves an expression only when it is the whole value"
 
 # tchmi:general types are built into the framework and not shipped as a schema file.
-_NUMERIC = ("Number", "SINT", "INT", "DINT", "LINT", "USINT", "UINT", "UDINT", "ULINT", "BYTE", "WORD", "DWORD",
-            "LWORD", "REAL", "LREAL", "Integer")
+_NUMERIC = ("Number", "REAL", "LREAL")
+_INTEGER: dict[str, tuple[Optional[int], Optional[int]]] = {
+    "SINT": (-2**7, 2**7 - 1), "INT": (-2**15, 2**15 - 1), "DINT": (-2**31, 2**31 - 1), "LINT": (-2**63, 2**63 - 1),
+    "USINT": (0, 2**8 - 1), "UINT": (0, 2**16 - 1), "UDINT": (0, 2**32 - 1), "ULINT": (0, 2**64 - 1),
+    "BYTE": (0, 2**8 - 1), "WORD": (0, 2**16 - 1), "DWORD": (0, 2**32 - 1), "LWORD": (0, 2**64 - 1),
+    "UINT32": (0, 2**32 - 1), "BigInt64": (-2**63, 2**63 - 1), "UnsignedBigInt64": (0, 2**64 - 1), "Integer": (None, None),
+}
 _STRINGY = ("String", "WSTRING", "DateTime", "TimeSpan", "Date", "Time", "TOD", "DT", "LTIME", "TIME", "DATE",
             "DATE_AND_TIME", "TIME_OF_DAY")
 GENERAL_TYPES: dict[str, dict[str, Any]] = {
     "Boolean": {"type": "boolean"}, "BOOL": {"type": "boolean"},
     **{n: {"type": "number"} for n in _NUMERIC},
+    **{n: {"type": "integer", **({"minimum": lo} if lo is not None else {}), **({"maximum": hi} if hi is not None else {})}
+       for n, (lo, hi) in _INTEGER.items()},
     **{n: {"type": "string"} for n in _STRINGY},
     "Object": {"type": "object"}, "Array": {"type": "array"}, "Null": {"type": "null"}, "Any": {},
 }
@@ -61,30 +103,52 @@ def _is_control_description(d: Any) -> bool:
         "ControlDescription" in str(d.get("$schema", "")) or "base" in d)
 
 
-def ingest(folders: Iterable[Path]) -> dict[str, Any]:
+def ingest(folders: Iterable[Path], add: bool = False) -> dict[str, Any]:
     """Read every control Description.json and Types.Schema.json under the given folders.
+
+    One version per package: when a folder holds Controls 14.4.64 and 14.9.11, the newest is read as a whole
+    (controls AND value types from the same folder) and the other is listed in "skipped_versions".
+    add=True keeps what is already ingested and replaces only the packages found now (use it to add an own
+    control or the BaseTemplate package to an existing schema). Without it the index is replaced.
 
     Returns the index (also written to the data dir). Raises ValueError if nothing usable is found.
     """
-    controls: dict[str, dict[str, Any]] = {}
-    types: dict[str, Any] = {}
-    packages: dict[str, dict[str, Any]] = {}
-    skipped: list[str] = []
+    found: dict[str, dict[str, list[Path]]] = {}
     for folder in folders:
         folder = Path(folder).expanduser().resolve()
         if not folder.is_dir():
             raise ValueError(f"'{folder}' is not a folder.")
-        for p in sorted(folder.rglob("Description.json")):
+        for kind, pattern in (("desc", "Description.json"), ("types", "Types.Schema.json")):
+            for p in sorted(folder.rglob(pattern)):
+                found.setdefault(_package_name(p), {"desc": [], "types": []})[kind].append(p)
+    # the newest version of each package, whole
+    by_base: dict[str, list[str]] = {}
+    for pkg in found:
+        by_base.setdefault(_package_base(pkg).lower(), []).append(pkg)
+    chosen = sorted(max(names, key=lambda n: (_vkey(_package_version(n)), n)) for names in by_base.values())
+    skipped_versions = sorted(n for names in by_base.values() for n in names if n not in chosen)
+
+    controls: dict[str, dict[str, Any]] = {}
+    types: dict[str, Any] = {}
+    packages: dict[str, dict[str, Any]] = {}
+    skipped: list[str] = []
+    framework_events: list[str] = []
+    for pkg in chosen:
+        for p in found[pkg]["desc"]:
             try:
                 d = _load(p)
             except (OSError, ValueError) as e:
                 skipped.append(f"{p}: {e}")
                 continue
+            if isinstance(d, dict) and "FrameworkDescription" in str(d.get("$schema", "")):
+                # the framework's own file: the events a code-behind module may register (onInitialized ...)
+                framework_events = sorted({str(e.get("name", "")).lstrip(".") for e in d.get("events", [])
+                                           if isinstance(e, dict) and e.get("name")} | set(framework_events))
+                continue
             if not _is_control_description(d):
                 continue
             full = f"{d.get('namespace', '')}.{d['name']}".strip(".")
             ver = (d.get("version") or {}).get("full", "")
-            pkg = _package_name(p)
             packages.setdefault(pkg, {"name": pkg, "controls": 0, "versions": set()})
             packages[pkg]["controls"] += 1
             packages[pkg]["versions"].add(ver)
@@ -106,7 +170,7 @@ def ingest(folders: Iterable[Path]) -> dict[str, Any]:
                                "params": [{"name": a.get("name"), "type": a.get("type")} for a in f.get("params", f.get("arguments", [])) or []]}
                               for f in d.get("functions", [])],
             }
-        for p in sorted(folder.rglob("Types.Schema.json")):
+        for p in found[pkg]["types"]:
             try:
                 d = _load(p)
             except (OSError, ValueError) as e:
@@ -119,19 +183,54 @@ def ingest(folders: Iterable[Path]) -> dict[str, Any]:
                          "Beckhoff.TwinCAT.HMI.Framework and Beckhoff.TwinCAT.HMI.Controls package folders.")
     for v in packages.values():
         v["versions"] = sorted(v["versions"])
+    note = None
+    try:
+        old = read_json(index_path(), None)
+    except ValueError:
+        if add:
+            raise         # "add" must keep what is there, and what is there cannot be read: the message names the file
+        old = None        # a damaged index must not stop the ingest that replaces it
+        note = f"the index that was there ({index_path().name}) could not be read and was replaced"
+    if add and isinstance(old, dict) and old.get("controls"):
+        new_bases = {_package_base(n).lower() for n in packages}
+        kept_packages = [q for q in old.get("packages", []) if _package_base(q.get("name", "")).lower() not in new_bases]
+        kept_names = {q["name"] for q in kept_packages}
+        controls = {**{k: v for k, v in old["controls"].items() if v.get("package") in kept_names}, **controls}
+        types = {**old.get("types", {}), **types}
+        packages = {**{q["name"]: q for q in kept_packages}, **packages}
+        framework_events = framework_events or list(old.get("framework_events", []))
+    elif isinstance(old, dict) and old.get("packages"):
+        lost = sorted({_package_base(q.get("name", "")) for q in old["packages"]} - {_package_base(n) for n in packages})
+        if lost:
+            note = (f"the index was REPLACED and no longer holds: {', '.join(lost)}. "
+                    "Ingest all package folders in one call, or use add (schema-ingest --add) to keep what was there")
     index = {"index_version": INDEX_VERSION, "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "packages": sorted(packages.values(), key=lambda x: x["name"]), "controls": controls, "types": types,
-             "skipped": skipped}
+             "framework_events": framework_events, "skipped": skipped, "skipped_versions": skipped_versions, "note": note}
     atomic_write_json(index_path(), index)
     return index
 
 
 def _package_name(p: Path) -> str:
-    for part in p.parts:
+    parts = p.parts
+    for i, part in enumerate(parts):
         if part.lower().startswith("beckhoff.twincat.hmi."):
+            # NuGet cache layout: <package id>/<version>/... -> keep the version with the name
+            if i + 1 < len(parts) and re.fullmatch(r"\d+(\.\d+)+", parts[i + 1]) and not re.search(r"\.\d+$", part):
+                return f"{part}.{parts[i + 1]}"
             return part
     # fall back to the folder two levels above the control folder
     return p.parent.parent.name
+
+
+def _package_base(name: str) -> str:
+    """'Beckhoff.TwinCAT.HMI.Controls.14.4.64' -> 'Beckhoff.TwinCAT.HMI.Controls'."""
+    return re.sub(r"\.\d+(\.\d+)*$", "", name)
+
+
+def _package_version(name: str) -> str:
+    m = re.search(r"\.(\d+(?:\.\d+)*)$", name)
+    return m.group(1) if m else ""
 
 
 def _vkey(v: str) -> tuple[int, ...]:
@@ -186,8 +285,10 @@ class SchemaDB:
     def require(cls) -> "SchemaDB":
         db = cls.load()
         if db is None:
-            raise ValueError("No control schema ingested yet. Run once on this PC:  twincat-visu-mcp schema-ingest "
-                             "<folder with the Beckhoff.TwinCAT.HMI.* packages>")
+            raise ValueError(f"No control schema ingested yet (looked for {index_path()}). Call the tool te2000_schema_ingest "
+                             "with the folder that holds the Beckhoff.TwinCAT.HMI.* packages (the 'Packages' folder of the "
+                             "HMI project). From a command line: python -m twincat_visu_mcp schema-ingest <that folder>  (plugin install: "
+                             "python <plugin folder>/plugin/launch.py schema-ingest <that folder>, with TWINCAT_VISU_DATA set to the plugin's data folder)")
         return db
 
     # -- controls
@@ -203,6 +304,11 @@ class SchemaDB:
         if not hits:
             raise ValueError(f"Control type '{name}' is not in the ingested schema.")
         raise ValueError(f"Control type '{name}' is ambiguous: {', '.join(sorted(hits))}. Use the full name.")
+
+    def framework_events(self) -> set[str]:
+        """Events of the framework itself (onInitialized, onLocaleChanged ...), from its Description.json.
+        Empty when the framework package was not ingested or the index is older than schema.py 1.2."""
+        return {str(e) for e in self.index.get("framework_events", []) if e}
 
     def has_control(self, full: str) -> bool:
         return full in self.controls
@@ -289,16 +395,21 @@ class SchemaDB:
         s, known = self.resolve_ref(type_ref)
         return (s or {}), known
 
-    def validate(self, value: Any, schema: dict[str, Any], path: str = "$", depth: int = 0, strict: bool = False) -> list[str]:
+    def validate(self, value: Any, schema: dict[str, Any], path: str = "$", depth: int = 0, strict: bool = False,
+                 _part: bool = False) -> list[str]:
         """Minimal JSON-Schema validation (the subset Beckhoff's type schemas use). Binding expressions
         (%s%...%/s% etc.) are accepted wherever a value is expected.
 
         Default mode is LENIENT, calibrated on Designer-written 1.14 files: the Designer itself writes null
         for unset members, omits "required" members and adds keys the schema does not list. Those three
-        checks therefore only run with strict=True; type and enum mismatches are always reported."""
+        checks therefore only run with strict=True; type and enum mismatches are always reported.
+
+        One key check runs in lenient mode too: an object that shares NO key with a type that lists its keys is
+        an error ({"colour": "red"} for a SolidColor). Not applied to the parts of an allOf (a part may describe
+        other keys than the value uses) nor to types that allow free keys. `_part` is internal."""
         if depth > 40 or not isinstance(schema, dict) or not schema:
             return []
-        if isinstance(value, str) and BINDING.search(value):
+        if is_binding(value):
             return []
         if value is None and not strict and depth > 0:
             return []
@@ -315,7 +426,7 @@ class SchemaDB:
                     best = min(branches, key=len)
                     errs.append(f"{path}: matches none of the {len(branches)} allowed shapes (closest: {best[0]})")
         for s in schema.get("allOf", []) if isinstance(schema.get("allOf"), list) else []:
-            errs += self.validate(value, s, path, depth + 1, strict)
+            errs += self.validate(value, s, path, depth + 1, strict, _part=True)
         t = schema.get("type")
         if t is not None:
             allowed = t if isinstance(t, list) else [t]
@@ -343,6 +454,11 @@ class SchemaDB:
             for req in (schema.get("required", []) if strict and isinstance(schema.get("required"), list) else []):
                 if req not in value:
                     errs.append(f"{path}: missing required key '{req}'")
+            open_keys = isinstance(schema.get("additionalProperties"), dict) or schema.get("additionalProperties") is True \
+                or bool(schema.get("patternProperties"))
+            if props and value and not strict and not _part and not open_keys and not (set(value) & set(props)):
+                errs.append(f"{path}: has none of the keys of this type (it has: {', '.join(sorted(map(str, value))[:6])}; "
+                            f"the type knows: {', '.join(sorted(props)[:8])})")
             for k, v in value.items():
                 if k in props:
                     errs += self.validate(v, props[k], f"{path}.{k}", depth + 1, strict)
@@ -377,7 +493,7 @@ class SchemaDB:
         """Is this HTML attribute string a valid literal for the type? Tries every reading of the string
         (text, number, True/False, JSON) and accepts if one fits."""
         schema, known = self.type_schema(type_ref)
-        if not known or not schema or BINDING.search(literal):
+        if not known or not schema or is_binding(literal):
             return []
         results: list[list[str]] = []
         for cand in literal_candidates(literal):
@@ -385,7 +501,9 @@ class SchemaDB:
             if not e:
                 return []
             results.append(e)
-        return min(results, key=len) if results else []
+        # of equally short error lists take the one of the most specific reading (number before text), so
+        # "-3" for a UDINT says "below the minimum 0", not "expected integer, got string"
+        return min(reversed(results), key=len) if results else []
 
     def kinds(self, type_ref: str, depth: int = 0, _schema: Optional[dict[str, Any]] = None) -> set[str]:
         """JSON kinds a type can take: boolean, number, string, object, array, null, any."""
@@ -442,6 +560,30 @@ class SchemaDB:
                     errs.append(f"{path}[{i}]: action has no objectType")
                 elif known and ot not in known:
                     errs.append(f"{path}[{i}]: unknown action objectType '{ot}' (known: {', '.join(sorted(known))})")
+                # Keys an action cannot work without (every one of 56,633 WriteToSymbol, 662 Function and 76
+                # ControlApiFunction actions in Designer-written pages has them).
+                for key, kind, what in ACTION_REQUIRED.get(ot if isinstance(ot, str) else "", ()):
+                    if key not in a:
+                        errs.append(f"{path}[{i}]: {ot} has no '{key}' ({what}); the action does nothing without it "
+                                    f"(keys given: {', '.join(sorted(k for k in a if k != 'objectType')) or 'none'})")
+                    elif kind is not None and not isinstance(a[key], kind):
+                        errs.append(f"{path}[{i}]: {ot} '{key}' must be {what}")
+                if ot == "Condition":
+                    # 1.14 writes "parts": [{"if": [...], "then": [...]}, {"else": [...]}]; older files write
+                    # "expressions" with "true" / "false" branches (518 in public projects). Both are accepted.
+                    if "parts" in a:
+                        if not isinstance(a["parts"], list):
+                            errs.append(f"{path}[{i}]: Condition 'parts' must be a list")
+                        for j, part in enumerate(a["parts"] if isinstance(a["parts"], list) else []):
+                            if not isinstance(part, dict):
+                                errs.append(f"{path}[{i}].parts[{j}]: a part must be an object")
+                            elif "if" in part and not isinstance(part["if"], list):
+                                errs.append(f"{path}[{i}].parts[{j}]: 'if' must be a list of expressions, as the Designer writes it")
+                    elif "expressions" not in a:
+                        errs.append(f"{path}[{i}]: Condition has no 'parts'")
+                    for key in ("true", "false"):
+                        if isinstance(a.get(key), list):
+                            actions(a[key], f"{path}[{i}].{key}")
                 for part in a.get("parts", []) if isinstance(a.get("parts"), list) else []:
                     if isinstance(part, dict):
                         for key in ("then", "else"):
@@ -502,6 +644,14 @@ class SchemaDB:
 
 
 # ---------------------------------------------------------------------------------------------- helpers
+
+# objectType -> ((key, required Python type or None for "any value", description), ...)
+ACTION_REQUIRED: dict[str, tuple[tuple[str, Any, str], ...]] = {
+    "WriteToSymbol": (("symbolExpression", str, "the symbol to write, e.g. %s%PLC1.MAIN.bStart%/s%"), ("value", None, "the value to write")),
+    "Function": (("fn", str, "the function name"), ("fnParams", list, "a list of parameters")),
+    "ControlApiFunction": (("control", str, "the id of the control"), ("fn", str, "the function name")),
+}
+
 
 def literal_candidates(literal: str) -> list[Any]:
     """All plausible typed readings of an HTML attribute string."""

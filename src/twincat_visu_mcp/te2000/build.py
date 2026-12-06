@@ -34,6 +34,14 @@ Version history
   2.1  2026-12-05  User controls: "parameters" -> X.usercontrol.json text, %pp% expressions checked against
                    them (PARAM), parameters on TcHmiUserControlHost passed through and checked (found in the
                    corpus: 337 of 338 user controls have the parameter file, the 2.0 builder wrote none).
+  2.2  2026-12-06  Adversarial review 2026-12-06, batch 2:
+                   - a binding is taken as one only when it is the whole value (schema.is_binding, C-F1);
+                   - on a user-control host a key that names a declared parameter goes to the parameter even
+                     when it also resolves to a host property (C-F2), and a parameter key must look like an
+                     attribute name (B-F9: a key holding markup was written into the tag);
+                   - 'html' of a TcHmiHtmlHost must be balanced markup: it can no longer close its host (C-F7);
+                   - file names and ids are matched to their end (a trailing newline passed, B-F10).
+  2.3  2026-12-06  Batch 3 (E-F7): build() takes the ids that need no page prefix (house.json "unprefixed_ids").
 """
 
 from __future__ import annotations
@@ -45,10 +53,13 @@ from typing import Any, Optional
 from . import usercontrol as uc
 from .lint import PARAM_HOSTS, ROOT_FOR_EXT, Finding, lint_page, malformed_binding
 from .page import Control, Page, Raw, Script, emit, parse_text
-from .schema import BINDING, SchemaDB, to_literal
+from .schema import SchemaDB, is_binding, to_literal
 
-FILE_NAME = re.compile(r"^[A-Za-z0-9_\-]+\.(content|view|usercontrol)$")
-ID = re.compile(r"^[A-Za-z_][A-Za-z0-9_\-]*$")
+FILE_NAME = re.compile(r"^[A-Za-z0-9_\-]+\.(content|view|usercontrol)\Z")
+ID = re.compile(r"^[A-Za-z_][A-Za-z0-9_\-]*\Z")
+# a leading underscore occurs in real projects (data-tchmi-_reload); measured on 2,533 Designer-written pages
+PARAM_ATTR = re.compile(r"^data-tchmi-[a-z0-9_][a-z0-9_\-]*\Z")
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 HTML_HOSTS = {"TcHmi.Controls.System.TcHmiHtmlHost"}
 CONTROL_TAG = re.compile(r"<[A-Za-z][^<>]*\bdata-tchmi-type\s*=")   # a real control tag, not escaped sample text
 TARGET_UC = "data-tchmi-target-user-control"
@@ -87,10 +98,14 @@ def _props(db: SchemaDB, full: str, cid: str, props: dict[str, Any], problems: l
     target, declared = _hosted(db, full, props, user_controls) if is_host else (None, None)
     for key, value in props.items():
         name = db.attr_by_any_name(full, key)
+        if is_host and declared is not None and _host_param(key) in declared and key.lower() not in attrs:
+            name = None       # a declared parameter wins over a host property that merely resolves from the same key
         if name is None and is_host:
             # A parameter of the hosted user control: the host's own definition cannot know it.
             pname = _host_param(key)
-            if pname in attrs_out or any(s.target == pname for s in scripts_out):
+            if not PARAM_ATTR.match(pname):
+                problems.append(f"{cid}: '{key[:60]}' is not a parameter name (letters, digits, '-' and '_' only)")
+            elif pname in attrs_out or any(s.target == pname for s in scripts_out):
                 problems.append(f"{cid}: parameter {pname} is given twice")
             elif declared is not None and pname not in declared:
                 problems.append(f"{cid}: '{key}' is not a parameter of {target} (declared: {', '.join(sorted(declared)) or 'none'})")
@@ -119,7 +134,7 @@ def _props(db: SchemaDB, full: str, cid: str, props: dict[str, Any], problems: l
         if isinstance(value, str) and malformed_binding(value):
             problems.append(f"{cid}: {name} has a malformed binding expression: {value[:80]}")
             continue
-        if isinstance(value, str) and BINDING.search(value):
+        if is_binding(value):
             if not d["bindable"]:
                 problems.append(f"{cid}: {name} is not bindable")
             else:
@@ -144,6 +159,43 @@ def _props(db: SchemaDB, full: str, cid: str, props: dict[str, Any], problems: l
             problems.append(f"{cid}: {name}={literal!r} does not fit {tname}: {errs[0].replace('$: ', '')}")
         else:
             attrs_out[name] = literal
+
+
+def _fragment_problem(fragment: str) -> Optional[str]:
+    """None when the HTML fragment is balanced; otherwise what is wrong. A fragment with an end tag too many
+    would close its host control and put the rest of it into the parent (review C-F7)."""
+    from html.parser import HTMLParser
+
+    class Depth(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.stack: list[str] = []
+            self.problem: Optional[str] = None
+
+        def handle_starttag(self, tag, attrs):
+            if tag not in VOID_TAGS:
+                self.stack.append(tag)
+
+        def handle_endtag(self, tag):
+            if tag in VOID_TAGS or self.problem:
+                return
+            if not self.stack:
+                self.problem = f"has a closing </{tag}> without an opening tag; it would close the host control"
+            elif self.stack[-1] != tag:
+                self.problem = f"closes </{tag}> where </{self.stack[-1]}> is open"
+            else:
+                self.stack.pop()
+
+    d = Depth()
+    d.feed(fragment)
+    d.close()
+    if d.problem:
+        return d.problem
+    if d.stack:
+        return f"leaves <{d.stack[-1]}> open"
+    if "<!--" in fragment and "-->" not in fragment.split("<!--", 1)[1]:
+        return "has an unclosed comment"
+    return None
 
 
 def _control(db: SchemaDB, spec: dict[str, Any], problems: list[str], seen: dict[str, str], known_ids: set[str],
@@ -179,6 +231,8 @@ def _control(db: SchemaDB, spec: dict[str, Any], problems: list[str], seen: dict
             problems.append(f"{cid}: 'html' is only allowed on TcHmiHtmlHost")
         elif CONTROL_TAG.search(str(spec["html"])):
             problems.append(f"{cid}: 'html' must not contain TE2000 controls; use children on a container instead")
+        elif _fragment_problem(str(spec["html"])):
+            problems.append(f"{cid}: 'html' {_fragment_problem(str(spec['html']))}")
         else:
             c.items.append(Raw(str(spec["html"]).strip()))
     kids = spec.get("children") or []
@@ -193,12 +247,15 @@ def _control(db: SchemaDB, spec: dict[str, Any], problems: list[str], seen: dict
 
 def build(spec: dict[str, Any], db: SchemaDB, known_ids: Optional[set[str]] = None,
           expected_size: Optional[tuple[int, int]] = None, prefix: Optional[str] = None,
-          user_controls: Optional[dict[str, set[str]]] = None, companion_schema: Optional[str] = None) -> dict[str, Any]:
+          user_controls: Optional[dict[str, set[str]]] = None, companion_schema: Optional[str] = None,
+          unprefixed: tuple[str, ...] = ()) -> dict[str, Any]:
     """Validate the spec and return {"text", "findings", "errors", "bindings", "ids", "companion", "parameters"}.
 
     user_controls     '<path of X.usercontrol, lower case>' -> its parameter attribute names. When given,
                       parameters set on a TcHmiUserControlHost are checked against the hosted user control.
     companion_schema  value for "$schema" in the X.usercontrol.json (see usercontrol.schema_ref_for).
+    unprefixed        ids that need no page prefix (house.json "unprefixed_ids": MainRegion ...); without it the
+                      builder noted PREFIX for ids the linter accepts (review E-F7).
     "companion" is the X.usercontrol.json text for a .usercontrol spec, otherwise None.
     Raises SpecError. Never writes."""
     problems: list[str] = []
@@ -225,7 +282,7 @@ def build(spec: dict[str, Any], db: SchemaDB, known_ids: Optional[set[str]] = No
         raise SpecError(problems or ["root control could not be built"])
     text = emit(Page(name, [root]))
     page = parse_text(text, name)
-    findings: list[Finding] = lint_page(page, ext, db, {}, prefix, expected_size)
+    findings: list[Finding] = lint_page(page, ext, db, {}, prefix, expected_size, unprefixed)
     used = uc.used_parameters(text)
     if ext == ".usercontrol":
         declared = {p["propertyName"] for p in parameters}

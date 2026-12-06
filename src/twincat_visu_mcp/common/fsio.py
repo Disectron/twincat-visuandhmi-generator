@@ -25,9 +25,15 @@ def atomic_write_text(path: Path, text: str) -> None:
 
 
 def read_json(path: Path, default: Any) -> Any:
+    """The JSON content of `path`, or `default` when the file does not exist. A UTF-8 byte-order mark (written
+    by Notepad and Windows PowerShell 5.1) is accepted; a file that is not JSON raises ValueError naming the
+    file (before, the error named no file and a BOM stopped every tool that reads house or profile files)."""
     if not path.exists():
         return default
-    return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+    except ValueError as e:
+        raise ValueError(f"{path} is not valid JSON: {e}. Correct or delete the file") from e
 
 
 def atomic_write_json(path: Path, obj: Any) -> None:

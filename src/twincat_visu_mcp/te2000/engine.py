@@ -5,7 +5,7 @@ files in one step, or none. It creates TwinCAT 3 HMI files only (TE2000 now; TF1
 emitter). It writes nothing on the PLC side.
 
   plan(bundle, project_root, db)      -> what would be written, every problem and finding. Writes nothing.
-  apply(plan, overwrite, register)    -> writes all outputs (all or nothing, .bak copies of replaced files)
+  apply(plan, overwrite, register)    -> writes all outputs (all or nothing; replaced files are copied to the run's backup folder)
 
 Bundle
   {
@@ -33,7 +33,8 @@ Files the engine writes
                      Schema/Types.Schema.json, Icons/16x16.png                              (formats.py)
 and, only when asked for (register=True), the <Content> entries in the .hmiproj / .hmiextproj and the entries
 in Properties/tchmiconfig.json (languages, dependencyFiles, themes) and in the framework project's Manifest.json
-(modules). Both JSON files are rewritten with two-space indentation, as TE2000 writes them; a .bak copy is kept.
+(modules). Both JSON files are rewritten with two-space indentation, as TE2000 writes them; the old file goes to the
+run's backup folder.
 Each entry of "files" is handled by the emitter registered for its file extension (EMITTERS). A new HMI
 format is added by registering one more emitter; plan() and apply() do not change.
 
@@ -46,7 +47,7 @@ The plan also returns every binding of the bundle ("bindings"): the PLC symbols 
 Evidence and limits
   The page and parameter-file formats are taken from Designer-written files. The .hmiproj entry form is taken
   from Designer-written project files, but changing a project file from outside has not been tried on a
-  Designer yet: registration is off unless asked for, and a .bak copy is kept. Close the project in
+  Designer yet: registration is off unless asked for, and the old project file is backed up. Close the project in
   TcXaeShell before registering, or reload it when asked.
 
 Version history
@@ -57,24 +58,47 @@ Version history
                    bundle's pages is checked against the language files (LOC), code-behind events against the
                    schema and the control ids of the bundle and project (CODE). A merged language file is
                    action "update": keys are only added, so it needs no overwrite.
+  1.2  2026-12-06  Adversarial review 2026-12-06, batch 1 (findings A-F1..A-F7, B-F2..B-F4, B-F8, D-F1, D-F4, E-F2):
+                   - One project per plan. A project file directly in project_root wins; exactly one below it is
+                     used, everything is resolved against ITS folder and the plan names it; several below are
+                     refused. Before, pages went to project_root and everything else to the first project found.
+                   - Every output must lie inside that project folder (decision D3); a tchmiconfig "languages"
+                     path that leaves the project or is not a .localization file is a problem.
+                   - A path that two outputs would write is a problem.
+                   - Backups go to one folder per run in the data folder (common/backups.py, decision D2); no
+                     .bak files beside project files any more. apply() works out the project-file texts first,
+                     then writes outputs, configuration and project files inside ONE rollback.
+  1.3  2026-12-06  Adversarial review 2026-12-06, batch 2 (E-F1, E limit 1, A-F8, D-F2, C-F12):
+                   - REF: every control id a page refers to (%ctrl%Id::..., "Id.onEvent", the "control" of a
+                     ControlApiFunction and its function name) and every file an attribute of a path type
+                     names must exist in the bundle or the project. WARN, not ERROR: 20 of 65 %ctrl%
+                     references in Beckhoff's own samples point into another file, so the check runs against
+                     the whole project and still only warns.
+                   - PARAM: when a bundle replaces a user control, pages of the project that host it are
+                     checked against its new parameters.
+                   - Code-behind events are checked against the framework's own event list (ingested with the
+                     schema); an unbalanced handler body is a warning.
+                   - LOC does not ask for texts of "Control::..." keys: the control's package supplies them.
+  1.4  2026-12-06  Batch 3: plan() takes the ids that need no page prefix (E-F7); a theme value that fits the
+                   property on some controls and not on others is a THEME warning (C-F11, D-F11).
 """
 
 from __future__ import annotations
 
 import json
-import os
 import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from ..common.backups import BackupRun, _write_bytes
 from . import formats as fm
 from . import usercontrol as uc
 from .build import SpecError, build
-from .lint import SKIP_DIRS, Finding
+from .lint import PARAM_HOSTS, SKIP_DIRS, Finding
 from .page import parse_file, parse_text
-from .project import (add_content_entries, find_framework_projects, find_project_files, iter_files, read_packages_config,
-                      registered_files)
+from .project import (add_content_entries, choose_project_file, find_framework_projects, find_project_files, iter_files,
+                      read_packages_config, registered_files)
 from .schema import SchemaDB
 
 BUNDLE_KEYS = {"name", "files", "localization", "code_behind", "theme", "controls"}
@@ -83,6 +107,9 @@ FILE_KEYS = {"dir", "spec"}
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]{0,63}$")
 FRAMEWORK_PACKAGE = "beckhoff.twincat.hmi.framework"
 TARGET_ATTRS = ("data-tchmi-target-content", "data-tchmi-target-user-control")
+CTRL_REF = re.compile(r"%ctrl%\s*([A-Za-z_][\w\-]*)\s*(?:::|\||%/ctrl%)")
+EVENT_REF = re.compile(r"^([A-Za-z_][\w\-]*)\.on[A-Za-z0-9]+\Z")
+PATH_TYPES = ("Path", "ContentPath", "UserControlPath")
 
 
 class BundleError(ValueError):
@@ -160,8 +187,12 @@ def emit_user_control(entry: dict[str, Any], built: dict[str, Any]) -> list[Outp
 # ------------------------------------------------------------------------------------------------- plan
 
 def _framework_version(root: Path) -> Optional[str]:
-    pf = find_project_files(root)
-    pk = (pf[0].parent if pf else root) / "packages.config"
+    """Framework package version of the HMI project in (or, when there is exactly one, below) `root`."""
+    try:
+        chosen, _ = choose_project_file(root, find_project_files(root))
+    except ValueError:
+        chosen = None
+    pk = (chosen.parent if chosen else root) / "packages.config"
     if not pk.is_file():
         return None
     for name, ver in read_packages_config(pk.read_text(encoding="utf-8-sig", errors="replace")).items():
@@ -202,10 +233,11 @@ def _existing(root: Path, rel: str, text: str, newline: str) -> str:
 
 
 def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: Optional[Callable[[str], Optional[str]]] = None,
-         check_path: Optional[Callable[[Path], Path]] = None) -> dict[str, Any]:
+         check_path: Optional[Callable[[Path], Path]] = None, unprefixed: tuple[str, ...] = ()) -> dict[str, Any]:
     """Check the whole bundle and work out every output file. Writes nothing.
 
     prefix_for   file name -> house id prefix (optional PREFIX notes)
+    unprefixed   ids that need no page prefix (house.json "unprefixed_ids")
     check_path   called with each absolute target path; raises when the path is not allowed (the MCP server
                  passes its access check here; the command line passes nothing)
     Raises BundleError when the bundle cannot be planned at all. Problems inside single files are returned
@@ -286,15 +318,27 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
     def allowed(p: Path) -> Path:
         return check_path(p) if check_path else p
 
+    # Which HMI project this plan is for (only asked when the bundle holds something that goes into one).
+    hmi_pf: Optional[Path] = None
+    pf_note: Optional[str] = None
+    if entries or loc or code or theme:
+        try:
+            hmi_pf, pf_note = choose_project_file(root, find_project_files(root))
+        except ValueError as err:
+            raise BundleError([str(err)]) from err
+    pf = [hmi_pf] if hmi_pf else []
+    base = hmi_pf.parent.resolve() if hmi_pf else root        # "dir" of every entry is relative to this folder
+    prefix = "" if base == root else base.relative_to(root).as_posix() + "/"
+
     problems: list[str] = []
     findings: list[Finding] = []
     outputs: list[Output] = []
     bindings: list[dict[str, Any]] = []
-    target_paths = {allowed(root / e["rel"]).resolve() for e in entries}
-    id_types = _project_ids(root, target_paths)
+    target_paths = {allowed(base / e["rel"]).resolve() for e in entries}
+    id_types = _project_ids(base, target_paths)
     known_ids = set(id_types)
-    user_controls = uc.project_user_controls(root, SKIP_DIRS)
-    fw = _framework_version(root)
+    user_controls = uc.project_user_controls(base, SKIP_DIRS)
+    fw = _framework_version(base)
     # Parameters of the bundle's own user controls are needed before the pages that host them are built.
     for e in entries:
         if e["ext"] == ".usercontrol":
@@ -305,7 +349,7 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
         fname = e["spec"]["file_name"]
         try:
             res = build(e["spec"], db, known_ids, None, prefix_for(fname) if prefix_for else None, user_controls,
-                        uc.schema_ref_for(e["dir"], fw) if e["ext"] == ".usercontrol" else None)
+                        uc.schema_ref_for(e["dir"], fw) if e["ext"] == ".usercontrol" else None, unprefixed)
         except SpecError as err:
             problems += [f"{e['rel']}: {p}" for p in err.problems]
             continue
@@ -315,11 +359,15 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
         bindings += [{"file": fname, **b} for b in res["bindings"]]
         built_pages.append((e, res))
     for e, res in sorted(built_pages, key=lambda x: x[0]["index"]):
-        outputs += EMITTERS[e["ext"]](e, res)
+        for o in EMITTERS[e["ext"]](e, res):
+            o.path = prefix + o.path                         # emitters work relative to the project folder
+            if o.depends_on:
+                o.depends_on = prefix + o.depends_on
+            outputs.append(o)
 
     # TARGET: content / user control a control points at must exist in the bundle or the project
-    on_disk = {f.relative_to(root).as_posix().lower() for f in iter_files(root)}
-    in_bundle = {o.path.lower() for o in outputs}
+    on_disk = {f.relative_to(base).as_posix().lower() for f in iter_files(base)}
+    in_bundle = {o.path[len(prefix):].lower() for o in outputs}
     for e, res in built_pages:
         for c in parse_text(res["text"], e["spec"]["file_name"]).controls():
             for a in TARGET_ATTRS:
@@ -331,10 +379,12 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
                     findings.append(Finding("WARN", "TARGET", e["spec"]["file_name"], c.line, c.label,
                                             f"{a}=\"{v}\" is neither in this bundle nor in the project"))
 
+    _check_references(db, base, built_pages, id_types, on_disk | in_bundle, findings)
+    _check_existing_hosts(db, base, entries, user_controls, target_paths, findings)
+
     for o in outputs:
         o.action = _existing(root, o.path, o.text, o.newline)
 
-    pf = find_project_files(root)
     config_edits: list[dict[str, Any]] = []
     framework_reg: dict[str, Any] = {"project_file": None, "missing": [], "note": None}
     if loc or code or theme or any(e["ext"] for e in entries):
@@ -363,17 +413,139 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
                 if o.extra:
                     m["extra"] = o.extra
                 registration["missing"].append(m)
-        if len(pf) > 1:
-            registration["note"] = f"{len(pf)} project files found; {registration['project_file']} is used"
+        registration["note"] = pf_note
     else:
         registration["note"] = "no .hmiproj found under the project folder; nothing can be registered"
+
+    # One path, one output; and nothing outside the project it belongs to (decision D3 of the 2026-12-06 review).
+    fw_base = (root / framework_reg["project_file"]).parent.resolve() if framework_reg.get("project_file") else None
+    seen_paths: dict[str, str] = {}
+    for o in outputs:
+        key = o.path.lower()
+        if key in seen_paths:
+            problems.append(f"{o.path} would be written twice in this bundle ({seen_paths[key]} and {o.kind}); "
+                            "give each output its own folder or file")
+        seen_paths[key] = o.kind
+        home = fw_base if o.framework else base
+        target = (root / o.path).resolve()
+        if home is None or not (target == home or home in target.parents):
+            problems.append(f"{o.path}: outside the project folder {home}; the engine writes only inside the project it was given")
     registration["config"] = [{k: v for k, v in c.items() if k not in ("text", "newline", "bom")} for c in config_edits]
     if controls:
         registration["framework"] = framework_reg
     errors = [f for f in findings if f.level == "ERROR"]
-    return {"name": name, "root": str(root), "ok": not problems and not errors, "problems": problems,
+    return {"name": name, "root": str(root), "project_dir": str(base), "ok": not problems and not errors, "problems": problems,
             "findings": findings, "bindings": bindings, "outputs": outputs, "registration": registration,
             "framework_version": fw, "config_edits": config_edits}
+
+
+def _strings(value: Any, key: str = ""):
+    """(key, text) of every string inside a JSON value; `key` is the member name the string sits under."""
+    if isinstance(value, str):
+        yield key, value
+    elif isinstance(value, list):
+        for v in value:
+            yield from _strings(v, key)
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from _strings(v, str(k))
+
+
+def _dicts(value: Any):
+    if isinstance(value, dict):
+        yield value
+        for v in value.values():
+            yield from _dicts(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _dicts(v)
+
+
+def _check_references(db: SchemaDB, base: Path, built_pages: list, id_types: dict[str, str], files: set[str],
+                      findings: list[Finding]) -> None:
+    """REF warnings: control ids and files a page refers to that exist neither in the bundle nor in the project.
+    `id_types` holds every control id of the project and the bundle; `files` every page / user control path
+    (lower case, relative to the project folder)."""
+    for e, res in built_pages:
+        fname = e["spec"]["file_name"]
+        told: set[tuple[str, str]] = set()
+
+        def warn(c, what: str, text: str) -> None:
+            if (c.label, what) not in told:
+                told.add((c.label, what))
+                findings.append(Finding("WARN", "REF", fname, c.line, c.label, text))
+
+        def need_id(c, cid: str, where: str) -> bool:
+            if cid in id_types:
+                return True
+            warn(c, "id:" + cid, f"{where} refers to control '{cid}', which is neither in this bundle nor in the project")
+            return False
+
+        for c in parse_text(res["text"], fname).controls():
+            texts = [("", v) for v in c.attrs.values()]
+            for s in c.scripts:
+                if s.valid:
+                    texts += list(_strings(s.value))
+                    for d in _dicts(s.value):
+                        if d.get("objectType") == "ControlApiFunction" and isinstance(d.get("control"), str) and "%" not in d["control"]:
+                            if need_id(c, d["control"], "a ControlApiFunction action") and isinstance(d.get("fn"), str):
+                                try:
+                                    known = {f["name"] for f in db.functions(db.resolve_control(id_types[d["control"]]))}
+                                except ValueError:
+                                    known = set()
+                                if known and d["fn"] not in known:
+                                    warn(c, "fn:" + d["fn"], f"{id_types[d['control']].rsplit('.', 1)[-1]} '{d['control']}' has no function "
+                                         f"'{d['fn']}' (it has: {', '.join(sorted(known)[:10])})")
+            for key, text in texts:
+                for cid in CTRL_REF.findall(text):
+                    need_id(c, cid, "%ctrl%")
+                m = EVENT_REF.match(text) if key == "event" else None
+                if m:
+                    need_id(c, m.group(1), f"the event '{text}'")
+            # files named by attributes of a path type (images, layout files ...); the two target attributes
+            # have their own TARGET finding
+            try:
+                attrs = db.attributes(db.resolve_control(c.type))
+            except ValueError:
+                continue
+            for k, v in c.attrs.items():
+                d = attrs.get(k)
+                if d is None or k in TARGET_ATTRS or d["type"].rsplit("/", 1)[-1] not in PATH_TYPES:
+                    continue
+                if not v or "%" in v or re.match(r"^(https?:|data:|//)", v, re.I):
+                    continue
+                rel = v.replace("\\", "/").lstrip("./")
+                if rel.lower() not in files and not (base / rel).is_file():
+                    warn(c, "file:" + rel, f"{k}=\"{v}\": no such file in the project (looked for {rel})")
+
+
+def _check_existing_hosts(db: SchemaDB, base: Path, entries: list[dict[str, Any]], user_controls: dict[str, set[str]],
+                          bundle_targets: set[Path], findings: list[Finding]) -> None:
+    """PARAM warnings for pages of the PROJECT that host a user control this bundle replaces: a parameter they
+    set that the new user control no longer declares would silently stop working (review A-F8)."""
+    replaced = {e["rel"].lower(): user_controls.get(e["rel"].lower(), set())
+                for e in entries if e["ext"] == ".usercontrol" and (base / e["rel"]).is_file()}
+    if not replaced:
+        return
+    shown = {e["rel"].lower(): Path(e["rel"]).name for e in entries}       # file names as the bundle writes them
+    for f in iter_files(base):
+        if f.resolve() in bundle_targets:
+            continue
+        for c in parse_file(f).controls():
+            if c.type not in PARAM_HOSTS:
+                continue
+            target = (c.attrs.get("data-tchmi-target-user-control") or "").replace("\\", "/").lstrip("./").lower()
+            hit = next((k for k in replaced if target and (k == target or k.endswith("/" + target))), None)
+            if hit is None:
+                continue
+            own = db.attributes(c.type) if db.has_control(c.type) else {}
+            set_here = [k for k in c.attrs if k.startswith("data-tchmi-") and k not in own] + \
+                       [s.target for s in c.scripts if s.target and s.target not in own]
+            gone = sorted(set(set_here) - replaced[hit])
+            if gone:
+                findings.append(Finding("WARN", "PARAM", f.relative_to(base).as_posix(), c.line, c.label,
+                                        f"sets {', '.join(gone)}, which the new {shown[hit]} of this bundle does not declare "
+                                        f"(it declares: {', '.join(sorted(replaced[hit])) or 'none'}); update this page as well"))
 
 
 def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[str], db: SchemaDB, loc: dict[str, dict[str, str]],
@@ -400,6 +572,11 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
                 existing_texts[locale] = dict(d.get("localizedText") or {})
     for locale, texts in loc.items():
         rel_base = languages.get(locale) if isinstance(languages.get(locale), str) else f"Localization/{locale}.localization"
+        resolved = (base / rel_base).resolve()
+        if not (base in resolved.parents) or resolved.suffix.lower() != ".localization":
+            problems.append(f"{CONFIG} maps language '{locale}' to '{rel_base}', which is not a .localization file inside the project; "
+                            "nothing is written there. Correct the entry in the project properties")
+            continue
         target = allowed(base / rel_base)
         current = fm.read_localization(target) if target.is_file() else None
         if target.is_file() and current is None:
@@ -425,6 +602,7 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
     for e, res in built_pages:
         for k in fm.used_keys(res["text"]):
             used.setdefault(k, set()).add(e["spec"]["file_name"])
+    used = {k: v for k, v in used.items() if not k.startswith("Control::")}      # texts of a control's own package
     if used and existing_texts:
         for k in sorted(used):
             missing = sorted(l for l, t in existing_texts.items() if k not in t)
@@ -436,15 +614,20 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
                                 f"{len(used)} localisation key(s) used, but the project has no language file and the bundle no 'localization'"))
 
     # ---- code-behind
+    fw_events = db.framework_events() or fm.FRAMEWORK_EVENTS       # the framework's own list when it was ingested
     for c in code:
         rel_base = _rel(c["dir"], c["file_name"])
         allowed(base / rel_base)
         for h in c["handlers"]:
-            cid, ev = fm.split_event(h["event"])
+            if h.get("unbalanced"):
+                findings.append(Finding("WARN", "CODE", c["file_name"], 0, h["event"],
+                                        "brackets or quotes in the body do not seem to balance (a coarse check that does not "
+                                        "know regex literals); look at the body before building"))
+            cid, ev = fm.split_event(h["event"], fw_events)
             if cid is None:
-                if ev not in fm.FRAMEWORK_EVENTS:
+                if ev not in fw_events:
                     findings.append(Finding("ERROR", "CODE", c["file_name"], 0, h["event"],
-                                            "an event is 'ControlId.onEvent' or a framework event (" + ", ".join(sorted(fm.FRAMEWORK_EVENTS)) + ")"))
+                                            "an event is 'ControlId.onEvent' or a framework event (" + ", ".join(sorted(fw_events)) + ")"))
                 continue
             if cid not in id_types:
                 findings.append(Finding("WARN", "CODE", c["file_name"], 0, h["event"], f"no control with id '{cid}' in this bundle or the project"))
@@ -479,6 +662,10 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
         page_text = "\n".join(res["text"] for _, res in built_pages)
         for cls in sorted(c for c in theme["classes"] if f'"{c}"' not in page_text) if built_pages else []:
             findings.append(Finding("INFO", "THEME", theme_rel.rsplit("/", 1)[-1], 0, cls, "no control of this bundle uses this class"))
+        # a value that fits the property on some controls and not on others (formats.check_theme, review C-F11)
+        for note in theme.get("notes", []):
+            _, _, cls, rest = note.split(".", 3)          # "theme.classes.<class>.<Property>: ..."
+            findings.append(Finding("WARN", "THEME", theme_rel.rsplit("/", 1)[-1], 0, cls, rest))
 
     if config is None and (loc or code or theme):
         findings.append(Finding("WARN", "CONFIG", CONFIG, 0, "", f"{CONFIG} not found or not readable: languages, dependencyFiles and themes "
@@ -495,11 +682,15 @@ def _plan_controls(bundle_name: str, root: Path, controls: list[dict[str, Any]],
         problems.append("controls: no TwinCAT HMI framework project (.hmiextproj) under the project folder. Framework controls live in a "
                         "framework project (TcXaeShell: Add New Project > TwinCAT HMI Framework Project), not in the HMI project")
         return
-    base = fps[0].parent.resolve()
-    framework_reg["project_file"] = fps[0].relative_to(root).as_posix()
-    if len(fps) > 1:
-        framework_reg["note"] = f"{len(fps)} framework projects found; {framework_reg['project_file']} is used"
-    listed = registered_files(fps[0].read_text(encoding="utf-8-sig", errors="replace"))
+    try:
+        chosen, note = choose_project_file(root, fps)
+    except ValueError as err:
+        problems.append(f"controls: {err}")
+        return
+    base = chosen.parent.resolve()
+    framework_reg["project_file"] = chosen.relative_to(root).as_posix()
+    framework_reg["note"] = note
+    listed = registered_files(chosen.read_text(encoding="utf-8-sig", errors="replace"))
     man_path = base / "Manifest.json"
     manifest, man_nl, man_bom = _read_json(man_path)
     man = json.loads(json.dumps(manifest)) if manifest is not None else None
@@ -530,116 +721,105 @@ def _plan_controls(bundle_name: str, root: Path, controls: list[dict[str, Any]],
 
 # ------------------------------------------------------------------------------------------------ apply
 
-def _write_bytes(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".engine.tmp")
-    with open(tmp, "wb") as fh:
-        fh.write(data)
-        fh.flush()
-        os.fsync(fh.fileno())
-    os.replace(tmp, path)
-
-
 def apply(pl: dict[str, Any], overwrite: bool = False, register: bool = False,
           progress: Optional[Callable[[str], None]] = None) -> dict[str, Any]:
-    """Write every output of a plan. All or nothing: when a write fails, files already replaced are put
-    back from their .bak copies and files already created are removed.
+    """Write every output of a plan. All or nothing: when any write fails - an output, a configuration file or
+    a project file - every file already replaced is put back from this run's backup folder and every file
+    already created is removed.
 
-    overwrite  required when the plan replaces existing files (a .bak copy of each is kept)
-    register   also add the missing <Content> entries to the .hmiproj (a .bak copy is kept)
+    overwrite  required when the plan replaces existing files
+    register   also add the missing <Content> entries to the project file(s) and the entries in
+               Properties/tchmiconfig.json / Manifest.json
     progress   called with one line per step
-    Raises ValueError when the plan is not clean or overwrite is needed but not given."""
+    Every file that is replaced (outputs, configuration, project files) is first copied to
+    <data dir>/backups/<project>/<UTC stamp>/ (common/backups.py); the result names that folder.
+    Raises ValueError when the plan is not clean, overwrite is needed but not given, a project file cannot take
+    the entries, or writing failed (then nothing is kept)."""
     say = progress or (lambda _line: None)
     if not pl["ok"]:
         errs = pl["problems"] + [f.text() for f in pl["findings"] if f.level == "ERROR"]
         raise ValueError("Nothing written - the bundle has errors:\n- " + "\n- ".join(errs))
     root = Path(pl["root"])
     todo = [o for o in pl["outputs"] if o.action != "unchanged"]
-    edits = pl.get("config_edits", []) if register else []
     replacing = [o.path for o in todo if o.action == "replace"]
     if replacing and not overwrite:
         raise ValueError(f"Nothing written - these files exist and would be replaced: {', '.join(replacing)}. "
-                         f"Apply again with overwrite (a .bak copy of each is kept).")
+                         f"Apply again with overwrite (each is first copied to the backup folder of this run).")
+    reg = pl["registration"]
+    fw_reg = reg.get("framework")
+    edits = pl.get("config_edits", []) if register else []
+
+    # Work out the new project-file texts BEFORE anything is written: a project file that cannot take the
+    # entries stops the run here, with the project untouched.
+    project_writes: list[tuple[str, bytes, list[str]]] = []       # (path relative to root, new bytes, added entries)
+    if register:
+        for which in (fw_reg, reg):
+            if not which or not which.get("project_file") or not which["missing"]:
+                continue
+            raw = (root / which["project_file"]).read_bytes()
+            bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
+            try:
+                new, added = add_content_entries(raw.decode("utf-8-sig"),
+                                                 [(m["path"], m.get("depends_on"), m.get("extra")) for m in which["missing"]])
+            except ValueError as exc:
+                raise ValueError(f"Nothing written - {which['project_file']}: {exc}") from exc
+            if added:
+                project_writes.append((which["project_file"], bom + new.encode("utf-8"), added))
+
+    run = BackupRun(root, label=f"bundle {pl['name']}")
     written: list[str] = []
-    backups: list[str] = []
-    done: list[tuple[Path, Optional[Path]]] = []      # (target, backup or None when the file is new)
-    fw_reg = pl["registration"].get("framework")
-    total = len(todo) + (1 if register else 0) + len(edits) + (1 if register and fw_reg else 0)
+    registered: list[str] = []
+    config_changed: list[str] = []
+    total = len(todo) + len(edits) + len(project_writes)
+    step = 0
     try:
-        for i, o in enumerate(todo, 1):
+        for o in todo:
+            step += 1
             target = root / o.path
-            backup = None
-            if target.is_file():
-                backup = target.with_name(target.name + ".bak")
-                _write_bytes(backup, target.read_bytes())
+            existed = target.is_file()
+            run.save(target)
             data = o.payload()
             _write_bytes(target, data)
-            done.append((target, backup))
+            if not existed:
+                run.created_file(target)
             written.append(o.path)
-            if backup:
-                backups.append(backup.relative_to(root).as_posix() if root in backup.parents else str(backup))
-            say(f"[{i}/{total}] {o.action:7} {o.path} ({len(data)} bytes)")
-    except Exception as exc:
-        for target, backup in reversed(done):
-            try:
-                if backup is not None:
-                    os.replace(backup, target)
-                else:
-                    target.unlink()
-            except OSError:
-                pass
-        raise ValueError(f"Nothing kept - writing failed and the files written so far were rolled back: {exc}") from exc
-    registered: list[str] = []
-    reg = pl["registration"]
-    step = len(todo)
-    for c in edits:
-        step += 1
-        target = root / c["path"]
-        raw = target.read_bytes()
-        _write_bytes(target.with_name(target.name + ".bak"), raw)
-        _write_bytes(target, (b"\xef\xbb\xbf" if c["bom"] else b"") + c["text"].replace("\n", c["newline"]).encode("utf-8"))
-        backups.append(c["path"] + ".bak")
-        say(f"[{step}/{total}] config  {c['path']}: " + "; ".join(c["changes"]))
-    if register and fw_reg:
-        step += 1
-        if fw_reg["project_file"] and fw_reg["missing"]:
-            pf = root / fw_reg["project_file"]
-            raw = pf.read_bytes()
-            new, added = add_content_entries(raw.decode("utf-8-sig"), [(m["path"], None) for m in fw_reg["missing"]])
-            if added:
-                _write_bytes(pf.with_name(pf.name + ".bak"), raw)
-                _write_bytes(pf, (b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b"") + new.encode("utf-8"))
-                backups.append(fw_reg["project_file"] + ".bak")
-                registered += added
-            say(f"[{step}/{total}] register: {len(added)} entr{'y' if len(added) == 1 else 'ies'} added to {fw_reg['project_file']}")
-        else:
-            say(f"[{step}/{total}] register: nothing to add to the framework project")
-    if register:
-        if not reg["project_file"]:
-            say(f"[{total}/{total}] register: skipped, {reg['note']}")
-        elif not reg["missing"]:
-            say(f"[{total}/{total}] register: nothing to add, every file is already listed in {reg['project_file']}")
-        else:
-            pf = root / reg["project_file"]
-            raw = pf.read_bytes()
-            bom = raw.startswith(b"\xef\xbb\xbf")
-            text = raw.decode("utf-8-sig")
-            new, added = add_content_entries(text, [(m["path"], m["depends_on"], m.get("extra")) for m in reg["missing"]])
+            say(f"[{step}/{total}] {o.action:7} {o.path} ({len(data)} bytes)")
+        for c in edits:
+            step += 1
+            target = root / c["path"]
+            run.save(target)
+            _write_bytes(target, (b"\xef\xbb\xbf" if c["bom"] else b"") + c["text"].replace("\n", c["newline"]).encode("utf-8"))
+            config_changed.append(c["path"])
+            say(f"[{step}/{total}] config  {c['path']}: " + "; ".join(c["changes"]))
+        for rel, data, added in project_writes:
+            step += 1
+            run.save(root / rel)
+            _write_bytes(root / rel, data)
             registered += added
-            if added:
-                _write_bytes(pf.with_name(pf.name + ".bak"), raw)
-                _write_bytes(pf, (b"\xef\xbb\xbf" if bom else b"") + new.encode("utf-8"))
-                backups.append(reg["project_file"] + ".bak")
-            say(f"[{total}/{total}] register: {len(added)} entr{'y' if len(added) == 1 else 'ies'} added to {reg['project_file']}")
+            say(f"[{step}/{total}] register: {len(added)} entr{'y' if len(added) == 1 else 'ies'} added to {rel}")
+    except Exception as exc:
+        left = run.rollback()
+        run.close()
+        tail = "" if not left else " BUT the project could not be put back completely: " + "; ".join(left) + f". Copies are in {run.folder}"
+        raise ValueError(f"Nothing kept - writing failed at step {step} of {total} and every file was put back: {exc}.{tail}") from exc
+    folder = run.close()
+    if register and not project_writes:
+        if not reg["project_file"] and not (fw_reg and fw_reg.get("project_file")):
+            say(f"register: skipped, {reg['note']}")
+        else:
+            say("register: nothing to add, every file is already listed in the project file")
+    if folder:
+        say(f"backup of {len(run.replaced)} replaced file(s): {folder}")
     missing_all = reg["missing"] + (fw_reg["missing"] if fw_reg else [])
     not_listed = [m["path"] for m in missing_all if m["path"].replace("/", "\\") not in registered]
-    return {"written": written, "unchanged": [o.path for o in pl["outputs"] if o.action == "unchanged"], "backups": backups,
+    return {"written": written, "unchanged": [o.path for o in pl["outputs"] if o.action == "unchanged"],
+            "backups": list(run.replaced), "backup_folder": folder,
             "registered": registered, "not_in_project_file": not_listed,
-            "config_changed": [c["path"] for c in edits], "config_not_changed": [c["path"] for c in pl.get("config_edits", []) if not register]}
+            "config_changed": config_changed, "config_not_changed": [c["path"] for c in pl.get("config_edits", []) if not register]}
 
 
 def public_plan(pl: dict[str, Any], with_text: bool = True) -> dict[str, Any]:
     """The plan as plain data (for JSON output)."""
-    return {**{k: pl[k] for k in ("name", "root", "ok", "problems", "bindings", "registration", "framework_version")},
+    return {**{k: pl[k] for k in ("name", "root", "project_dir", "ok", "problems", "bindings", "registration", "framework_version")},
             "findings": [f.dict() for f in pl["findings"]],
             "outputs": [o.public(with_text) for o in pl["outputs"]]}

@@ -2,6 +2,9 @@
 
 Version history
   1.0  2026-12-05  First version.
+  1.1  2026-12-06  Adversarial review 2026-12-06, batch 2 (formats.py 1.2): real framework events, comment text,
+                   member collisions of a control, names matched to their end, unbalanced bodies flagged.
+  1.2  2026-12-06  Batch 3 (formats.py 1.3): a theme value is checked against every type its property has.
 """
 import json
 import struct
@@ -99,7 +102,8 @@ def test_check_localization_none_is_empty():
     ({"EN": {"A": "a"}}, "not a locale"),
     ({"en": {}}, "non-empty object"),
     ({"en": "text"}, "non-empty object"),
-    ({"en": {"A B": "a"}}, "may hold only"),
+    ({"en": {"A B": "a"}}, "may hold no space"),
+    ({"en": {"A%B": "a"}}, "may hold no space"),
     ({"en": {"A": 5}}, "must be a string"),
 ])
 def test_check_localization_rejects(section, fragment):
@@ -180,7 +184,6 @@ def test_check_code_behind_clean():
     ([{"file_name": "A.cs", "handlers": [{"event": "onInitialized"}]}], "file_name must look like"),
     ([{"file_name": "A.ts", "handlers": []}], "non-empty list"),
     ([{"file_name": "A.ts", "handlers": [{"body": "x"}]}], "must be"),
-    ([{"file_name": "A.ts", "handlers": [{"event": "onInitialized", "body": "f("}]}], "do not balance"),
     ([{"file_name": "A.ts", "handlers": [{"event": "onInitialized", "body": "'</script>'"}]}], "</script"),
     ([{"file_name": "A.ts", "handlers": [{"event": "onInitialized"}], "colour": 1}], "unknown key"),
 ])
@@ -201,7 +204,7 @@ def test_code_behind_text_typescript():
                                                    {"event": "onInitialized", "body": ""}]}])
     text = fm.code_behind_text(items[0], "b1")
     assert "import { Controls, EventProvider, Log } from 'Beckhoff.TwinCAT.HMI.Framework/index.esm.js';" in text
-    assert "EventProvider.register('btn.onPressed', (e: { destroy: () => void }, data?: unknown) => {" in text
+    assert 'EventProvider.register("btn.onPressed", (e: { destroy: () => void }, data?: unknown) => {' in text
     assert "    Log.info('x');\n    Controls.get('a');" in text
     assert "e.destroy();   // run once" in text and "NOT been compiled" in text and "// valves" in text
     assert "Version history" in text and text.endswith("\n") and fm.balanced(text)
@@ -223,7 +226,8 @@ def test_find_property(db):
 
 def test_check_theme_clean(db):
     theme, problems = fm.check_theme({"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#1b1b1f"}}}}, db)
-    assert problems == [] and theme == {"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#1b1b1f"}}}, "css": "", "activate": False}
+    assert problems == [] and theme == {"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#1b1b1f"}}}, "css": "", "activate": False,
+                                        "notes": []}
 
 
 def test_check_theme_none():
@@ -430,7 +434,7 @@ def test_engine_localization_unchanged_when_nothing_new(db, hmi):
 def test_engine_update_needs_no_overwrite_and_keeps_bak(db, hmi):
     pl = engine.plan(bundle(localization={"en": {"NEW": "New"}}), hmi, db)
     res = engine.apply(pl)
-    assert res["written"] == ["Localization/en.localization"] and "Localization/en.localization.bak" in res["backups"]
+    assert res["written"] == ["Localization/en.localization"] and "Localization/en.localization" in res["backups"]
     assert json.loads((hmi / "Localization/en.localization").read_text(encoding="utf-8"))["localizedText"]["NEW"] == "New"
 
 
@@ -534,7 +538,7 @@ def test_engine_apply_register_writes_config_keeps_bom_and_crlf(db, hmi):
     assert raw.startswith(b"\xef\xbb\xbf") and b"\r\n" in raw and b"\n" not in raw.replace(b"\r\n", b"")
     cfg = json.loads(raw.decode("utf-8-sig"))
     assert cfg["languages"]["de"] == "Localization/de.localization" and cfg["dependencyFiles"][-1]["name"] == "A.js"
-    assert "Properties/tchmiconfig.json.bak" in res["backups"] and res["config_changed"] == ["Properties/tchmiconfig.json"]
+    assert "Properties/tchmiconfig.json" in res["backups"] and res["config_changed"] == ["Properties/tchmiconfig.json"]
     proj = (hmi / "Hmi.hmiproj").read_text(encoding="utf-8")
     assert "<IncludeAs>JavascriptModule</IncludeAs>" in proj and "a.ts" in registered_files(proj)
     assert any("config" in x for x in lines) and res["not_in_project_file"] == []
@@ -610,7 +614,7 @@ def test_code_behind_text_keeps_blank_lines_without_indent():
 
 def test_code_behind_explicit_once_false_for_initialized():
     items, _ = fm.check_code_behind([{"file_name": "A.js", "handlers": [{"event": " onInitialized ", "body": "", "once": False}]}])
-    assert items[0]["handlers"][0] == {"event": "onInitialized", "body": "", "once": False}
+    assert items[0]["handlers"][0] == {"event": "onInitialized", "body": "", "once": False, "unbalanced": False}
     assert "e.destroy()" not in fm.code_behind_text(items[0], "b1")
 
 
@@ -718,3 +722,202 @@ def test_add_manifest_control_skips_other_module_types():
 def test_add_dependency_ignores_non_objects():
     cfg = {"dependencyFiles": ["A.js"]}
     assert fm.add_dependency(cfg, "A.js") is True
+
+
+# ------------------------------------------------------ adversarial review 2026-12-06, batch 1
+
+def test_engine_languages_path_outside_the_project_is_refused(db, hmi, env):
+    victim = env["roots"] / "victim.json"
+    victim.write_text('{"permissions": 1}', encoding="utf-8")
+    (hmi / "Properties/tchmiconfig.json").write_text(json.dumps({"languages": {"en": "../victim.json", "de": "Localization/de.json"}}), encoding="utf-8")
+    pl = engine.plan(bundle(localization={"en": {"A": "a"}, "de": {"A": "a"}}), hmi, db)
+    assert not pl["ok"] and len(pl["problems"]) == 2 and all("not a .localization file inside the project" in p for p in pl["problems"])
+    assert pl["outputs"] == [] and victim.read_text(encoding="utf-8") == '{"permissions": 1}'
+
+
+def test_engine_two_locales_mapped_to_one_file_are_a_problem(db, hmi):
+    (hmi / "Properties/tchmiconfig.json").write_text(json.dumps({"languages": {"en": "Localization/en.localization", "en-GB": "Localization/en.localization"}}), encoding="utf-8")
+    pl = engine.plan(bundle(localization={"en": {"A": "a"}, "en-GB": {"B": "b"}}), hmi, db)
+    assert not pl["ok"] and any("would be written twice" in p for p in pl["problems"])
+
+
+def test_read_localization_needs_localized_text(tmp_path):
+    p = tmp_path / "settings.json"
+    p.write_text('{"permissions": {"allow": []}}', encoding="utf-8")
+    assert fm.read_localization(p) is None
+
+
+# ------------------------------------------------------------ review 2026-12-06, batch 2 (formats.py 1.2)
+
+def test_framework_events_are_the_real_ones():
+    assert {"onInitialized", "onLocaleChanged", "onThemeDataChanged", "onUserChanged", "onServerReady", "onWebsocketClosed"} <= fm.FRAMEWORK_EVENTS
+    assert len(fm.FRAMEWORK_EVENTS) == 13
+    assert not fm.FRAMEWORK_EVENTS & {"onConnectionLost", "onConnectionRestored", "onThemeChanged"}      # 1.0 had made these up
+
+
+def test_split_event_with_the_frameworks_own_list():
+    assert fm.split_event("onServerReady") == (None, "onServerReady")
+    assert fm.split_event("onCustom", {"onCustom"}) == (None, "onCustom")
+    assert fm.split_event("btn.onPressed", {"onCustom"}) == ("btn", ".onPressed")
+    assert fm.split_event("btn.onPressed\n") == (None, "btn.onPressed\n")
+
+
+@pytest.mark.parametrize("text,want", [("a\nb", "a b"), ("x */ y", "x * / y"), ("a\u2028b\u2029c", "a b c"),
+                                       ("  many   spaces\t\r\n here ", "many spaces here"), (5, "5"), ("", "")])
+def test_comment_text(text, want):
+    assert fm.comment_text(text) == want
+
+
+def test_check_localization_accepts_keys_real_projects_use():
+    clean, problems = fm.check_localization({"es": {"LÍQUIDOS": "x", "Control::A::B": "y", "a.b-c_d": "z"}})
+    assert problems == [] and set(clean["es"]) == {"LÍQUIDOS", "Control::A::B", "a.b-c_d"}
+
+
+@pytest.mark.parametrize("section,fragment", [
+    ({"en": {"A|B": "a"}}, "may hold no space"), ({"en": {"": "a"}}, "may hold no space"), ({"en": {"A" * 121: "a"}}, "(1-120 characters)"),
+    ({"en": {"A\n": "a"}}, "may hold no space"), ({"en\n": {"A": "a"}}, "is not a locale"),
+])
+def test_check_localization_rejects_batch2(section, fragment):
+    assert any(fragment in p for p in fm.check_localization(section)[1])
+
+
+def test_unbalanced_body_is_flagged_not_refused():
+    items, problems = fm.check_code_behind([{"file_name": "A.ts", "handlers": [{"event": "b.onPressed", "body": "ok();"},
+                                                                               {"event": "onInitialized", "body": "f("}]}])
+    assert problems == []
+    assert [(h["event"], h["once"], h["unbalanced"]) for h in items[0]["handlers"]] == [("b.onPressed", False, False), ("onInitialized", True, True)]
+
+
+def test_code_behind_text_cannot_be_broken_out_of_its_comments():
+    items, _ = fm.check_code_behind([{"file_name": "A.ts", "description": "line1\r\nconsole.log('INJ'); */",
+                                      "handlers": [{"event": "b.onPressed", "body": "x();"}]}])
+    text = fm.code_behind_text(items[0], "b\n*/x")
+    head = text.split("\nimport {")[0]
+    assert all(ln.startswith("//") for ln in head.splitlines() if ln)            # 1.0: the second line of the description was code
+    assert "// line1 console.log('INJ'); * /" in head and "from bundle 'b * /x'." in head
+
+
+def test_code_behind_text_imports_a_framework_name_only_when_it_stands_alone():
+    items, _ = fm.check_code_behind([{"file_name": "A.js", "handlers": [
+        {"event": "b.onPressed", "body": "TcHmi.Symbol.writeEx(1); Log.info(2); my.Server.x(); $Theme.y(); myLocale.z(); Locale.get();"}]}])
+    text = fm.code_behind_text(items[0], "b1")
+    assert "import { EventProvider, Locale, Log } from 'Beckhoff.TwinCAT.HMI.Framework/index.esm.js';" in text
+    assert 'EventProvider.register("b.onPressed", (e, data) => {' in text
+
+
+def test_theme_and_control_comments_are_made_safe(db):
+    css = fm.theme_css_text({"name": "D", "classes": {}, "css": "", "activate": False}, "b*/1\nalert(1)")
+    assert css.count("*/") == 1 and css.splitlines()[0].endswith("from bundle 'b* /1 alert(1)'.")
+    c, problems = fm.check_control({"name": "Gg", "functions": [{"name": "reset", "description": "x */ static { console.log(1); } /**"}]}, db)
+    assert problems == []
+    js = fm.control_script(c, "b\n*/")
+    assert "    /** Function of the control. x * / static { console.log(1); } /** */" in js
+    assert js.splitlines()[1].startswith("// Generated by the twincat-visu-mcp engine from bundle 'b * /'.")
+    assert fm.control_files(c, "b\n*/")["Style.css"].splitlines()[0].endswith("from bundle 'b * /'.")
+
+
+@pytest.mark.parametrize("kw,fragment", [
+    ({"base": 5}, "base must be a control type name"),
+    ({"attributes": {"name": "Value"}}, "attributes must be a list"),
+    ({"events": "onX"}, "events must be a list"),
+    ({"functions": "reset"}, "functions must be a list"),
+    ({"attributes": [{"name": "Backgroundcolor", "type": "String"}]}, "'Backgroundcolor' is already a property of the base control"),
+    ({"attributes": [{"name": "Id", "type": "String"}]}, "'Id' is already a property of the base control"),
+    ({"functions": ["destroy"]}, "'destroy' is already a member of the control class"),
+    ({"functions": ["getValue"]}, "'getValue' is already a member of the control class"),
+    ({"functions": ["setOpacity"]}, "'setOpacity' is already a member of the control class"),
+    ({"functions": ["resetView", {"name": "resetView"}]}, "functions[1]: 'resetView' is already a member of the control class"),
+    ({"name": "DosingGauge\n"}, "capital letter"),
+    ({"namespace": "TcHmi.Controls.Transflo\n"}, "namespace"),
+    ({"events": ["onX\n"]}, "event name"),
+    ({"functions": ["reset\n"]}, "function name"),
+    ({"attributes": [{"name": "Value\n", "type": "REAL"}]}, "property name"),
+])
+def test_check_control_rejects_batch2(db, kw, fragment):
+    c, problems = fm.check_control(gauge(**kw), db)
+    assert c is None and any(fragment in p for p in problems), problems
+
+
+def test_check_control_collisions_without_a_schema():
+    assert any("'Id' is already a property" in p for p in fm.check_control(gauge(attributes=[{"name": "Id", "type": "String"}]), None)[1])
+    assert any("'constructor' is already a member" in p for p in fm.check_control(gauge(functions=["constructor"]), None)[1])
+    c, problems = fm.check_control(gauge(functions=["setOpacity"]), None)       # the base control's members are not known without a schema
+    assert problems == [] and c["functions"] == [{"name": "setOpacity", "description": ""}]
+
+
+def test_check_control_none_for_the_three_lists(db):
+    c, problems = fm.check_control(gauge(attributes=None, events=None, functions=None), db)
+    assert problems == [] and (c["attributes"], c["events"], c["functions"]) == ([], [], [])
+
+
+def test_property_attribute_is_our_rule_not_beckhoffs():
+    """'ShowXAxis' is data-tchmi-show-x-axis in Beckhoff's line chart; our rule gives another name, so the names
+    of a base control are never derived with it."""
+    assert fm.property_attribute("ShowXAxis") == "data-tchmi-show-xaxis"
+
+
+# ------------------------------------------------------------ review 2026-12-06, batch 3 (formats.py 1.3)
+
+@pytest.fixture
+def two_types_db(env, mini_packages):
+    """The mini schema plus three controls whose properties Value and BarColor have different types."""
+    from conftest import BK, FW, GEN, SYS, _write, attr, desc
+    from twincat_visu_mcp.te2000 import schema
+    folder = mini_packages / "Beckhoff.TwinCAT.HMI.Controls.14.1.0" / "runtimes" / "native1.12-tchmi"
+    _write(folder / "TcHmiGauge" / "Description.json", desc("TcHmiGauge", BK, f"{SYS}.TcHmiControl", version="14.1.0.0", attributes=[
+        attr("data-tchmi-value", GEN + "Number"), attr("data-tchmi-bar-color", FW + "SolidColor")]))
+    _write(folder / "TcHmiInput" / "Description.json", desc("TcHmiInput", BK, f"{SYS}.TcHmiControl", version="14.1.0.0", attributes=[
+        attr("data-tchmi-value", GEN + "String"), attr("data-tchmi-bar-color", FW + "Color")]))
+    _write(folder / "TcHmiMeter" / "Description.json", desc("TcHmiMeter", BK, f"{SYS}.TcHmiControl", version="14.1.0.0", attributes=[
+        attr("data-tchmi-value", GEN + "Number")]))
+    return schema.SchemaDB(schema.ingest([mini_packages]))
+
+
+def test_property_types_lists_every_type_with_its_controls(two_types_db):
+    assert fm.property_types(two_types_db, "Value") == {"tchmi:general#/definitions/Number": ["TcHmiGauge", "TcHmiMeter"],
+                                                         "tchmi:general#/definitions/String": ["TcHmiInput"]}
+    assert fm.property_types(two_types_db, "NoSuchProperty") == {}
+    assert list(fm.property_types(two_types_db, "BackgroundColor")) == ["tchmi:framework#/definitions/Color"]
+
+
+def test_theme_value_that_fits_one_of_two_types_is_accepted_with_a_note(two_types_db):
+    """1.2 checked against the control that sorts first: Value 5 was then refused or accepted by the alphabet."""
+    theme, problems = fm.check_theme({"name": "D", "classes": {"c": {"Value": 5}}}, two_types_db)
+    assert problems == [] and theme["classes"] == {"c": {"Value": 5}}
+    assert theme["notes"] == ["theme.classes.c.Value: the value does not fit String, the type this property has on TcHmiInput "
+                              "($: expected string, got number); do not give the class to those controls"]
+    theme, problems = fm.check_theme({"name": "D", "classes": {"c": {"Value": "x"}}}, two_types_db)
+    assert problems == [] and "does not fit Number, the type this property has on TcHmiGauge, TcHmiMeter" in theme["notes"][0]
+
+
+def test_theme_value_that_fits_no_type_is_a_problem_naming_all_of_them(two_types_db):
+    theme, problems = fm.check_theme({"name": "D", "classes": {"c": {"Value": True}}}, two_types_db)
+    assert theme is None and problems == ["theme.classes.c.Value: value does not fit Number or String: $: expected number, got boolean"]
+
+
+def test_theme_gradient_where_some_controls_take_a_solid_colour_only(two_types_db):
+    gradient = {"angle": 90, "stopPoints": [{"color": "#000", "stop": "0%"}, {"color": "#fff", "stop": "100%"}]}
+    theme, problems = fm.check_theme({"name": "D", "classes": {"c": {"BarColor": gradient}, "d": {"BarColor": {"color": "#fff"}}}}, two_types_db)
+    assert problems == [] and len(theme["notes"]) == 1
+    assert theme["notes"][0].startswith("theme.classes.c.BarColor: the value does not fit SolidColor, the type this property has on TcHmiGauge (")
+
+
+def test_theme_note_lists_at_most_six_controls(db, monkeypatch):
+    monkeypatch.setattr(fm, "property_types", lambda d, prop: {"tchmi:general#/definitions/Number": [f"C{i}" for i in range(8)],
+                                                               "tchmi:general#/definitions/String": ["Other"]})
+    theme, problems = fm.check_theme({"name": "D", "classes": {"c": {"Value": "x"}}}, db)
+    assert problems == [] and "on C0, C1, C2, C3, C4, C5 ... ($: expected number, got string)" in theme["notes"][0]
+
+
+def test_theme_value_of_a_type_that_is_not_ingested_is_not_judged(db, monkeypatch):
+    monkeypatch.setattr(fm, "property_types", lambda d, prop: {"tchmi:framework#/definitions/NotIngested": ["Some"]})
+    theme, problems = fm.check_theme({"name": "D", "classes": {"c": {"Value": {"anything": 1}}}}, db)
+    assert problems == [] and theme["notes"] == []
+
+
+def test_engine_reports_a_theme_note_as_a_warning(two_types_db, hmi):
+    pl = engine.plan(bundle([page(button(**{"class-names": ["c"]}))], theme={"name": "D", "classes": {"c": {"Value": 5}}}), hmi, two_types_db)
+    assert pl["ok"]
+    assert [(f.level, f.file, f.control, f.message) for f in pl["findings"] if f.rule == "THEME"] == [
+        ("WARN", "D.theme", "c", "Value: the value does not fit String, the type this property has on TcHmiInput "
+                                 "($: expected string, got number); do not give the class to those controls")]

@@ -95,4 +95,12 @@ The `Scene` attribute is an object. Lengths are scene units (use millimetres), r
 - A channel is a key of the `Values` attribute. Bind `Values` to a PLC structure; `"channel": "stTank.fLevel"` reads a nested member.
 - A wrong scene is rejected as a whole; `.onSceneError` carries every problem, and the control shows them.
 
-Limits: 500 parts, 2,000 motions, 400,000 triangles per STL file. No textures, no glTF, no shadows in this version.
+Limits: 500 parts, 2,000 motions, 400,000 triangles per STL file and 1,000,000 for all STL files of a scene
+together; an STL file is refused above 25 MB before it is read (binary STL is a fifth of the size of ASCII).
+No textures, no glTF, no shadows in this version.
+
+When a picture takes longer than the frame time even at the lowest resolution, the view draws less often (the gap
+becomes twice the time a picture takes), so the rest of the page stays responsive. `.onSceneError` is then raised
+once with `slow: true`; the picture stays right. A touch that is still down when the page is switched is
+forgotten, and a picture is drawn again when the browser gives the WebGL context back. None of this has been
+seen on a panel yet: it is unit-tested with Node only.

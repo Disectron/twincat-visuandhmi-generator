@@ -14,7 +14,8 @@
 //              MaxFps (number)     most pictures per second, 1..60, default 30
 //              Interactive (bool)  turn and zoom with touch / mouse, default true
 // Events       .onSceneLoaded      scene accepted and every model loaded
-//              .onSceneError       scene rejected or a model failed; argument { errors: [...] }
+//              .onSceneError       scene rejected or a model failed; argument { errors: [...] }. Also raised once,
+//                                  with slow: true, when a picture takes so long that the view draws less often
 //              .onPartPressed      a part was pressed; argument { part: "name" }
 // Functions    resetCamera()
 //
@@ -22,6 +23,9 @@
 //
 // Version history
 //   1.0  2026-12-05  First version.
+//   1.1  2026-12-06  Adversarial review 2026-12-06 (Y-F1, Y-F2): pointers are cancelled when the control leaves
+//                    the page and when the browser takes the pointer capture away; a picture is asked for when
+//                    the WebGL context comes back; .onSceneError is raised once when drawing cannot keep up.
 
 import { NullRenderer } from './adapter/nullRenderer.js';
 import { ThreeRenderer, webglAvailable } from './adapter/threeRenderer.js';
@@ -102,6 +106,8 @@ export class Scene3d extends TcHmi.Controls.System.TcHmiControl {
             this.__controller.pointerUp(e.pointerId, p[0], p[1]);
         });
         this.__listen(view, 'pointercancel', (e) => this.__controller.pointerCancel(e.pointerId));
+        // capture taken away without an "up" or "cancel" (another element captured, the view was hidden)
+        this.__listen(view, 'lostpointercapture', (e) => this.__controller.pointerCancel(e.pointerId));
         this.__listen(view, 'wheel', (e) => {
             e.preventDefault();
             this.__controller.wheel(e.deltaY);
@@ -123,6 +129,11 @@ export class Scene3d extends TcHmi.Controls.System.TcHmiControl {
         super.__detach();
         cancelAnimationFrame(this.__frameHandle);
         this.__frameHandle = 0;
+        if (this.__controller !== null) {
+            // a finger that is down now will never send "up" to this view: forget it, or no part can be
+            // pressed after the view comes back
+            this.__controller.cancelPointers();
+        }
         if (this.__resizeObserver !== null) {
             this.__resizeObserver.disconnect();
             this.__resizeObserver = null;
@@ -166,6 +177,11 @@ export class Scene3d extends TcHmi.Controls.System.TcHmiControl {
             renderer = new NullRenderer();
             this.__showMessage('3D view is not available: this browser has no WebGL.');
         }
+        renderer.onContextRestored = () => {
+            if (this.__controller !== null) {
+                this.__controller.requestRender();
+            }
+        };
         this.__controller = new Controller(renderer, {
             onLoaded: (detail) => {
                 this.__showMessage('');
@@ -175,7 +191,13 @@ export class Scene3d extends TcHmi.Controls.System.TcHmiControl {
                 this.__showMessage(detail.errors.join('\n'));
                 TcHmi.EventProvider.raise(this.__id + '.onSceneError', detail);
             },
-            onPartPressed: (detail) => TcHmi.EventProvider.raise(this.__id + '.onPartPressed', detail)
+            onPartPressed: (detail) => TcHmi.EventProvider.raise(this.__id + '.onPartPressed', detail),
+            // no message over the view: the picture is still right, it is only drawn less often
+            onSlow: (detail) => TcHmi.EventProvider.raise(this.__id + '.onSceneError', {
+                slow: true,
+                errors: ['a picture takes about ' + detail.pictureMs + ' ms on this panel; the view now draws at most every '
+                    + detail.intervalMs + ' ms so that the rest of the page stays responsive. Use models with fewer triangles.']
+            })
         }, { maxFps: this.__maxFps });
         this.__controller.setInteractive(this.__interactive !== false);
         if (this.__scene) {

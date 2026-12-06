@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from .page import EXT, Control, Page, parse_file
-from .schema import BINDING, SchemaDB
+from .schema import BINDING, SchemaDB, binding_note
 
 ROOT_FOR_EXT = {
     ".view": "TcHmi.Controls.System.TcHmiView",
@@ -168,15 +168,21 @@ def lint_page(
                 else:
                     add("WARN", "ATTR", c, line, f"{k} is not defined on {c.stype}; a base control is missing from the schema")
                 continue
+            note = None
             if BINDING.search(v):
-                if not d["bindable"]:
-                    add("WARN", "NOBIND", c, line, f"{k} is not bindable but holds a binding expression")
-                continue
+                note = binding_note(v)           # None: the whole value is one expression
+                if note is None:
+                    if not d["bindable"]:
+                        add("WARN", "NOBIND", c, line, f"{k} is not bindable but holds a binding expression")
+                    continue
             errs = db.check_literal(v, d["type"])
             if errs and v == "":
                 add("WARN", "EMPTY", c, line, f"{k} is empty; the control uses its default")
             elif errs:
-                add("ERROR", "VALUE", c, line, f"{k}=\"{v[:60]}\" does not fit {_tname(d['type'])}: {errs[0].replace('$: ', '')}")
+                add("ERROR", "VALUE", c, line, f"{k}=\"{v[:60]}\" does not fit {_tname(d['type'])}: {errs[0].replace('$: ', '')}"
+                                                + (f" ({note})" if note else ""))
+            elif note:
+                add("WARN", "BIND", c, line, f"{k}=\"{v[:60]}\": {note}; the text is shown as written")
         for s in c.scripts:
             if not s.valid or not s.target:
                 continue

@@ -29,7 +29,9 @@
 
 import { parseColor } from './color.js';
 
-export const LIMITS = { parts: 500, motions: 2000, nameLength: 64, urlLength: 400 };
+// triangles: all STL models of one scene together (each file has its own limit in stl.js); a scene of 500
+// parts with 400,000 triangles each would otherwise be accepted (review 2026-12-06, Y-F1)
+export const LIMITS = { parts: 500, motions: 2000, nameLength: 64, urlLength: 400, triangles: 1000000 };
 export const SHAPES = { box: 3, cylinder: 2, sphere: 1, cone: 2, plane: 2, stl: 0, group: 0 };
 export const NUMERIC_PROPERTIES = ['position.x', 'position.y', 'position.z', 'rotation.x', 'rotation.y', 'rotation.z',
     'scale.x', 'scale.y', 'scale.z', 'opacity'];

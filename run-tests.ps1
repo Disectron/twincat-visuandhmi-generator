@@ -10,14 +10,17 @@
                           e.g. a Python that ships inside another application). Nothing is installed into
                           the Python itself in either case.
   Step 3  unit tests (synthetic packages + Beckhoff's reference pages)
-  Step 4  tests against Beckhoff's real packages (only when -Packages or TWINCAT_VISU_PACKAGES is given)
-  Step 5  unit tests of the 3D control (JavaScript). They need Node.js 18 or newer; without it the step is
-          skipped and names the browser alternative (controls\run-3d-tests.cmd).
+  Step 4  tests against Beckhoff's real packages: the -Packages folder, or else Framework 14.3.500 and
+          Controls 14.4.64 fetched from nuget.org into .test-packages (tools\fetch_test_packages.py, once)
+  Step 5  unit tests of the 3D control (JavaScript). They need Node.js 18 or newer; without it the step
+          FAILS and names the browser alternative (controls\run-3d-tests.cmd).
+  No step is skipped: a test that cannot run is a failure (tests\conftest.py turns a skipped test into one).
   A full log is written to test-results.txt (send it back when something fails).
 
 .PARAMETER Packages
   Folder that holds the Beckhoff.TwinCAT.HMI.Framework.* and Beckhoff.TwinCAT.HMI.Controls.* package folders,
-  for example the Packages folder of a TE2000 project.
+  for example the Packages folder of a TE2000 project. Optional: without it the versions the tests were
+  measured with are fetched from nuget.org. With your project's newer packages some expected values may differ.
 
 .EXAMPLE
   run-tests.cmd
@@ -33,6 +36,9 @@
                      C:\easytime\Python: venvlauncher.exe missing). No longer stops on text a tool writes to
                      the error stream. Added run-tests.cmd.
     1.2  2026-12-05  Step 5: JavaScript unit tests of the 3D control, when Node.js is installed.
+    1.3  2026-12-06  No skipped steps (Ryan): step 4 fetches the packages when none are given, step 5 fails
+                     without Node.js, a wrong -Packages path fails. The exit code is 1 for any failure (the
+                     largest exit code was used, which is 0 when a step ends with a negative code).
 #>
 param([string]$Packages = $env:TWINCAT_VISU_PACKAGES)
 
@@ -90,14 +96,21 @@ if ($unit -eq 0) { Done "all unit tests passed" } else { Fail "unit tests failed
 
 Step 4 "Tests against Beckhoff's real packages"
 $real = 0
-if ($Packages -and (Test-Path $Packages)) {
+if ($Packages -and -not (Test-Path $Packages)) {
+    Fail "-Packages '$Packages' is not a folder"
+    $real = 1
+} elseif (-not $Packages) {
+    Write-Host "      no -Packages folder given: fetching Framework 14.3.500 and Controls 14.4.64 from nuget.org (first run only) ..."
+    $Packages = Join-Path $root ".test-packages"
+    & $runPy (Join-Path $root "tools\fetch_test_packages.py") $Packages 2>&1 | Tee-Object -FilePath $log -Append
+    if ($LASTEXITCODE -ne 0) { Fail "could not fetch the packages (see the lines above)"; $real = 1 }
+}
+if ($real -eq 0) {
     $env:TWINCAT_VISU_PACKAGES = $Packages
     Write-Host "      packages: $Packages"
     & $runPy -m pytest tests\test_real_packages.py -q --tb=short -p no:cacheprovider 2>&1 | Tee-Object -FilePath $log -Append
     $real = $LASTEXITCODE
     if ($real -eq 0) { Done "real-package tests passed" } else { Fail "real-package tests failed (exit code $real)" }
-} else {
-    Write-Host "      skipped - pass -Packages <folder> to run them" -ForegroundColor Yellow
 }
 
 Step 5 "Unit tests of the 3D control (JavaScript)"
@@ -109,10 +122,11 @@ if ($node) {
     $js = $LASTEXITCODE
     if ($js -eq 0) { Done "3D control tests passed" } else { Fail "3D control tests failed (exit code $js)" }
 } else {
-    Write-Host "      skipped - Node.js is not installed. To run them in your browser instead: controls\run-3d-tests.cmd" -ForegroundColor Yellow
-    "3D control tests skipped: Node.js not installed" | Out-File -FilePath $log -Append
+    Fail "Node.js is not installed, so the 3D control tests did not run. Install Node.js 18 or newer (nodejs.org), or run them in your browser: controls\run-3d-tests.cmd"
+    "3D control tests NOT run: Node.js not installed" | Out-File -FilePath $log -Append
+    $js = 1
 }
 
 Write-Host ""
 if ($unit -eq 0 -and $real -eq 0 -and $js -eq 0) { Write-Host "RESULT: PASS" -ForegroundColor Green } else { Write-Host "RESULT: FAIL  (log: $log)" -ForegroundColor Red }
-exit ([Math]::Max([Math]::Max($unit, $real), $js))
+if ($unit -eq 0 -and $real -eq 0 -and $js -eq 0) { exit 0 } else { exit 1 }
