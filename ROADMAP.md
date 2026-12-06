@@ -119,8 +119,9 @@ the 3D control's JavaScript tests; `te2000/formats.py` and `plugin/launch.py` mu
 | R3 | Edit existing pages: change, add and remove controls of a page on disk through its spec, with the round-trip check as the gate | a page edited twice still rebuilds identically apart from the edit |
 | R4 | Operator-HMI patterns (alarm list, recipe, manual operation, trend, login) | each loads in the Designer and is marked verified by a human |
 
-Still open from the review until checked on the Windows PC / in TcXaeShell: the first start of the plugin
-(`import mcp` after `pip --target`; stage 6 of `run-local-ci.cmd` answers it), a locked `tchmiconfig.json`, whether the Designer needs or regenerates
+Checked on the Windows PC (`run-local-ci.cmd`, RESULT: PASS on 2026-12-06): the plugin's first start, also on a
+Python without mcp (pip --target needs the `.pth` files read: launcher 1.2), and the real-package tests plus the
+package sweep against the project's own packages. Still open until checked in TcXaeShell: a locked `tchmiconfig.json`, whether the Designer needs or regenerates
 `content[]` / `userControls[]` / `views[]`, `<!--` in a JSON block in the Designer's own loader, and the
 engine-proof bundle in TcHmiProject6 (stage 7 of `run-local-ci.cmd` writes it into a copy; the Designer load is
 Ryan's step).

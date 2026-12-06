@@ -154,3 +154,23 @@ values for every real-package test as the reference folder.
     are notes; an attribute with such a type would still be an offender.
 - Stage 7 stopped: the solution folder holds three .hmiproj (the project and two backups). engine_proof.py 1.1
   takes the one the .sln lists.
+
+### Third local run: RESULT: PASS (2026-12-06)
+
+All seven stages pass on the Windows PC (`local-ci\local-ci-log.txt` of 07:54):
+- Stage 3: 1,990 passed, 0 skipped; formats.py and launch.py 100 % (launch.py 72 statements, 18 branches).
+- Stage 4: the project's packages (84 controls, 1,556 attributes, 556 value types, 62 function descriptions):
+  100 of 100 tests pass. Sweep notes only: the four general types of Functions 14.7.3, three empty-text
+  defaults of TcHmiBreadcrumb (left out by the builder), TcHmiBreadcrumb defined in BaseTemplate and in
+  ResponsiveNavigation (nothing refers to the type name).
+- Stage 6: 6a starts in 3 s with mcp 2.3.0 / pydantic 2.14.3 from `C:\easytime\Python\Lib\site-packages`. 6b
+  (python -S) installs mcp 2.3.0 and pywin32 312 into the dependency folder (51 s) and answers. **Item 19
+  closed with evidence**: `import pywintypes, win32api` fails with `ModuleNotFoundError: No module named
+  'pywintypes'` when the folder is only put on the path, and works with `site.addsitedir`; launch.py 1.2 does
+  the latter and 6b's handshake passes with it.
+- Stage 7: the engine-proof bundle written into a copy of TcHmiProject6 (the project the .sln lists): 8 files,
+  the two language files merged, 6 project-file entries, dependency file and theme registered; 0 lint errors,
+  0 design warnings. The Designer step (open the copy in TcXaeShell, five checks) is Ryan's.
+- Open, not in this branch: a first start that installs takes about a minute; Claude Code may mark the server
+  failed before it answers (MCP_TIMEOUT, default not documented). A one-time install command before the first
+  start would avoid it.
