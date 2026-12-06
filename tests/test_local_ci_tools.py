@@ -9,6 +9,8 @@ test_package_sweep.py; here defects are planted into the synthetic packages and 
 Version history
   1.0  2026-12-06  First version.
   1.1  2026-12-06  plugin_smoke 1.1: --no-site, where mcp comes from, the pywin32 probe after a failed start.
+  1.2  2026-12-06  engine_proof 1.1 (the project the .sln lists, --hmi-project); sweep 1.1 (two controls with
+                   one short name, types only function descriptions use).
 """
 import importlib.util
 import json
@@ -234,6 +236,53 @@ def test_a_project_without_packages_needs_the_packages_option(proof, tmp_path, c
     assert proof.main(["--project", str(sol), "--into", str(tmp_path / "out2"), "--bundle", str(bundle_file(tmp_path)), "--packages", str(pkgs)]) == 0
 
 
+SLN = """\ufeff
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{B1E792BE-AA5F-4E3C-8C82-674BF9C0715B}") = "TcHmiProject6", "TcHmiProject6\\TcHmiProject6.hmiproj", "{11111111-2222-3333-4444-555555555555}"
+EndProject
+Project("{B1E792BE-AA5F-4E3C-8C82-674BF9C0715B}") = "Plc", "Plc\\Plc.tsproj", "{66666666-2222-3333-4444-555555555555}"
+EndProject
+"""
+
+
+def test_the_solution_file_names_the_hmi_project(proof, tmp_path):
+    (tmp_path / "S.sln").write_text(SLN, encoding="utf-8")
+    assert proof.sln_projects(tmp_path / "S.sln", (".hmiproj", ".tchmiproj")) == ["TcHmiProject6/TcHmiProject6.hmiproj"]
+
+
+def with_backups(tmp_path, sln_text=SLN):
+    """TcHmiProject6 as it is on Ryan's PC: two backup copies of the project in the solution folder."""
+    sol, hmi = solution(tmp_path)
+    for backup in ("TcHmiProject6_backup_2026-12-05", "tools/hmi-library/backup_before_register"):
+        (sol / backup).mkdir(parents=True)
+        (sol / backup / "TcHmiProject6.hmiproj").write_text((hmi / "TcHmiProject6.hmiproj").read_text(encoding="utf-8"), encoding="utf-8")
+    (sol / "TcHmiProject6.sln").write_text(sln_text, encoding="utf-8")
+    return sol, hmi
+
+
+def test_backup_copies_of_the_project_do_not_stop_the_proof(proof, tmp_path, capsys, isolated):
+    sol, hmi = with_backups(tmp_path)
+    assert proof.main(["--project", str(sol), "--into", str(tmp_path / "out"), "--bundle", str(bundle_file(tmp_path))]) == 0
+    out = capsys.readouterr().out
+    assert "HMI project TcHmiProject6" in out and "the HMI project TcHmiProject6.sln lists" in out
+    copy = next((tmp_path / "out").iterdir())
+    assert (copy / "TcHmiProject6" / "Pages" / "Proof.content").is_file()
+    assert not list(copy.glob("TcHmiProject6_backup_*/Pages")) and not list(copy.glob("tools/**/Pages"))
+
+
+def test_a_solution_that_lists_two_hmi_projects_needs_hmi_project(proof, tmp_path, capsys, isolated):
+    two = SLN.replace('"Plc", "Plc\\Plc.tsproj"', '"Old", "TcHmiProject6_backup_2026-12-05\\TcHmiProject6.hmiproj"')
+    sol, hmi = with_backups(tmp_path, two)
+    assert proof.main(["--project", str(sol), "--into", str(tmp_path / "out"), "--bundle", str(bundle_file(tmp_path))]) == 1
+    assert "lists 2 HMI projects" in capsys.readouterr().out
+    assert proof.main(["--project", str(sol), "--into", str(tmp_path / "out2"), "--bundle", str(bundle_file(tmp_path)),
+                       "--hmi-project", "TcHmiProject6\\TcHmiProject6.hmiproj"]) == 0
+    assert "given with --hmi-project" in capsys.readouterr().out
+    assert proof.main(["--project", str(sol), "--into", str(tmp_path / "out3"), "--bundle", str(bundle_file(tmp_path)),
+                       "--hmi-project", "Nope/Nope.hmiproj"]) == 1
+    assert "no such file in the solution folder" in capsys.readouterr().out
+
+
 # ------------------------------------------------------------------------------------------------ the sweep finds defects
 
 def plant(root: Path) -> Path:
@@ -285,6 +334,57 @@ def test_the_sweep_names_a_planted_defect(planted, check, expected):
     with pytest.raises(pytest.fail.Exception) as e:
         getattr(sweep_module, check)(sweep=sw)
     assert expected in str(e.value)
+
+
+def clean(root: Path) -> Path:
+    """The synthetic packages without their deliberate defects (the control without its base, the broken file),
+    with framework events, a second control named TcHmiButton in another namespace (as TcHmiBreadcrumb is in
+    ResponsiveNavigation and BaseTemplate), and a function description with a general type the server's table
+    does not hold (as Functions 14.7.3 has)."""
+    import shutil
+    write_packages(root)
+    ct = root / "Beckhoff.TwinCAT.HMI.Controls.14.1.0" / "runtimes" / "native1.12-tchmi"
+    fw = root / "Beckhoff.TwinCAT.HMI.Framework.14.0.0" / "runtimes" / "native1.12-tchmi"
+    shutil.rmtree(ct / "Orphan")
+    shutil.rmtree(ct / "TcHmiButton" / "Broken")
+    d = json.loads((fw / "Description.json").read_text(encoding="utf-8"))
+    d["events"] = [{"name": "onInitialized"}]
+    (fw / "Description.json").write_text(json.dumps(d), encoding="utf-8")
+    twin = json.loads((ct / "TcHmiButton" / "Description.json").read_text(encoding="utf-8"))
+    twin["namespace"] = "TcHmi.Controls.Other"
+    (ct / "OtherButton").mkdir()
+    (ct / "OtherButton" / "Description.json").write_text(json.dumps(twin), encoding="utf-8")
+    (ct / "Fn").mkdir()
+    (ct / "Fn" / "ToTimeString.function.json").write_text(json.dumps({"function": {
+        "name": "ToTimeString", "namespace": "TcHmi.Functions.Beckhoff", "returnValue": {"type": "tchmi:general#/definitions/String"},
+        "arguments": [{"name": "timeZone", "type": "tchmi:general#/definitions/TimeZone"}]}}), encoding="utf-8")
+    return root
+
+
+@pytest.fixture
+def cleaned(tmp_path, monkeypatch):
+    import test_package_sweep as sweep_module
+    from twincat_visu_mcp.te2000 import schema
+    monkeypatch.setenv("TWINCAT_VISU_DATA", str(tmp_path / "data"))
+    monkeypatch.setattr(sweep_module, "_results", {})
+    folders = [clean(tmp_path / "pkgs")]
+    return sweep_module, sweep_module.Sweep(schema.SchemaDB(schema.ingest(folders)), folders)
+
+
+def test_two_controls_with_one_short_name_get_their_own_ids(cleaned, tmp_path):
+    sweep_module, sw = cleaned
+    assert {"TcHmi.Controls.Beckhoff.TcHmiButton", "TcHmi.Controls.Other.TcHmiButton"} <= set(sw.visible)
+    assert sweep_module._cid("TcHmi.Controls.Beckhoff.TcHmiButton") != sweep_module._cid("TcHmi.Controls.Other.TcHmiButton")
+    sweep_module.test_every_event_is_accepted_in_code_behind(sweep=sw, tmp_path=tmp_path)
+    assert sweep_module._results["events: every event in a code-behind handler"]["offenders"] == []
+
+
+def test_a_type_only_a_function_description_uses_is_a_note(cleaned):
+    sweep_module, sw = cleaned
+    sweep_module.test_every_type_the_packages_use_resolves(sweep=sw)
+    r = sweep_module._results["types: every type the packages use resolves"]
+    assert r["offenders"] == [] and r["checked"]["function descriptions"] == 2
+    assert any("tchmi:general#/definitions/TimeZone" in n and "TcHmi.Functions.Beckhoff.ToTimeString(timeZone)" in n for n in r["notes"])
 
 
 def test_a_sweep_that_checks_nothing_fails(planted):

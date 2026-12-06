@@ -138,3 +138,19 @@ values for every real-package test as the reference folder.
   (`use_site_dir`); `run-local-ci.cmd` 1.1 stage 6b (python -S) tries the install path, and its pywin32
   probe shows the import with and without `site.addsitedir`, which is the evidence the verdict asked for.
 - Stages 4 and 7 did not run (the example placeholder was passed as -Project); rerun pending.
+
+### Second local run: the project's own packages (2026-12-06)
+
+- Stage 4 against TcHmiProject6\Packages (Controls 14.9.10, Framework 14.7.23, BaseTemplate 14.7.4, Functions
+  14.7.3, ResponsiveNavigation 14.6.4, Alarm / EventLogger / RecipeManagement / EcDiagnostics 25.0.122; 83
+  controls, 1,552 attributes): all 83 real-package tests pass; 15 of 17 sweep checks pass at once.
+- Two sweep checks failed, both from the sweep itself, not the server:
+  - code-behind events (2,129 offenders): two packages have a control named `TcHmiBreadcrumb`, the sweep's page
+    of every visible control gave both the id `swp_TcHmiBreadcrumb`, the page was refused, and every handler then
+    named a control "not in the bundle". Ids now come from the full name (test_package_sweep.py 1.1).
+  - types (12 offenders): function descriptions of Functions 14.7.3 use `tchmi:general` BigInt, Locale,
+    ProjectLocale and TimeZone, which the server's hand-written general table does not hold (the HMI server
+    defines them; no package ships their schema). Nothing in the server reads function descriptions, so these
+    are notes; an attribute with such a type would still be an offender.
+- Stage 7 stopped: the solution folder holds three .hmiproj (the project and two backups). engine_proof.py 1.1
+  takes the one the .sln lists.

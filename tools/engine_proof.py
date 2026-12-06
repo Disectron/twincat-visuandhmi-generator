@@ -2,9 +2,12 @@
 
     python tools/engine_proof.py --project <folder of the HMI project or its solution> [--into <work folder>]
                                  [--bundle examples/engine-proof.bundle.json] [--packages <Packages folder>]
+                                 [--hmi-project <path of the .hmiproj, relative to the solution folder>]
 
 Steps, a line each:
-  1. find the solution folder (the .sln) and the HMI project (.hmiproj) the given folder means
+  1. find the solution folder (the .sln) and the HMI project (.hmiproj) the given folder means: the one the
+     .sln lists (a solution folder may hold old copies of the project, which the .sln does not list), else the
+     only one in the folder, else --hmi-project
   2. copy the solution folder into the work folder (build output is left out: .vs, bin, obj, _Boot,
      _CompileInfo). The original is only read, so this runs while TcXaeShell has the original open (TcUnit).
   3. ingest the control schema from the project's own packages (the Beckhoff.TwinCAT.HMI.* folders inside the
@@ -21,12 +24,16 @@ data folder with the schema and the engine's backup folder is removed.
 
 Version history
   1.0  2026-12-06  First version (local CI run, run-local-ci.ps1 step 6).
+  1.1  2026-12-06  The HMI project is the one the .sln lists: TcHmiProject6 holds two backup copies of its
+                   project (TcHmiProject6_backup_2026-12-05, tools/hmi-library/backup_before_register), and 1.0
+                   stopped with "holds 3 projects". --hmi-project picks one by hand.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -59,6 +66,15 @@ def find_solution(given: Path) -> tuple[Path, Path | None]:
     return given, None
 
 
+SLN_PROJECT = re.compile(r'^Project\("\{[^}]*\}"\)\s*=\s*"[^"]*"\s*,\s*"([^"]+)"', re.M)
+
+
+def sln_projects(sln: Path, extensions: tuple[str, ...]) -> list[str]:
+    """Paths (relative to the solution folder, with /) of the projects with these extensions that the .sln lists."""
+    text = sln.read_text(encoding="utf-8-sig", errors="replace")
+    return [m.replace("\\", "/") for m in SLN_PROJECT.findall(text) if m.lower().endswith(extensions)]
+
+
 def copy_tree(src: Path, dest: Path) -> int:
     """Copy src into dest without build output. Prints a line every 500 files. Returns the number of files."""
     n = 0
@@ -83,7 +99,7 @@ def package_folders(root: Path) -> list[Path]:
     return out
 
 
-def run(project: Path, into: Path, bundle_file: Path, packages: Path | None) -> int:
+def run(project: Path, into: Path, bundle_file: Path, packages: Path | None, hmi_project: str | None = None) -> int:
     problems: list[str] = []
     say(f"[1/7] finding the solution and the HMI project for {project} ...")
     if not project.is_dir():
@@ -111,13 +127,25 @@ def run(project: Path, into: Path, bundle_file: Path, packages: Path | None) -> 
     from twincat_visu_mcp.common.registry import load_house, prefix_for
     from twincat_visu_mcp.te2000 import design, engine, schema
     from twincat_visu_mcp.te2000.lint import lint_file
-    from twincat_visu_mcp.te2000.project import choose_project_file, find_project_files
+    from twincat_visu_mcp.te2000.project import PROJECT_EXT, choose_project_file, find_project_files
     try:
-        try:
-            hmi, note = choose_project_file(target, find_project_files(target))
-        except ValueError as e:
-            say(f"FAILED: {e}")
+        listed = sln_projects(target / sln.name, PROJECT_EXT) if sln else []
+        if hmi_project:
+            hmi, note = target / hmi_project.replace("\\", "/"), "given with --hmi-project"
+            if not hmi.is_file():
+                say(f"FAILED: --hmi-project {hmi_project}: no such file in the solution folder")
+                return 1
+        elif len(listed) == 1:
+            hmi, note = target / listed[0], f"the HMI project {sln.name} lists"
+        elif len(listed) > 1:
+            say(f"FAILED: {sln.name} lists {len(listed)} HMI projects ({', '.join(listed)}); name one with --hmi-project")
             return 1
+        else:
+            try:
+                hmi, note = choose_project_file(target, find_project_files(target))
+            except ValueError as e:
+                say(f"FAILED: {e}")
+                return 1
         if hmi is None:
             say(f"FAILED: no HMI project file (.hmiproj) under {target}")
             return 1
@@ -192,11 +220,12 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--into", default=str(ROOT / "_proof"), help="where the copy goes (default: _proof in this repository)")
     ap.add_argument("--bundle", default=str(ROOT / "examples" / "engine-proof.bundle.json"))
     ap.add_argument("--packages", default=None, help="Packages folder, when the project has none inside it")
+    ap.add_argument("--hmi-project", default=None, help="the .hmiproj to use, relative to the solution folder")
     a = ap.parse_args(argv)
     into = Path(a.into).expanduser().resolve()
     into.mkdir(parents=True, exist_ok=True)
     return run(Path(a.project).expanduser().resolve(), into, Path(a.bundle).resolve(),
-               Path(a.packages).expanduser().resolve() if a.packages else None)
+               Path(a.packages).expanduser().resolve() if a.packages else None, a.hmi_project)
 
 
 if __name__ == "__main__":

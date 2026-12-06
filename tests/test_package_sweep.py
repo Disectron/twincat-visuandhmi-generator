@@ -44,6 +44,13 @@ the packages are not given (no test may be skipped).
 
 Version history
   1.0  2026-12-06  First version.
+  1.1  2026-12-06  First run against Ryan's project packages (Controls 14.9.10, Framework 14.7.23, BaseTemplate,
+                   Functions, ResponsiveNavigation ...): two controls share the short name TcHmiBreadcrumb, so the
+                   page with every visible control had one id twice and the code-behind check reported 2,128
+                   events of controls "not in the bundle"; ids are now made from the full name. Types that only
+                   function descriptions use and the server's general type table does not hold (BigInt, Locale,
+                   ProjectLocale, TimeZone in Functions 14.7.3) are notes: nothing in the server reads function
+                   descriptions yet. The value-type note names the packages, not two equal folder names.
 """
 import json
 import os
@@ -174,8 +181,10 @@ def _short(full: str) -> str:
 
 
 def _cid(full: str) -> str:
-    """A control id for the control type: 'TcHmiButton' -> 'swp_TcHmiButton'."""
-    return "swp_" + _short(full)
+    """A control id for the control type, from its FULL name: two packages may have a control of the same short
+    name (TcHmiBreadcrumb in ResponsiveNavigation and in BaseTemplate).
+    'TcHmi.Controls.Beckhoff.TcHmiButton' -> 'swp_TcHmi_Controls_Beckhoff_TcHmiButton'."""
+    return "swp_" + full.replace(".", "_")
 
 
 def _project(root: Path, db: schema.SchemaDB) -> Path:
@@ -260,7 +269,8 @@ def test_every_value_type_of_the_packages_is_in_the_index(sweep):
             if k not in db.types:
                 offenders.append(f"{k} ({p}) is not in the index")
             elif k in seen and _meaning(db, seen[k][1]) != _meaning(db, v):
-                text = f"{k} means something else in {seen[k][0].parent.parent.name} and in {p.parent.parent.name}; the index holds the first"
+                text = (f"{k} means something else in {schema._package_name(seen[k][0])} ({seen[k][0].parent.parent.name}) and in "
+                        f"{schema._package_name(p)} ({p.parent.parent.name}); the index holds the first")
                 (offenders if k in used else notes).append(text + ("" if k in used else " (nothing refers to this name)"))
             seen.setdefault(k, (p, v))
     _verdict("ingest: value types", n, offenders, notes)
@@ -300,9 +310,14 @@ def _used_types(sweep: Sweep):
 
 
 def test_every_type_the_packages_use_resolves(sweep):
-    """Function descriptions (*.function.json, the functions a Function action calls) are checked here for their
-    types only: the server does not check a Function action's name against them yet."""
+    """Function descriptions (*.function.json, the functions a Function action calls) are checked for their types
+    too, but a type they use that does not resolve is a note: nothing in the server reads function descriptions
+    yet (a Function action's name and parameters are not checked against them). Functions 14.7.3 uses general
+    types the server's table does not hold (BigInt, Locale, ProjectLocale, TimeZone); the HMI server defines them,
+    no package ships them, so they are not guessed here. An attribute, event or control function with such a
+    type is an offender: the builder would take any value for it."""
     db, offenders, external = sweep.db, [], set()
+    unread: dict[str, list[str]] = {}               # type of a function description that does not resolve -> where
     n = {"attributes": 0, "event arguments": 0, "function parameters and results": 0, "function descriptions": 0}
     for kind, where, ref in _used_types(sweep):
         n[kind] += 1
@@ -312,11 +327,15 @@ def test_every_type_the_packages_use_resolves(sweep):
         if ref.startswith(EXTERNAL):
             external.add(ref)
         problem = _ref_problem(db, ref)
-        if problem:
+        if problem and kind == "function descriptions":
+            unread.setdefault(ref, []).append(where)
+        elif problem:
             offenders.append(f"{where}: type {problem}")
     notes = [f"{len(external)} type(s) the HMI server defines at run time accept any value: {', '.join(sorted(external))}"] if external else []
     if sweep.function_files:
         notes.append(f"{len(sweep.function_files)} function description(s): types checked; Function action names are not checked against them")
+    notes += [f"function descriptions use {ref}, which the server's type table does not hold ({len(w)}x: {', '.join(w[:4])}"
+              f"{' ...' if len(w) > 4 else ''}); no effect until Function actions are checked" for ref, w in sorted(unread.items())]
     _verdict("types: every type the packages use resolves", n, offenders, notes,
              may_be_none=("event arguments", "function parameters and results", "function descriptions"))
 

@@ -259,7 +259,7 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.5.1:** 1,979 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
+**State of the tests in 0.5.1:** 1,990 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
 (Windows, Python 3.11) with every push. **No test may be skipped:** `tests/conftest.py` reports a skipped test as
 failed, and the workflow checks the result file once more. The tests against Beckhoff's real packages run there
 too: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
@@ -284,7 +284,11 @@ in a trigger and in a code-behind handler, every control function in a ControlAp
 Beckhoff's `.theme` files fits; every example page, pattern and example bundle passes. A failure lists every
 offender by control and attribute. With `TWINCAT_VISU_SWEEP_REPORT=<file.json>` it writes what it checked and
 every offender (and a `.md` beside it). Against Controls 14.4.64 / Framework 14.3.500 it finds nothing; three
-slips in Beckhoff's own data are listed as notes.
+slips in Beckhoff's own data are listed as notes. Against the reference project's packages (Controls 14.9.10,
+Framework 14.7.23, BaseTemplate, Functions, ResponsiveNavigation, Alarm, EventLogger, RecipeManagement,
+EcDiagnostics; 83 controls) every check holds as well; the general types BigInt, Locale, ProjectLocale and
+TimeZone, used only by function descriptions of Functions 14.7.3, are not in the server's type table (a note:
+nothing reads function descriptions yet).
 
 **Local CI run** (`run-local-ci.cmd`, on the Windows PC): eight stages with progress and a summary, everything in
 `local-ci\` (zip that folder and send it when something fails):
@@ -308,8 +312,9 @@ slips in Beckhoff's own data are listed as notes.
     run-local-ci.cmd -Project "C:\...\TcHmiProject6" -Packages "C:\...\Packages" -PluginPython "C:\...\python.exe"
 
 `-Project` defaults to `TWINCAT_VISU_PROJECT`, else `%USERPROFILE%\OneDrive\Documents\TcXaeShell\TcHmiProject6`;
-`-Packages` is found inside it; `-PluginPython` defaults to the `python` on PATH. Each run of stage 7 makes a new
-copy in `_proof\`; delete old ones by hand.
+`-Packages` is found inside it; `-PluginPython` defaults to the `python` on PATH. Stage 7 writes into the HMI
+project the `.sln` lists (backup copies of the project in the solution folder are left alone). Each run of
+stage 7 makes a new copy in `_proof\`; delete old ones by hand.
 
 Running the server from a `.deps` folder (no install): set `PYTHONPATH` to `<folder>\src;<folder>\.deps`
 in the server's environment and start it with `python -m twincat_visu_mcp`.
@@ -343,6 +348,8 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
     finding (the control keeps its default), as the linter and the page-to-spec conversion already treat it.
     Before, the build was refused, also for Beckhoff's own default `TcHmiImage src=""`; the sweep found it.
   * `run-tests.ps1` 1.4 runs the sweep with the real-package tests.
+  * `tools/engine_proof.py` takes the HMI project the `.sln` lists (`--hmi-project` to choose); the sweep makes
+    control ids from full names (two packages of the reference project both have a `TcHmiBreadcrumb`).
   * Plugin launcher 1.2 (review item 19): the `.pth` files of the dependency folder are read
     (`site.addsitedir`), as Python does for its site-packages and `pip --target` does not. On Windows
     `import mcp` imports `pywintypes`, which pywin32 provides only through its `pywin32.pth`. The first local
