@@ -18,6 +18,9 @@ How it works now
 
 Version history
   1.0  2026-12-06  First version.
+  1.1  2026-12-06  restore() names, per file, the later runs that wrote it again ("written_later"). The second
+                   end-to-end test restored a run whose file a later run had replaced, without a word; the later
+                   version was saved by the restore, but nothing said that it had been there.
 """
 
 from __future__ import annotations
@@ -164,6 +167,37 @@ def list_runs(project: Optional[str] = None) -> list[dict[str, Any]]:
     return out
 
 
+def _run_order(name: str) -> tuple[str, int]:
+    """Sort key of a run folder name '<UTC stamp>-<n>': by stamp, then by n as a number (-10 after -9)."""
+    stamp, _, n = name.rpartition("-")
+    return (stamp, int(n)) if n.isdigit() else (name, 0)
+
+
+def written_later(run_folder: Path, rels: list[str]) -> dict[str, list[str]]:
+    """For each of `rels` (paths relative to the project root): the run folders of the same project, later than
+    `run_folder`, that replaced or created it again. Oldest first; files no later run touched are left out."""
+    run_folder = Path(run_folder)
+    try:
+        root = json.loads((run_folder / MANIFEST).read_text(encoding="utf-8-sig")).get("project_root")
+    except (OSError, ValueError):
+        return {}
+    out: dict[str, list[str]] = {}
+    later = sorted((r for r in run_folder.parent.iterdir() if r.is_dir() and _run_order(r.name) > _run_order(run_folder.name)),
+                   key=lambda r: _run_order(r.name))
+    for run in later:
+        try:
+            man = json.loads((run / MANIFEST).read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if man.get("project_root") != root:
+            continue
+        touched = set(man.get("replaced", [])) | set(man.get("created", []))
+        for rel in rels:
+            if rel in touched:
+                out.setdefault(rel, []).append(run.name)
+    return out
+
+
 def restore(run_folder: Path, remove_created: bool = False) -> dict[str, Any]:
     """Copy the files saved by one run back to the project. The current state of each of those files is first
     saved in a new run folder (label 'before restore'), so a restore can itself be undone.
@@ -178,6 +212,7 @@ def restore(run_folder: Path, remove_created: bool = False) -> dict[str, Any]:
     project_root = Path(str(man.get("project_root") or ""))
     if not project_root.is_dir():
         raise ValueError(f"the project folder of this run no longer exists: {project_root}")
+    later = written_later(run_folder, list(man.get("replaced", [])))      # before the guard adds its own run folder
     guard = BackupRun(project_root, label=f"before restore of {run_folder.name}")
     restored: list[str] = []
     removed: list[str] = []
@@ -196,4 +231,5 @@ def restore(run_folder: Path, remove_created: bool = False) -> dict[str, Any]:
                 guard.save(target)
                 target.unlink()
                 removed.append(rel)
-    return {"project_root": str(project_root), "restored": restored, "removed": removed, "state_before_restore": guard.close()}
+    return {"project_root": str(project_root), "restored": restored, "removed": removed, "written_later": later,
+            "state_before_restore": guard.close()}

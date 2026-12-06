@@ -259,7 +259,7 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.5.2:** 1,998 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
+**State of the tests in 0.5.3:** 2,015 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
 (Windows, Python 3.11) with every push. **No test may be skipped:** `tests/conftest.py` reports a skipped test as
 failed, and the workflow checks the result file once more. The tests against Beckhoff's real packages run there
 too: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
@@ -314,6 +314,7 @@ nothing reads function descriptions yet).
 **End-to-end test through Claude Code** (`tools/mcp-e2e-test.md`): a prompt that has Claude Code call every
 tool, resource and human-only command against a second server instance with its own data folder, build and
 save into a copy of the project, and write a report to paste back. First run (0.5.1): 119 calls, 117 passed.
+Second run (0.5.2): 134 calls, all passed; its notes are fixed in 0.5.3.
 
 `-Project` defaults to `TWINCAT_VISU_PROJECT`, else `%USERPROFILE%\OneDrive\Documents\TcXaeShell\TcHmiProject6`;
 `-Packages` is found inside it; `-PluginPython` defaults to the `python` on PATH. Stage 7 writes into the HMI
@@ -343,6 +344,22 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 ## Version history
 
+* 0.5.3 (2026-12-06) Notes of the second end-to-end test through Claude Code (134 calls, none failed).
+  * `te2000_schema_search` gives the total and says how to see the rest; its JSON is now
+    `{"total", "more", "hits"}` instead of a bare list.
+  * The binding manifest shows how often an expression is used (`(2x)`) in markdown as well.
+  * `te2000_house_theme` refuses an invalid theme name instead of returning it with a "problems" line.
+  * `te2000_pattern_save` says when it replaced an earlier user pattern of the same name.
+  * A path that does not exist is named in the server's words (lint, design check, binding manifest, and the
+    `check` / `design` commands), not as `[Errno 2]`.
+  * `tf1800_member_map` says when nothing matches and how many entries it did not list.
+  * `te2000_scan_project`'s refusal of a folder with several projects names its own parameter, `root`.
+  * `te2000_pattern_get` says what `id_prefix` leaves as it is in a bundle (root ids, file names, bundle name).
+  * `restore` names the later runs that wrote the same file again.
+  * The design check's coverage counts texts whose colour comes from the theme, a class or a binding.
+  * Not changed: pattern_get still renames only control ids in a bundle (the caller names the files); the
+    linter does not read code-behind files, so a handler for a control that is no longer on any page is not
+    reported.
 * 0.5.2 (2026-12-06) Findings of the first end-to-end test through Claude Code (`tools/mcp-e2e-test.md`).
   * Every answer is sent once. SDKs from 1.10 on also sent each answer as structured content
     `{"result": "<the same text>"}`: a client showed JSON inside JSON, and every answer was twice as long.

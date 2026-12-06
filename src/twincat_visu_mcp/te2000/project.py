@@ -26,6 +26,9 @@ Version history
                    project inside the solution folder) are not scanned. The end-to-end test on the Windows PC
                    scanned TcHmiProject6's solution folder: three projects merged, 27 false duplicate ids.
                    The "not listed" note says when it shows only the first 8 names.
+  2.6  2026-12-06  choose_project_file(param=...): the refusal names the parameter of the tool that was called.
+                   te2000_scan_project's parameter is 'root', and its refusal asked for 'project_root' (second
+                   end-to-end test, note 8).
 """
 
 from __future__ import annotations
@@ -143,8 +146,9 @@ def _parses(text: str) -> bool:
         return False
 
 
-def choose_project_file(root: Path, candidates: list[Path]) -> tuple[Optional[Path], Optional[str]]:
-    """Which project file a folder means. Returns (project file or None, note or None).
+def choose_project_file(root: Path, candidates: list[Path], param: str = "project_root") -> tuple[Optional[Path], Optional[str]]:
+    """Which project file a folder means. Returns (project file or None, note or None). `param` is the name of
+    the tool parameter the folder came in, for the refusal.
 
       a project file directly in `root`       -> that one (deeper ones are ignored, with a note)
       none in root, exactly one below it      -> that one; the note names its folder (the HMI project folder)
@@ -163,17 +167,17 @@ def choose_project_file(root: Path, candidates: list[Path]) -> tuple[Optional[Pa
         return candidates[0], f"project folder: {candidates[0].parent.relative_to(root).as_posix()} (the folder given holds no project file itself)"
     if len(candidates) > 1:
         raise ValueError(f"'{root}' holds {len(candidates)} projects: " + ", ".join(p.relative_to(root).as_posix() for p in candidates[:8])
-                         + (" ..." if len(candidates) > 8 else "") + ". Give the folder of ONE project as project_root.")
+                         + (" ..." if len(candidates) > 8 else "") + f". Give the folder of ONE project as {param}.")
     return None, None
 
 
-def scan_project(root: Path) -> dict[str, Any]:
+def scan_project(root: Path, param: str = "root") -> dict[str, Any]:
     """Pages, regions, ids, project file and package versions of ONE project: the one choose_project_file()
     picks for `root`. Pages under the folder of another project file (a backup copy of the project, a second
     project in the solution) are left out. Raises ValueError when `root` holds several projects and none
-    directly in it, with the same message as the engine."""
+    directly in it, with the same message as the engine (naming `param`, the tool's parameter)."""
     all_pf = find_project_files(root)
-    chosen, choice_note = choose_project_file(root, all_pf)
+    chosen, choice_note = choose_project_file(root, all_pf, param)
     base = chosen.parent.resolve() if chosen else root.resolve()
     others = [p.parent.resolve() for p in all_pf if chosen is None or p.resolve() != chosen.resolve()]
     files = [f for f in iter_files(base) if not any(o != base and o in f.resolve().parents for o in others)]

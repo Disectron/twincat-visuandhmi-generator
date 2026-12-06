@@ -82,7 +82,8 @@ def test_schema_tools(env, mini_packages):
     assert g["control"] == BTN and {a["attribute"] for a in g["attributes"]} == {"data-tchmi-text-font-size", "data-tchmi-text-font-size-unit", "data-tchmi-text-font-weight"}
     assert g["is_container"] is False and ".onStateChanged" in g["events"]
     assert failed(miss) and "not in the ingested schema" in text(miss)
-    assert any(h["kind"] == "attribute" for h in json.loads(text(search)))
+    found = json.loads(text(search))
+    assert any(h["kind"] == "attribute" for h in found["hits"]) and found["total"] == len(found["hits"]) and found["more"] is None
     assert json.loads(text(typ))["kinds"] == ["array"]
     assert failed(typ_miss)
 
@@ -382,7 +383,7 @@ def test_house_theme_and_bundle_sections_over_stdio(env, mini_packages):
     theme, bad, plan, applied = run_with(env, {}, body)
     t = json.loads(text(theme))
     assert t["theme"]["name"] == "Transflo-Dark" and "tf-card" in t["theme"]["classes"]
-    assert json.loads(text(bad))["problems"]
+    assert failed(bad) and "theme name '1bad' is not valid" in text(bad)          # refused since 0.5.3, no longer returned with "problems"
     p = json.loads(text(plan))
     assert [o["path"] for o in p["outputs"]] == ["Localization/de.localization"] and p["applied"] is None
     assert p["registration"]["config"] == [{"path": "Properties/tchmiconfig.json", "changes": ["languages: de -> Localization/de.localization"]}]

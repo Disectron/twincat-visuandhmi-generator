@@ -41,6 +41,10 @@ Version history
                    - TOUCH gave one line per control: 3,191 lines on the 2,467 public pages, 1,215 of them the
                      same "TcHmiCheckbox 100 x 26". Now one line per type and size on a page. Controls that are
                      hidden or disabled by a fixed value are not operable and not counted (Y consensus 4).
+  1.3  2026-12-06  Coverage counts the texts whose colour is not fixed in the page (from the theme, a class or a
+                   binding): "contrast_unknown_text". Before, such a text was in no count at all; the second
+                   end-to-end test read "contrast on 6 texts, 0 more have a theme-defined background" for two
+                   pages with eight texts (the two buttons take their colours from house theme classes).
 """
 
 from __future__ import annotations
@@ -351,7 +355,7 @@ def check_page(page: Page, profile: dict[str, Any], page_size: Optional[tuple[fl
     name = Path(page.path).name
     out: list[Finding] = []
     cov = {"controls": 0, "operable": 0, "not_operable_now": 0, "touch_checked": 0, "touch_unknown_size": 0, "touch_too_small": 0,
-           "font_checked": 0, "contrast_checked": 0, "contrast_unknown_background": 0, "bounds_checked": 0}
+           "font_checked": 0, "contrast_checked": 0, "contrast_unknown_background": 0, "contrast_unknown_text": 0, "bounds_checked": 0}
 
     def add(level: Optional[str], rule: str, c: Optional[Control], msg: str) -> None:
         if level:
@@ -451,6 +455,8 @@ def check_page(page: Page, profile: dict[str, Any], page_size: Optional[tuple[fl
                 if worst < need - 0.005:
                     add("WARN", "CONTRAST", c, f"text contrast is {worst:.2f}:1; the minimum is {need:g}:1"
                                                + (" for large text" if large else ""))
+        elif c.attrs.get("data-tchmi-text"):
+            cov["contrast_unknown_text"] += 1       # a text whose colour comes from the theme, a class or a binding
 
     # TOUCH: one line per control type and size, so twelve equal checkboxes are one finding, not twelve
     for (stype, w, h), ctrls in small.items():
