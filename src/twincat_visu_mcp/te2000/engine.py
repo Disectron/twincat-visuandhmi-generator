@@ -85,6 +85,14 @@ Version history
                    longer says "no .hmiproj found" (the project was not looked for, not missing); the theme style
                    sheet no longer names the bundle, so the same theme from another bundle is "unchanged"
                    instead of a replacement that needs overwrite.
+  1.6  2026-12-06  Engine stability S1, S2: with register_in_project every page of the bundle is also listed in
+                   tchmiconfig.json "content" / "userControls" / "views", as the Designer lists every page there
+                   (formats.add_page); schema references of new .localization, .theme and .usercontrol.json files
+                   reach the Packages folder that is really there (formats.packages_location: solution level on
+                   Ryan's PC, where the old paths pointed into a folder that does not exist).
+                   S3: a write refused because another program holds the file (TcXaeShell with the project
+                   open, an editor, a virus scanner) names the file and what to do; every file is put back as
+                   before.
 """
 
 from __future__ import annotations
@@ -343,6 +351,7 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
     known_ids = set(id_types)
     user_controls = uc.project_user_controls(base, SKIP_DIRS)
     fw = _framework_version(base)
+    packages = fm.packages_location(base, fw)          # "../Packages" when the packages sit at solution level
     # Parameters of the bundle's own user controls are needed before the pages that host them are built.
     for e in entries:
         if e["ext"] == ".usercontrol":
@@ -353,7 +362,7 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
         fname = e["spec"]["file_name"]
         try:
             res = build(e["spec"], db, known_ids, None, prefix_for(fname) if prefix_for else None, user_controls,
-                        uc.schema_ref_for(e["dir"], fw) if e["ext"] == ".usercontrol" else None, unprefixed)
+                        uc.schema_ref_for(e["dir"], fw, packages) if e["ext"] == ".usercontrol" else None, unprefixed)
         except SpecError as err:
             problems += [f"{e['rel']}: {p}" for p in err.problems]
             continue
@@ -392,7 +401,7 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
     config_edits: list[dict[str, Any]] = []
     framework_reg: dict[str, Any] = {"project_file": None, "missing": [], "note": None}
     if loc or code or theme or any(e["ext"] for e in entries):
-        _plan_formats(bundle_name=name, root=root, pf=pf, fw=fw, db=db, loc=loc, code=code, theme=theme,
+        _plan_formats(bundle_name=name, root=root, pf=pf, fw=fw, packages=packages, db=db, loc=loc, code=code, theme=theme,
                       built_pages=built_pages, id_types=id_types, outputs=outputs, findings=findings,
                       problems=problems, config_edits=config_edits, allowed=allowed)
     if controls:
@@ -552,11 +561,12 @@ def _check_existing_hosts(db: SchemaDB, base: Path, entries: list[dict[str, Any]
                                         f"(it declares: {', '.join(sorted(replaced[hit])) or 'none'}); update this page as well"))
 
 
-def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[str], db: SchemaDB, loc: dict[str, dict[str, str]],
+def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[str], packages: str, db: SchemaDB, loc: dict[str, dict[str, str]],
                   code: list[dict[str, Any]], theme: Optional[dict[str, Any]], built_pages: list, id_types: dict[str, str],
                   outputs: list[Output], findings: list[Finding], problems: list[str], config_edits: list[dict[str, Any]],
                   allowed: Callable[[Path], Path]) -> None:
-    """Localisation, code-behind and theme outputs, the LOC and CODE checks, and the tchmiconfig.json edits."""
+    """Localisation, code-behind and theme outputs, the LOC and CODE checks, and the tchmiconfig.json edits
+    (languages, dependencyFiles, themes, and the page lists content / userControls / views)."""
     base = pf[0].parent.resolve() if pf else root
     cfg_path = base / CONFIG
     config, cfg_nl, cfg_bom = _read_json(cfg_path)
@@ -596,7 +606,7 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
         else:
             depth_dir = str(Path(rel_base).parent.as_posix())
             o = Output(to_root(rel_base), "localization",
-                       fm.localization_text(locale, texts, fm.schema_ref(depth_dir, fw, "LocalizationDescription.Schema.json")))
+                       fm.localization_text(locale, texts, fm.schema_ref(depth_dir, fw, "LocalizationDescription.Schema.json", packages)))
             o.action = "create"
             outputs.append(o)
         existing_texts.setdefault(locale, {}).update({k: v for k, v in texts.items() if k not in existing_texts.get(locale, {})})
@@ -655,7 +665,7 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
         folder = f"Themes/{theme['name']}"
         theme_rel, css_rel = f"{folder}/{theme['name']}.theme", f"{folder}/{theme['name']}Style.css"
         allowed(base / theme_rel)
-        for rel_base, kind, text in ((theme_rel, "theme", fm.theme_text(theme, fm.schema_ref(folder, fw, "ThemeDescription.Schema.json"))),
+        for rel_base, kind, text in ((theme_rel, "theme", fm.theme_text(theme, fm.schema_ref(folder, fw, "ThemeDescription.Schema.json", packages))),
                                      (css_rel, "theme-css", fm.theme_css_text(theme))):
             o = Output(to_root(rel_base), kind, text)
             o.action = _existing(root, o.path, o.text, o.newline)
@@ -670,6 +680,12 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
         for note in theme.get("notes", []):
             _, _, cls, rest = note.split(".", 3)          # "theme.classes.<class>.<Property>: ..."
             findings.append(Finding("WARN", "THEME", theme_rel.rsplit("/", 1)[-1], 0, cls, rest))
+
+    # ---- pages: the Designer lists every page of the project in tchmiconfig.json (86 of the 94 public projects
+    # with pages list all of them); a page only in the .hmiproj was missing there (engine stability S1)
+    for e, _res in sorted(built_pages, key=lambda x: x[0]["index"]):
+        if cfg is not None and fm.add_page(cfg, e["rel"]):
+            changes.append(f"{fm.PAGE_LISTS[e['ext']][0]}: {e['rel']}")
 
     if config is None and (loc or code or theme):
         findings.append(Finding("WARN", "CONFIG", CONFIG, 0, "", f"{CONFIG} not found or not readable: languages, dependencyFiles and themes "
@@ -725,6 +741,12 @@ def _plan_controls(bundle_name: str, root: Path, controls: list[dict[str, Any]],
 
 # ------------------------------------------------------------------------------------------------ apply
 
+def _held_open(exc: BaseException) -> bool:
+    """A write refused because another program holds the file. On Windows both 'access denied' (WinError 5) and
+    'sharing violation' (32, 33) arrive as PermissionError."""
+    return isinstance(exc, PermissionError) or getattr(exc, "winerror", None) in (5, 32, 33)
+
+
 def apply(pl: dict[str, Any], overwrite: bool = False, register: bool = False,
           progress: Optional[Callable[[str], None]] = None) -> dict[str, Any]:
     """Write every output of a plan. All or nothing: when any write fails - an output, a configuration file or
@@ -776,9 +798,11 @@ def apply(pl: dict[str, Any], overwrite: bool = False, register: bool = False,
     config_changed: list[str] = []
     total = len(todo) + len(edits) + len(project_writes)
     step = 0
+    current = ""                                                 # the file being written, for the message
     try:
         for o in todo:
             step += 1
+            current = o.path
             target = root / o.path
             existed = target.is_file()
             run.save(target)
@@ -790,6 +814,7 @@ def apply(pl: dict[str, Any], overwrite: bool = False, register: bool = False,
             say(f"[{step}/{total}] {o.action:7} {o.path} ({len(data)} bytes)")
         for c in edits:
             step += 1
+            current = c["path"]
             target = root / c["path"]
             run.save(target)
             _write_bytes(target, (b"\xef\xbb\xbf" if c["bom"] else b"") + c["text"].replace("\n", c["newline"]).encode("utf-8"))
@@ -797,6 +822,7 @@ def apply(pl: dict[str, Any], overwrite: bool = False, register: bool = False,
             say(f"[{step}/{total}] config  {c['path']}: " + "; ".join(c["changes"]))
         for rel, data, added in project_writes:
             step += 1
+            current = rel
             run.save(root / rel)
             _write_bytes(root / rel, data)
             registered += added
@@ -805,7 +831,9 @@ def apply(pl: dict[str, Any], overwrite: bool = False, register: bool = False,
         left = run.rollback()
         run.close()
         tail = "" if not left else " BUT the project could not be put back completely: " + "; ".join(left) + f". Copies are in {run.folder}"
-        raise ValueError(f"Nothing kept - writing failed at step {step} of {total} and every file was put back: {exc}.{tail}") from exc
+        hint = (f" {current} is held open by another program (TcXaeShell with the project open, an editor or a virus scanner): "
+                "close the project there, or the program that holds the file, and apply again." if _held_open(exc) else "")
+        raise ValueError(f"Nothing kept - writing {current} failed at step {step} of {total} and every file was put back: {exc}.{hint}{tail}") from exc
     folder = run.close()
     if register and not project_writes:
         if not reg["project_file"] and not (fw_reg and fw_reg.get("project_file")):

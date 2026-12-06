@@ -29,6 +29,11 @@ Version history
   2.6  2026-12-06  choose_project_file(param=...): the refusal names the parameter of the tool that was called.
                    te2000_scan_project's parameter is 'root', and its refusal asked for 'project_root' (second
                    end-to-end test, note 8).
+  2.7  2026-12-06  Engine stability S4: scan_project() reads the project's code-behind files (.ts, or .js without a
+                   .ts of the same name) and checks every control they name - EventProvider.register('id.onEvent')
+                   and Controls.get('id') - against the ids of the project's pages ("code_behind", and a note per
+                   control that is on no page). The second end-to-end test left a handler for vlv_Reset after a
+                   restore had taken the button off the page, and nothing said so.
 """
 
 from __future__ import annotations
@@ -50,6 +55,38 @@ REGION = "TcHmi.Controls.System.TcHmiRegion"
 def iter_files(root: Path) -> list[Path]:
     return [f for f in sorted(root.rglob("*")) if f.is_file() and f.suffix.lower() in EXT
             and not (set(f.relative_to(root).parts[:-1]) & SKIP_DIRS)]
+
+
+# the controls a code-behind file names: a handler 'id.onEvent' and TcHmi.Controls.get('id')
+CODE_REF = re.compile(r"""EventProvider\.register\(\s*(['"`])(?P<name>[^'"`\n]+)\1|Controls\.get\(\s*(['"`])(?P<id>[^'"`\n]+)\3""")
+HANDLER_NAME = re.compile(r"^(?P<id>[A-Za-z_][\w-]*)\.(?P<event>on[A-Za-z0-9_]+)$")
+CODE_FILE_LIMIT = 2_000_000          # bytes; a larger .js is a library, not code-behind
+
+
+def code_behind_refs(base: Path, leave_out: list[Path]) -> list[dict[str, Any]]:
+    """Every control a code-behind file of the project names: [{file (relative to `base`), line, control, use}],
+    `use` being the event of a handler or 'Controls.get'. Files: .ts, and .js where no .ts of the same name
+    exists (the compiled copy); not in SKIP_DIRS, not under the folders in `leave_out` (other projects), not
+    *.d.ts, not above CODE_FILE_LIMIT. A name built at run time (a template string, a %ctx% expression) is not
+    a control id and is skipped."""
+    files = [f for f in sorted(base.rglob("*")) if f.is_file() and f.suffix.lower() in (".ts", ".js")
+             and not f.name.lower().endswith(".d.ts") and not (set(f.relative_to(base).parts[:-1]) & SKIP_DIRS)
+             and not any(o in f.resolve().parents for o in leave_out) and f.stat().st_size <= CODE_FILE_LIMIT]
+    ts = {f.with_suffix("").as_posix().lower() for f in files if f.suffix.lower() == ".ts"}
+    out: list[dict[str, Any]] = []
+    for f in files:
+        if f.suffix.lower() == ".js" and f.with_suffix("").as_posix().lower() in ts:
+            continue
+        text = f.read_text(encoding="utf-8-sig", errors="replace")
+        for m in CODE_REF.finditer(text):
+            ref = {"file": f.relative_to(base).as_posix(), "line": text.count("\n", 0, m.start()) + 1}
+            if m.group("name") is not None:
+                h = HANDLER_NAME.match(m.group("name"))
+                if h:
+                    out.append({**ref, "control": h.group("id"), "use": h.group("event")})
+            elif re.match(r"^[A-Za-z_][\w-]*$", m.group("id")):
+                out.append({**ref, "control": m.group("id"), "use": "Controls.get"})
+    return out
 
 
 def find_project_files(root: Path) -> list[Path]:
@@ -231,6 +268,13 @@ def scan_project(root: Path, param: str = "root") -> dict[str, Any]:
                          " - add them in the Solution Explorer (Add > Existing Item) or they will not be part of the HMI.")
     else:
         notes.append("No .hmiproj found under this folder.")
+    code = code_behind_refs(base, [o for o in others if o != base])
+    for ref in code:
+        ref["file"] = (base / ref["file"]).resolve().relative_to(root.resolve()).as_posix()
+        ref["found"] = ref["control"] in ids
+    for ref in [r for r in code if not r["found"]]:
+        what = f"a handler for {ref['control']}.{ref['use']}" if ref["use"] != "Controls.get" else f"Controls.get('{ref['control']}')"
+        notes.append(f"{ref['file']}:{ref['line']}: {what}, but no page of the project has a control '{ref['control']}'")
     fixed = [r for r in regions if r["width"] and r["height"] and r["width_unit"] == "px" and r["height_unit"] == "px"]
     if not regions:
         notes.append("No TcHmiRegion found; page size cannot be derived from the project.")
@@ -238,7 +282,7 @@ def scan_project(root: Path, param: str = "root") -> dict[str, Any]:
         notes.append("Regions are sized by anchors or %, not fixed pixels; ask the user for the target resolution.")
     return {"root": str(root), "project_files": [x.relative_to(root).as_posix() for x in pf], "version": version,
             "files": len(files), "pages": pages, "regions": regions, "duplicate_ids": duplicates,
-            "notes": notes, "all_ids": sorted(ids)}
+            "code_behind": code, "notes": notes, "all_ids": sorted(ids)}
 
 
 def collect_ids(root: Path, exclude: Optional[Path] = None) -> set[str]:

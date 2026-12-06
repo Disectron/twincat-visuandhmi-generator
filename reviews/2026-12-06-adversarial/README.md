@@ -210,6 +210,23 @@ Branch `fix/e2e-2026-12-06` at the commit with `run-local-ci.ps1` 1.2 (pytest in
 - Open: the Designer step (Ryan), the first-start install time against Claude Code's start timeout (58-63 s
   measured), Function actions not checked against function descriptions.
 
+### The open Designer questions, answered from the public projects (0.5.4, engine stability S1-S4)
+
+Ryan does not know the answers, so they were measured in the corpus (386 repositories: 204 tchmiconfig.json, 194
+.hmiproj, 350 theme files with a schema reference, 2,467 Designer-written pages):
+- Does the Designer need `content[]` / `userControls[]` / `views[]`? It keeps them: of the 94 projects with
+  .content pages, 86 list every page and 8 list some; none lists none. The 14.x entries are {url, preload,
+  keepAlive, loadSync, preloadBindings} (content, 350 of 350), {url} (user controls, 184 of 184), {url, preload,
+  keepAlive, preloadBindings} (views, 81 of 81), in url order (36 of 40). The engine did not add a page there; it
+  does now (S1).
+- Which schema path? TcHmiProject6 keeps its packages at solution level, beside the project folder; Beckhoff's
+  themes go up one folder more than they are deep in 301 of 350 (the solution level). The engine pointed into
+  `<project>/Packages`, which does not exist on Ryan's PC. It now finds the folder on disk (S2).
+- `<!--` in a JSON block: 0 of 54,146 blocks hold one; the builder writes `\u003c!--`, the same JSON value. No change.
+- A locked `tchmiconfig.json`: not answerable from files. The rollback existed; the message now names the file
+  and says to close the project or program that holds it (S3).
+- Run 2's handler without a button: `te2000_scan_project` now checks code-behind files against the pages (S4).
+
 ### Second end-to-end test through Claude Code (server 0.5.2, 2026-12-06 15:00)
 
 134 MCP calls and 5 command-line steps, 0 failed (report of run 2). Both failures of the first run are gone:

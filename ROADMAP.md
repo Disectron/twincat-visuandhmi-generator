@@ -1,7 +1,7 @@
 # Roadmap
 
-State on 2026-12-06, version 0.5.3 (0.5.0 plus the local CI run, the package sweep and the fixes of the two
-end-to-end tests through Claude Code). Each step names what proves it is done. "Proof" means a test on
+State on 2026-12-06, version 0.5.4 (0.5.0 plus the local CI run, the package sweep, the fixes of the two
+end-to-end tests through Claude Code and engine stability S1-S4). Each step names what proves it is done. "Proof" means a test on
 Ryan's PC or a file loaded in TcXaeShell, not a statement in this file.
 
 ## 0. Before anything else: proof of what exists
@@ -111,6 +111,24 @@ images, fonts, `.partial`.
 CI: `.github/workflows/tests.yml` runs the unit tests on GitHub's Windows runners (Python 3.11, the version on Ryan's PC) and
 the 3D control's JavaScript tests; `te2000/formats.py` and `plugin/launch.py` must be covered 100 % (lines and branches).
 
+## Engine stability (Ryan, 2026-12-06: a priority beside R1-R4)
+
+The open Designer questions, answered from the public projects (204 `tchmiconfig.json`, 350 theme files, 2,467
+Designer-written pages), and what a real project on Ryan's PC needs from the engine.
+
+| Step | What | State |
+|---|---|---|
+| S1 | Pages listed in `tchmiconfig.json` content / userControls / views: the Designer lists every page there (86 of the 94 projects with pages; 14.x entries `{url, preload, keepAlive, loadSync, preloadBindings}`, `{url}`, `{url, preload, keepAlive, preloadBindings}`, flags false, url order). The engine adds them with register_in_project | **done in 0.5.4**; proof: the Designer opens a registered page without complaint |
+| S2 | Schema references reach the Packages folder really on disk. TE2000 restores packages at solution level (TcHmiProject6); the old `<project>/Packages` did not exist. Beckhoff's themes point one folder higher in 301 of 350 | **done in 0.5.4**; proof: the editor offers completion in a generated `.theme` |
+| S3 | A file held open by another program (TcXaeShell, an editor, a virus scanner): named, with what to do; nothing kept (the rollback existed) | **done in 0.5.4** |
+| S4 | Code-behind files checked against the pages: a handler or `Controls.get` for a control on no page is a note of `te2000_scan_project` | **done in 0.5.4** |
+| S5 | Function actions in triggers checked against Beckhoff's function descriptions; BigInt, Locale, ProjectLocale, TimeZone in the general type table | next |
+| S6 | One-time install command for the plugin's dependencies, so Claude Code's first start does not wait about a minute (58-63 s measured) | next |
+
+Answered without a change: `<!--` in a JSON block. The Designer never writes one (0 of 54,146 JSON blocks in
+2,467 pages); the builder writes `\u003c!--`, the same JSON value. Not answerable from files: whether TcXaeShell
+locks `tchmiconfig.json` while the project is open (S3 covers both cases).
+
 ## After 0.5.0 (decision D4 of the review, in this order)
 
 | Step | What | Proof |
@@ -122,7 +140,6 @@ the 3D control's JavaScript tests; `te2000/formats.py` and `plugin/launch.py` mu
 
 Checked on the Windows PC (`run-local-ci.cmd`, RESULT: PASS on 2026-12-06): the plugin's first start, also on a
 Python without mcp (pip --target needs the `.pth` files read: launcher 1.2), and the real-package tests plus the
-package sweep against the project's own packages. Still open until checked in TcXaeShell: a locked `tchmiconfig.json`, whether the Designer needs or regenerates
-`content[]` / `userControls[]` / `views[]`, `<!--` in a JSON block in the Designer's own loader, and the
-engine-proof bundle in TcHmiProject6 (stage 7 of `run-local-ci.cmd` writes it into a copy; the Designer load is
-Ryan's step).
+package sweep against the project's own packages. Still open until checked in TcXaeShell: the engine-proof bundle
+in TcHmiProject6 (stage 7 of `run-local-ci.cmd` writes it into a copy; the Designer load is Ryan's step), and with it
+S1 and S2 above.

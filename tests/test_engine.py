@@ -67,7 +67,8 @@ def test_plan_writes_nothing(db, project):
 def test_parameter_file_points_at_the_projects_framework_schema(db, project):
     pl = engine.plan(bundle(valve_uc()), project, db)
     doc = json.loads(pl["outputs"][1].text)
-    assert doc["$schema"] == "./../Packages/Beckhoff.TwinCAT.HMI.Framework.14.7.23/runtimes/native1.12-tchmi/Schema/UserControlConfig.Schema.json"
+    # no Packages folder on disk: the solution level is assumed, where TE2000 restores packages (engine stability S2)
+    assert doc["$schema"] == "./../../Packages/Beckhoff.TwinCAT.HMI.Framework.14.7.23/runtimes/native1.12-tchmi/Schema/UserControlConfig.Schema.json"
     assert pl["framework_version"] == "14.7.23.0"
     assert [p["propertyName"] for p in doc["parameters"]] == ["Title", "Open"]
 

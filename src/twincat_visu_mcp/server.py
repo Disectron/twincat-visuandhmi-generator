@@ -64,6 +64,10 @@ Version history
                    when nothing matches; te2000_scan_project's refusal names its own parameter 'root';
                    te2000_pattern_get says what id_prefix does not rename in a bundle; the design check's
                    coverage counts texts whose colour comes from the theme or a binding.
+  0.5.4  2026-12-06  Engine stability S1-S3: te2000_apply_bundle with register_in_project lists every page in
+                   tchmiconfig.json content / userControls / views as the Designer does; schema references reach
+                   the Packages folder that is really there (solution level); a file held open by another
+                   program is named, with what to do (te2000_build_page too).
 """
 
 from __future__ import annotations
@@ -526,9 +530,10 @@ def te2000_build_page(params: BuildIn) -> str:
     if root.resolve() not in target.resolve().parents:
         raise ValueError(f"'{target}' is outside the project folder '{root}'; this tool writes only inside the project.")
     size = (params.expected_width, params.expected_height) if params.expected_width and params.expected_height else None
+    fw = engine._framework_version(root)
     res = builder.build(spec, db, collect_ids(root, exclude=target), size, prefix_for(spec["file_name"], house),
                         uc.project_user_controls(root, SKIP_DIRS),
-                        uc.schema_ref_for(params.relative_dir, engine._framework_version(root)),
+                        uc.schema_ref_for(params.relative_dir, fw, fm.packages_location(root, fw)),
                         tuple(house.get("unprefixed_ids", [])))
     errs = [f.dict() for f in res["errors"]]
     written = None
@@ -542,10 +547,12 @@ def te2000_build_page(params: BuildIn) -> str:
             raise ValueError(f"{', '.join(existing)} already {'exists' if len(existing) == 1 else 'exist'}. Re-run with overwrite=true "
                              "(the old file is first copied to the backup folder).")
         run = BackupRun(root, label=f"build_page {spec['file_name']}")
+        current = target
         try:
             for path, text in ((target, res["text"]), (companion, res["companion"])):
                 if path is None:
                     continue
+                current = path
                 existed = path.is_file()
                 run.save(path)
                 atomic_write_text(path, text)
@@ -554,7 +561,10 @@ def te2000_build_page(params: BuildIn) -> str:
         except Exception as exc:
             left = run.rollback()
             run.close()
-            raise ValueError(f"Nothing kept - writing failed and the files were put back: {exc}" + (f" ({'; '.join(left)})" if left else "")) from exc
+            hint = (f" {current.name} is held open by another program (TcXaeShell with the project open, an editor or a virus scanner): "
+                    "close it there and build again." if engine._held_open(exc) else "")
+            raise ValueError(f"Nothing kept - writing {current.name} failed and the files were put back: {exc}.{hint}"
+                             + (f" ({'; '.join(left)})" if left else "")) from exc
         backup_folder = run.close()
         written = str(target)
     notes = [f.dict() for f in res["findings"] if f.level != "ERROR"]
