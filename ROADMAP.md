@@ -133,7 +133,7 @@ locks `tchmiconfig.json` while the project is open (S3 covers both cases).
 
 | Step | What | Proof |
 |---|---|---|
-| R1 | Project-context tool: one call that gives an agent the project's pages, ids, regions, user controls with parameters, languages, themes, symbols in use | an agent builds a page for an existing project without a second read tool |
+| R1 | Project-context tool: one call that gives an agent the project's pages, ids, regions, user controls with parameters, languages, themes, symbols in use. **Built in 0.6.0** (`te2000_project_context`, `context` command); read over the 194 public projects without a failure | an agent builds a page for an existing project without a second read tool: step B0/B1 of the end-to-end prompt 1.2 |
 | R2 | Preview wireframe: boxes, texts and colours of a spec as an image, before anything is written | the wireframe of a Beckhoff sample matches a Designer screenshot in layout |
 | R3 | Edit existing pages: change, add and remove controls of a page on disk through its spec, with the round-trip check as the gate | a page edited twice still rebuilds identically apart from the edit |
 | R4 | Operator-HMI patterns (alarm list, recipe, manual operation, trend, login) | each loads in the Designer and is marked verified by a human |

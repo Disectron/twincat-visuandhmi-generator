@@ -160,8 +160,9 @@ are Zero-Clause BSD and free to copy.
 | `te2000_schema_ingest` | data folder | read Beckhoff's packages into the control schema (`add` keeps what is there); needed once per PC and after a TE2000 update |
 | `te2000_schema_status` | no | which packages and versions are ingested |
 | `te2000_schema_get` | no | one control: every attribute (exact name, type, default, bindable), events, functions |
-| `te2000_schema_search` | no | find controls, attributes, value types by keyword |
+| `te2000_schema_search` | no | find controls, attributes, value types and functions (with the parameters a Function action passes) by keyword |
 | `te2000_type_get` | no | JSON shape of a value type (Color, Padding, BoxShadowList, ...) |
+| `te2000_project_context` | no | everything about an existing project before building for it, in one call: versions, the size new pages are shown at, pages, navigation, user controls with parameters, languages and missing keys, themes, the project's functions, code-behind, bound symbols, ids (`sections` to ask for some) |
 | `te2000_scan_project` | no | TE2000 version, pages, regions, duplicate ids, pages missing from the .hmiproj |
 | `te2000_lint_files` | no | schema-driven check of existing pages (`offset` / `limit` to read on) |
 | `te2000_build_page` | only with `write=true` | one spec -> one page (a user control also gets its parameter file) |
@@ -242,6 +243,7 @@ identical, 204 are blocked (controls from packages not ingested), 24 are rejecte
     twincat-visu-mcp schema-status
     twincat-visu-mcp backups [--project <name>]                 backup runs: what each run replaced and created
     twincat-visu-mcp restore <run folder> [--remove-created]    put the files of one run back
+    twincat-visu-mcp context <project folder> [--section pages] [--json]   the project context (te2000_project_context)
     twincat-visu-mcp check <file-or-folder>...                  lint from the command line
     twincat-visu-mcp design <file-or-folder>... --profile ...   design check from the command line
     twincat-visu-mcp apply <bundle.json> --project <folder> [--write] [--overwrite] [--register]
@@ -270,7 +272,7 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.5.5:** 2,071 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
+**State of the tests in 0.6.0:** 2,090 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
 (Windows, Python 3.11) with every push. **No test may be skipped:** `tests/conftest.py` reports a skipped test as
 failed, and the workflow checks the result file once more. The tests against Beckhoff's real packages run there
 too: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
@@ -355,6 +357,23 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 ## Version history
 
+* 0.6.0 (2026-12-06) Roadmap R1: the project context.
+  * `te2000_project_context` (and `context <folder>` on the command line): one call gives what an agent needs
+    before it builds for an existing project - project file, versions and whether the ingested schema matches,
+    the size new .content pages are shown at, the Packages folder new files point to, every page (size,
+    controls, id prefix, whether the project file and the tchmiconfig page lists have it), navigation (regions,
+    which control opens which page, pages nothing opens, pages opened that do not exist), user controls with
+    parameters and hosts, languages and the keys each lacks, themes and their classes, code (dependency files,
+    the project's own functions with their parameters, code-behind handlers and `Controls.get`), the server
+    symbols the pages bind to, ids. Each section can be asked for alone; long lists stop at 150 lines.
+  * Run over the 194 public projects before release: 192 read, 2 refused (two project files in one folder),
+    none failed; the longest text 55,774 characters (a project with 1,130 pages), under the output budget.
+    The page size is given only when every region the views show content in has a fixed pixel size (28 of
+    192): a 250 x 250 numpad region beside anchored main regions was taken for the page size by the first
+    version.
+  * `te2000_schema_search` finds the functions of the ingested packages by name or description, with the
+    parameters a Function action passes (`ctx` left out, `?` after an optional one, `...` before a rest
+    parameter). Before, nothing told an agent which functions exist.
 * 0.5.5 (2026-12-06) Engine stability S5 and S6 (ROADMAP).
   * A trigger's Function action is checked against the function descriptions (`*.function.json`) of the
     ingested packages and of the project: fewer parameters than the function requires, more than it takes, a

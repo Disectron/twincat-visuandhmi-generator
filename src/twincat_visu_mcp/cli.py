@@ -6,6 +6,7 @@
                              --add keeps what is already ingested)
   backups / restore <run>    list the backup runs; put the files of one run back into its project
   schema-status              what is ingested
+  context <folder>           what the server knows about a project (te2000_project_context; --section, --json)
   check <path>...            lint pages from the command line
   design <path>...           design check from the command line (--profile strict|balanced|showcase)
   apply <bundle.json>        the engine: write every file of a bundle into a project (--project <folder>;
@@ -31,6 +32,7 @@ Version history
   0.5.3  2026-12-06  restore names the later runs that wrote the same files again (the restore goes back past them);
                    check and design refuse a path that does not exist with FAILED and exit code 1.
   0.5.5  2026-12-06  schema-ingest shows each package's function count.
+  0.6.0  2026-12-06  context <folder>: the project context of te2000_project_context (roadmap R1).
 """
 
 from __future__ import annotations
@@ -59,6 +61,11 @@ def main(argv: list[str] | None = None) -> int:
     si.add_argument("folders", nargs="+", help="folder(s) holding the Beckhoff.TwinCAT.HMI.* packages")
     si.add_argument("--add", action="store_true", help="keep what is already ingested; replace only the packages found now")
     sub.add_parser("schema-status", help="show the ingested packages")
+    cx = sub.add_parser("context", help="what the server knows about a TE2000 project (te2000_project_context)")
+    cx.add_argument("folder", help="the HMI project folder, or a folder with exactly one HMI project below it")
+    cx.add_argument("--section", action="append", default=None,
+                    help="only this section (repeatable): project, pages, navigation, user_controls, languages, themes, code, symbols, ids")
+    cx.add_argument("--json", action="store_true", help="the whole result as JSON instead of text")
     ck = sub.add_parser("check", help="lint pages")
     ck.add_argument("paths", nargs="+")
     ck.add_argument("--all", action="store_true", help="also show INFO findings")
@@ -129,6 +136,18 @@ def main(argv: list[str] | None = None) -> int:
         from .te2000.schema import SchemaDB
         db = SchemaDB.load()
         _p(db.summary() if db else "Nothing ingested yet. Run: twincat-visu-mcp schema-ingest <folder>")
+    elif cmd == "context":
+        from .common.registry import load_house
+        from .te2000 import context
+        from .te2000.schema import SchemaDB
+        print(f"[1/2] reading the project in {args.folder} ...", file=sys.stderr, flush=True)
+        try:
+            ctx = context.project_context(Path(args.folder).expanduser(), SchemaDB.load(), load_house("te2000"), args.section, param="the folder")
+        except ValueError as e:
+            print(f"FAILED: {e}", file=sys.stderr)
+            return 1
+        print(f"[2/2] {len(ctx.get('pages', []))} page file(s) read" if "pages" in ctx else "[2/2] done", file=sys.stderr, flush=True)
+        _p(ctx if args.json else context.markdown(ctx))
     elif cmd == "check":
         from .te2000.lint import collect_files, lint_file
         from .te2000.schema import SchemaDB

@@ -19,6 +19,7 @@ Version history
   1.0  2026-12-06  First version.
   1.1  2026-12-06  The namespace rule is back (Ryan's run: the recipe functions are in Functions 14.7.3, not in
                    another package as the first version claimed).
+  1.2  2026-12-06  schema.py 1.5 (roadmap R1): a function description keeps its description text.
 """
 import json
 from pathlib import Path
@@ -70,7 +71,7 @@ def test_a_function_description_is_read_with_its_arguments_and_version(tmp_path)
                                                                           ("more", GEN + "Any", False, True)], version="14.7.3.0")
     full, d = read_function_description(p)
     assert full == "TcHmi.Functions.Beckhoff.SetLocale"
-    assert d == {"name": "SetLocale", "namespace": "TcHmi.Functions.Beckhoff", "result": GEN + "String", "version": "14.7.3.0",
+    assert d == {"name": "SetLocale", "namespace": "TcHmi.Functions.Beckhoff", "result": GEN + "String", "version": "14.7.3.0", "description": "",
                  "arguments": [{"name": "ctx", "type": CTX, "required": True, "rest": False},
                                {"name": "locale", "type": GEN + "String", "required": True, "rest": False},
                                {"name": "more", "type": GEN + "Any", "required": False, "rest": True}]}
@@ -225,8 +226,9 @@ def test_an_unknown_name_is_reported_when_it_differs_in_letter_case_or_its_names
     assert told(action("createBinding"), None, functions)[0][1].endswith("named 'CreateBinding' (function names are case-sensitive)")
     assert told(action("TcHmi.Functions.Beckhoff.FormatNumber", 2), None, functions) == [
         ("fn:TcHmi.Functions.Beckhoff.FormatNumber", "a Function action calls 'TcHmi.Functions.Beckhoff.FormatNumber', which the known "
-                                                     "functions of TcHmi.Functions.Beckhoff do not include (check the name; a function of a "
-                                                     "package or file that is not ingested needs its *.function.json)")]
+                                                     "functions of TcHmi.Functions.Beckhoff do not include (te2000_schema_search finds the "
+                                                     "functions there; a function of a package or file that is not ingested needs its "
+                                                     "*.function.json)")]
     assert told(action("TcHmi.Functions.Other.Anything"), None, functions) == []           # a namespace nothing describes
     assert told(action("FormatNumber"), None, functions) == []                             # a short name nothing has
     assert told(action("Whatever"), None, None) == []
@@ -277,8 +279,8 @@ def test_the_engine_checks_calls_into_the_ingested_packages(fn_db, hmi):
         ("WARN", "b1", "a Function action calls 'TcHmi.Functions.Beckhoff.logout'; the function is named 'TcHmi.Functions.Beckhoff.Logout' "
                        "(function names are case-sensitive)"),
         ("WARN", "b1", "a Function action calls 'TcHmi.Functions.Beckhoff.FormatNumber', which the known functions of "
-                       "TcHmi.Functions.Beckhoff do not include (check the name; a function of a package or file that is not "
-                       "ingested needs its *.function.json)")]
+                       "TcHmi.Functions.Beckhoff do not include (te2000_schema_search finds the functions there; a function of a "
+                       "package or file that is not ingested needs its *.function.json)")]
 
 
 def test_the_engine_checks_calls_into_the_projects_own_functions(db, hmi):
