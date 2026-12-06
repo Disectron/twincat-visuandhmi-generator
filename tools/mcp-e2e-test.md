@@ -18,6 +18,8 @@ Version history
   1.3  2026-12-06  Server 0.6.1 release gate: B1 takes its page size from the context; report item 8 scores R1
                    (8 points, verified only at 8/8); T6, T6b and T10h: SOL now means the project its .sln lists
                    (project.py 2.8), with a note naming the backup copies.
+  1.4  2026-12-06  T11: te2000_house_theme takes into ("active" by default, "own"); activate only with "own"
+                   (Designer check M3: the bundle's theme goes into the project's active theme).
 
 ## 1. Setup (PowerShell, once)
 
@@ -82,7 +84,7 @@ T8 te2000_build_page (relative_dir "Pages" unless stated):
 T9 te2000_binding_manifest: PROJ; then paging limit=5. Each JSON row carries "uses" (how often the expression occurs in that attribute); in markdown a row used more than once ends with "(2x)".
 T10 te2000_apply_bundle (project_root PROJ):
    (a) D:\twincat-HMIgeneration-server\examples\dosing-valve.bundle.json: plan, then write with register_in_project=true; (b) the same again -> "unchanged"; (c) the same with one text changed, write without overwrite -> refused; with overwrite=true -> backup folder named; (d) D:\twincat-HMIgeneration-server\examples\engine-proof.bundle.json with write and register (languages, code-behind, theme); (e) include_text=true on a plan; (f) a bundle with only a "controls" section (framework control) -> expect the "no framework project (.hmiextproj)" problem and no note about a missing .hmiproj; (g) a bundle whose page refers to a control id that exists nowhere -> REF warning; (h) project_root=SOL -> planned against the project the .sln lists (outputs under TcHmiProject6/, the note names the 2 backup copies), not refused; plan only, write nothing; (i) Function actions (take the parameters from T4's "locale" hits: a parameter without "?" is required): plan a bundle whose button trigger calls TcHmi.Functions.Beckhoff.SetLocale with one parameter fewer than it requires (skip this case if it requires none), with one more than it takes, and TcHmi.Functions.Beckhoff.setlocale (wrong letter case) with the right number -> one REF warning each; then the right name with the right number -> no REF warning; a name no package has (TcHmi.Functions.Beckhoff.NoSuchFunction) -> record whether a warning comes (0.5.5: none; this may change).
-T11 te2000_house_theme: default; activate=true; json; name "Bad Name!" -> refused.
+T11 te2000_house_theme: default (into "active"); into "own" with activate=true -> no problems; activate=true alone -> the problem "theme.activate needs into 'own'"; json; name "Bad Name!" -> refused.
 T12 te2000_examples_status (then refresh=true); te2000_find_examples: control TcHmiEventGrid; attribute box-shadow; text WriteToSymbol; one with source set.
 T13 te2000_example_get: a whole page from a T12 hit with id_prefix "ex" and file_name "ExCopy.content"; one control subtree via control_id; include_markup=true; then build the returned spec with te2000_build_page as a preview -> must build without ERROR.
 T14 te2000_pattern_list; te2000_pattern_get for one pattern of each kind (page with file_name, control, snippet, the bundle house-dosing-valve with id_prefix "zz": a note says root ids and file names are unchanged); te2000_pattern_save: a snippet "test-snippet-zz", a page "test-page-zz", a bundle "test-bundle-zz" -> all listed afterwards; an invalid name "Bad Name" -> refused; saving "test-snippet-zz" again -> the answer says it replaced the earlier pattern.

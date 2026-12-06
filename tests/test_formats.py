@@ -5,6 +5,9 @@ Version history
   1.1  2026-12-06  Adversarial review 2026-12-06, batch 2 (formats.py 1.2): real framework events, comment text,
                    member collisions of a control, names matched to their end, unbalanced bodies flagged.
   1.2  2026-12-06  Batch 3 (formats.py 1.3): a theme value is checked against every type its property has.
+  1.3  2026-12-06  Designer check of 0.6.1, M3 (formats.py 1.6, engine 1.9): a theme goes into the project's active
+                   theme by default - merged into its .theme file, activeTheme untouched; "into": "own" is the old
+                   theme of its own, and activating it warns.
 """
 import json
 import struct
@@ -227,7 +230,7 @@ def test_find_property(db):
 def test_check_theme_clean(db):
     theme, problems = fm.check_theme({"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#1b1b1f"}}}}, db)
     assert problems == [] and theme == {"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#1b1b1f"}}}, "css": "", "activate": False,
-                                        "notes": []}
+                                        "into": "active", "notes": []}
 
 
 def test_check_theme_none():
@@ -248,6 +251,73 @@ def test_check_theme_none():
 def test_check_theme_rejects(db, section, fragment):
     theme, problems = fm.check_theme(section, db)
     assert theme is None and any(fragment in p for p in problems)
+
+
+@pytest.mark.parametrize("section,fragment", [
+    ({"name": "Dark", "classes": {"a": {"BackgroundColor": {"color": "#000"}}}, "into": "mine"}, "theme.into must be"),
+    ({"name": "Dark", "classes": {"a": {"BackgroundColor": {"color": "#000"}}}, "into": "active", "activate": True}, "theme.activate needs into 'own'"),
+])
+def test_check_theme_into(db, section, fragment):
+    theme, problems = fm.check_theme(section, db)
+    assert theme is None and any(fragment in p for p in problems)
+
+
+def test_check_theme_activate_alone_means_a_theme_of_its_own(db):
+    theme, _ = fm.check_theme({"name": "Dark", "classes": {"a": {"BackgroundColor": {"color": "#000"}}}, "activate": True}, db)
+    assert theme["into"] == "own" and theme["activate"] is True
+
+
+def test_active_theme():
+    assert fm.active_theme(None) == "Base" and fm.active_theme({}) == "Base" and fm.active_theme({"activeTheme": ""}) == "Base"
+    assert fm.active_theme({"activeTheme": 5}) == "Base" and fm.active_theme({"activeTheme": "Base-Dark"}) == "Base-Dark"
+
+
+@pytest.mark.parametrize("config,expected", [
+    (None, None), ({"themes": []}, None), ({"themes": {"Base": []}}, None), ({"themes": {"Base": {"resources": {}}}}, None),
+    ({"themes": {"Base": {"resources": ["x", {"type": "ThemedValues", "name": 5}, {"type": "Stylesheet", "name": "S.css"}]}}}, None),
+    ({"themes": {"Base": {"resources": [{"type": "Stylesheet", "name": "S.css"}, {"type": "ThemedValues", "name": "Themes\\Base\\Base.theme"}]}}},
+     "Themes/Base/Base.theme"),
+])
+def test_theme_resource(config, expected):
+    assert fm.theme_resource(config, "Base", "ThemedValues") == expected
+
+
+def test_read_theme(tmp_path):
+    assert fm.read_theme(tmp_path / "missing.theme") is None
+    (tmp_path / "a.theme").write_text("[1]", encoding="utf-8")
+    (tmp_path / "b.theme").write_text("{not json", encoding="utf-8")
+    (tmp_path / "c.theme").write_bytes(b'\xef\xbb\xbf{"$schema": "x"}')
+    assert fm.read_theme(tmp_path / "a.theme") is None and fm.read_theme(tmp_path / "b.theme") is None
+    assert fm.read_theme(tmp_path / "c.theme") == {"$schema": "x"}
+
+
+def test_merge_theme_classes():
+    red, blue = {"TextColor": {"color": "#f00"}}, {"TextColor": {"color": "#00f"}}
+    existing = {"$schema": "x", "controlClassValues": {"same": {"attributes": red, "themedResources": {}},
+                                                        "other": {"attributes": blue}, "odd": 5}}
+    doc, added, conflicts = fm.merge_theme_classes(existing, {"same": red, "other": red, "odd": red, "new": red})
+    assert added == ["new"] and conflicts == ["other", "odd"]
+    assert doc["controlClassValues"]["new"] == {"attributes": red, "themedResources": {}} and doc["controlClassValues"]["other"]["attributes"] == blue
+    assert "new" not in existing["controlClassValues"]                       # the document given is not changed
+    doc, added, _ = fm.merge_theme_classes({"controlClassValues": []}, {"a": red})
+    assert added == ["a"] and doc["controlClassValues"] == {"a": {"attributes": red, "themedResources": {}}}
+    assert fm.merge_theme_classes({}, {"a": red})[1] == ["a"]
+
+
+def test_add_theme_resource():
+    cfg = {}
+    assert fm.add_theme_resource(cfg, "Base-Dark", "Themes/Base-Dark/Base-Dark.theme", "ThemedValues") is True
+    assert cfg["themes"]["Base-Dark"] == {"resources": [{"name": "Themes/Base-Dark/Base-Dark.theme", "description": "", "type": "ThemedValues"}],
+                                          "replacesThemeForControls": [], "replacesThemeForPackageComponents": []}
+    cfg["themes"]["Base-Dark"]["resources"][0]["name"] = "Themes\\Base-Dark\\Base-Dark.theme"
+    assert fm.add_theme_resource(cfg, "Base-Dark", "themes/base-dark/base-dark.theme", "ThemedValues") is False
+    assert fm.add_theme_resource(cfg, "Base-Dark", "Themes/Base-Dark/XStyle.css", "Stylesheet") is True
+    assert cfg["themes"]["Base-Dark"]["resources"][1]["type"] == "Stylesheet"
+    assert fm.add_theme_resource({"themes": []}, "Base", "x.theme", "ThemedValues") is False
+    assert fm.add_theme_resource({"themes": {"Base": []}}, "Base", "x.theme", "ThemedValues") is False
+    assert fm.add_theme_resource({"themes": {"Base": {"resources": {}}}}, "Base", "x.theme", "ThemedValues") is False
+    cfg = {"themes": {"Base": {}}}
+    assert fm.add_theme_resource(cfg, "Base", "x.theme", "ThemedValues") is True and cfg["themes"]["Base"]["resources"][0]["name"] == "x.theme"
 
 
 def test_check_theme_checks_value_type(db):
@@ -516,14 +586,102 @@ def test_engine_code_behind_dir_must_stay_inside(db, hmi):
 # ------------------------------------------------------------------------------------------- engine: theme
 
 def test_engine_theme_outputs_config_and_class_use(db, hmi):
+    """"into": "own" with activate (activate alone means it, as before 1.9): a theme of its own, made active - and
+    a warning that Beckhoff's controls lose the look of the theme that was active."""
     theme = {"name": "Dark", "activate": True, "classes": {"tf-card": {"BackgroundColor": {"color": "#111111"}},
                                                            "tf-unused": {"BackgroundColor": {"color": "#222222"}}}}
     pl = engine.plan(bundle([page(button(**{"class-names": ["tf-card"]}))], theme=theme), hmi, db)
     paths = {o.path: o.kind for o in pl["outputs"]}
     assert paths["Themes/Dark/Dark.theme"] == "theme" and paths["Themes/Dark/DarkStyle.css"] == "theme-css"
     assert pl["registration"]["config"][0]["changes"] == ["themes: Dark (active theme)", "content: Pages/P.content"]
-    unused = [f for f in pl["findings"] if f.rule == "THEME"]
-    assert len(unused) == 1 and unused[0].control == "tf-unused"
+    found = [(f.level, f.control) for f in pl["findings"] if f.rule == "THEME"]
+    assert found == [("WARN", "Dark"), ("INFO", "tf-unused")]
+    assert "becomes the active theme" in next(f.message for f in pl["findings"] if f.rule == "THEME" and f.level == "WARN")
+
+
+def test_engine_theme_of_its_own_not_activated_does_not_warn(db, hmi):
+    theme = {"name": "Dark", "into": "own", "classes": {"tf-card": {"BackgroundColor": {"color": "#111111"}}}}
+    pl = engine.plan(bundle([page(button(**{"class-names": ["tf-card"]}))], theme=theme), hmi, db)
+    assert pl["registration"]["config"][0]["changes"] == ["themes: Dark", "content: Pages/P.content"]
+    assert [f for f in pl["findings"] if f.rule == "THEME"] == []
+
+
+def test_engine_theme_goes_into_the_active_theme_by_default(db, hmi):
+    """The classes go into the .theme file of the theme the project shows; activeTheme stays as it is."""
+    theme = {"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#111111"}}}}
+    pl = engine.plan(bundle([page(button(**{"class-names": ["tf-card"]}))], theme=theme), hmi, db)
+    out = {o.path: o for o in pl["outputs"]}
+    assert out["Themes/Base/Base.theme"].kind == "theme" and out["Themes/Base/Base.theme"].action == "create"
+    assert not any(o.kind == "theme-css" for o in pl["outputs"])                  # no CSS: no style sheet
+    doc = json.loads(out["Themes/Base/Base.theme"].text)
+    assert doc["controlClassValues"] == {"tf-card": {"attributes": {"BackgroundColor": {"color": "#111111"}}, "themedResources": {}}}
+    assert doc["$schema"].endswith("/ThemeDescription.Schema.json")
+    cfg = pl["registration"]["config"][0]
+    assert cfg["changes"] == ["themes: Base: Themes/Base/Base.theme (ThemedValues)", "content: Pages/P.content"]
+    after = json.loads(pl["config_edits"][0]["text"])
+    assert after["activeTheme"] == "Base" and set(after["themes"]) == {"Base"}
+    assert [f for f in pl["findings"] if f.rule == "THEME"] == []
+    engine.apply(pl, register=True)
+    assert json.loads((hmi / "Themes/Base/Base.theme").read_text(encoding="utf-8-sig"))["controlClassValues"]["tf-card"]
+
+
+def _active(hmi, active, entry=None, others=()):
+    cfg = json.loads((hmi / "Properties/tchmiconfig.json").read_text(encoding="utf-8-sig"))
+    cfg["activeTheme"] = active
+    cfg["themes"] = {n: {"resources": [], "replacesThemeForControls": [], "replacesThemeForPackageComponents": []} for n in others}
+    if entry is not None:
+        cfg["themes"][active] = entry
+    (hmi / "Properties/tchmiconfig.json").write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+
+def test_engine_theme_merges_into_the_file_the_active_theme_lists(db, hmi):
+    """TcHmiProject6: Base-Dark active, its Base-Dark.theme holding only $schema. A class there with other values
+    is kept and warned; the file listed is used even where it is not Themes/<name>/<name>.theme."""
+    _active(hmi, "Base-Dark", {"resources": [{"name": "Themes\\Base-Dark\\Mine.theme", "description": "", "type": "ThemedValues"}],
+                               "replacesThemeForControls": [], "replacesThemeForPackageComponents": []}, others=("Base",))
+    (hmi / "Themes/Base-Dark").mkdir(parents=True)
+    (hmi / "Themes/Base-Dark/Mine.theme").write_bytes(json.dumps({"$schema": "./x.json", "controlClassValues": {
+        "tf-title": {"attributes": {"TextColor": {"color": "#000000"}}, "themedResources": {}}}}, indent=2).replace("\n", "\r\n").encode())
+    theme = {"name": "Dark", "css": ".tf-card { outline: none; }",
+             "classes": {"tf-card": {"BackgroundColor": {"color": "#111111"}}, "tf-title": {"TextColor": {"color": "#ffffff"}}}}
+    pl = engine.plan(bundle([page(button(**{"class-names": ["tf-card", "tf-title"]}))], theme=theme), hmi, db)
+    out = {o.path: o for o in pl["outputs"]}
+    mine = out["Themes/Base-Dark/Mine.theme"]
+    assert mine.action == "update" and mine.newline == "\r\n"                  # the line ends the Designer wrote
+    doc = json.loads(mine.text)
+    assert doc["$schema"] == "./x.json" and doc["controlClassValues"]["tf-title"]["attributes"]["TextColor"] == {"color": "#000000"}
+    assert doc["controlClassValues"]["tf-card"]["attributes"] == {"BackgroundColor": {"color": "#111111"}}
+    assert out["Themes/Base-Dark/DarkStyle.css"].kind == "theme-css"
+    assert pl["registration"]["config"][0]["changes"] == ["themes: Base-Dark: Themes/Base-Dark/DarkStyle.css (Stylesheet)",
+                                                          "content: Pages/P.content"]
+    found = [(f.level, f.file, f.control) for f in pl["findings"] if f.rule == "THEME"]
+    assert found == [("WARN", "Mine.theme", "tf-title"), ("INFO", "Mine.theme", "Dark")]
+    assert "Base do not get them" in next(f.message for f in pl["findings"] if f.level == "INFO" and f.rule == "THEME")
+
+
+def test_engine_theme_already_in_the_active_theme_is_unchanged(db, hmi):
+    _active(hmi, "Base")
+    theme = {"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#111111"}}}}
+    (hmi / "Themes/Base").mkdir(parents=True)
+    (hmi / "Themes/Base/Base.theme").write_text(fm.theme_text(fm.check_theme(theme, db)[0], None), encoding="utf-8")
+    pl = engine.plan(bundle([page(button(**{"class-names": ["tf-card"]}))], theme=theme), hmi, db)
+    assert next(o for o in pl["outputs"] if o.kind == "theme").action == "unchanged"
+    assert next(o for o in pl["outputs"] if o.kind == "theme").newline == "\n"
+    assert pl["registration"]["config"][0]["changes"] == ["themes: Base: Themes/Base/Base.theme (ThemedValues)", "content: Pages/P.content"]
+
+
+@pytest.mark.parametrize("listed,text,fragment", [
+    ("../Outside.theme", None, "not a .theme file inside the project"),
+    ("Themes/Base/Base.css", None, "not a .theme file inside the project"),
+    ("Themes/Base/Base.theme", "[1, 2]", "not a theme file this engine can read"),
+])
+def test_engine_theme_refuses_an_active_theme_file_it_cannot_use(db, hmi, listed, text, fragment):
+    _active(hmi, "Base", {"resources": [{"name": listed, "description": "", "type": "ThemedValues"}]})
+    if text is not None:
+        (hmi / "Themes/Base").mkdir(parents=True)
+        (hmi / listed).write_text(text, encoding="utf-8")
+    pl = engine.plan(bundle([page(button())], theme={"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#111111"}}}}), hmi, db)
+    assert not pl["ok"] and any(fragment in p for p in pl["problems"]) and not any(o.kind == "theme" for o in pl["outputs"])
 
 
 # -------------------------------------------------------------------------------------- engine: no config
@@ -928,5 +1086,5 @@ def test_engine_reports_a_theme_note_as_a_warning(two_types_db, hmi):
     pl = engine.plan(bundle([page(button(**{"class-names": ["c"]}))], theme={"name": "D", "classes": {"c": {"Value": 5}}}), hmi, two_types_db)
     assert pl["ok"]
     assert [(f.level, f.file, f.control, f.message) for f in pl["findings"] if f.rule == "THEME"] == [
-        ("WARN", "D.theme", "c", "Value: the value does not fit String, the type this property has on TcHmiInput "
+        ("WARN", "Base.theme", "c", "Value: the value does not fit String, the type this property has on TcHmiInput "
                                  "($: expected string, got number); do not give the class to those controls")]

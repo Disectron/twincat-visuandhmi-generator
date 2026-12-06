@@ -109,6 +109,12 @@ Version history
                    describe. A first version of 0.5.5 left every unknown name alone on the claim that the recipe
                    functions live in another package; Ryan's run showed them in Functions 14.7.3. Parameter types
                    are not checked (schema.py 1.4).
+  1.9  2026-12-06  Designer check of 0.6.1 (M3): a bundle's theme goes into the project's active theme by default -
+                   its classes merged into the .theme file that theme lists (or Themes/<active>/<active>.theme), a
+                   class there with other values kept and warned, the CSS (when there is any) one more style sheet of
+                   that theme; activeTheme is not touched. "into": "own" writes a theme of its own as before, and
+                   activating it warns. Reason: the engine proof activated Transflo-Dark in TcHmiProject6 and every
+                   Beckhoff control lost its Base-Dark look; set back to Base-Dark, all of it read correctly.
   1.8  2026-12-06  Roadmap R1: the warning for a name a known namespace does not include points to
                    te2000_schema_search, which finds the packages' functions from 0.6.0 on.
 """
@@ -722,7 +728,8 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
             changes.append(f"dependencyFiles: {js} (EsModule)")
 
     # ---- theme
-    if theme:
+    theme_rel = ""
+    if theme and theme["into"] == "own":
         folder = f"Themes/{theme['name']}"
         theme_rel, css_rel = f"{folder}/{theme['name']}.theme", f"{folder}/{theme['name']}Style.css"
         allowed(base / theme_rel)
@@ -733,6 +740,55 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
             outputs.append(o)
         if cfg is not None and fm.add_theme(cfg, theme["name"], theme_rel, css_rel, theme["activate"]):
             changes.append(f"themes: {theme['name']}" + (" (active theme)" if theme["activate"] else ""))
+        if theme["activate"]:
+            findings.append(Finding("WARN", "THEME", theme_rel.rsplit("/", 1)[-1], 0, theme["name"],
+                                    f"'{theme['name']}' becomes the active theme: Beckhoff's controls take their look from the active "
+                                    "theme, and one that styles only its own classes leaves every other control in the framework's "
+                                    "light default (TcHmiProject6: light grids, user lists and breadcrumbs in dark pages, labels cut "
+                                    "off). Leave out activate and into, and the classes go into the active theme instead"))
+    elif theme:
+        # into the theme the project shows: its own .theme file (the one it lists, else Themes/<active>/<active>.theme),
+        # merged as language keys are; the CSS, when there is any, as one more style sheet of that theme
+        active = fm.active_theme(config)
+        theme_rel = fm.theme_resource(config, active, "ThemedValues") or f"Themes/{active}/{active}.theme"
+        resolved = (base / theme_rel).resolve()
+        if not (base in resolved.parents) or resolved.suffix.lower() != ".theme":
+            problems.append(f"{CONFIG} lists '{theme_rel}' as the .theme file of the active theme {active}, which is not a .theme file "
+                            "inside the project; nothing is written there. Correct the entry in the project properties")
+        else:
+            target = allowed(base / theme_rel)
+            current = fm.read_theme(target) if target.is_file() else None
+            if target.is_file() and current is None:
+                problems.append(f"{to_root(theme_rel)}: exists but is not a theme file this engine can read; nothing is merged into it")
+            elif current is not None:
+                doc, added, conflicts = fm.merge_theme_classes(current, theme["classes"])
+                for c in conflicts:
+                    findings.append(Finding("WARN", "THEME", Path(theme_rel).name, 0, c, f"the active theme {active} has class {c} with other "
+                                            "values already: they are kept (change them in the theme file, or rename the class)"))
+                o = Output(to_root(theme_rel), "theme", fm.dumps(doc))
+                o.newline = "\r\n" if b"\r\n" in target.read_bytes() else "\n"   # the line ends the file has (the Designer's: CRLF)
+                o.action = "update" if added else "unchanged"
+                outputs.append(o)
+            else:
+                folder = Path(theme_rel).parent.as_posix()
+                o = Output(to_root(theme_rel), "theme", fm.theme_text(theme, fm.schema_ref(folder, fw, "ThemeDescription.Schema.json", packages)))
+                o.action = "create"
+                outputs.append(o)
+            if cfg is not None and fm.add_theme_resource(cfg, active, theme_rel, "ThemedValues"):
+                changes.append(f"themes: {active}: {theme_rel} (ThemedValues)")
+            if theme["css"].strip():
+                css_rel = f"{Path(theme_rel).parent.as_posix()}/{theme['name']}Style.css"
+                allowed(base / css_rel)
+                o = Output(to_root(css_rel), "theme-css", fm.theme_css_text(theme))
+                o.action = _existing(root, o.path, o.text, o.newline)
+                outputs.append(o)
+                if cfg is not None and fm.add_theme_resource(cfg, active, css_rel, "Stylesheet"):
+                    changes.append(f"themes: {active}: {css_rel} (Stylesheet)")
+            others = sorted(n for n in ((config or {}).get("themes") or {}) if n != active) if isinstance((config or {}).get("themes"), dict) else []
+            if others:
+                findings.append(Finding("INFO", "THEME", Path(theme_rel).name, 0, theme["name"],
+                                        f"the classes go into the active theme {active} only; {', '.join(others)} do not get them"))
+    if theme and theme_rel:
         # data-tchmi-class-names is a ClassNameList, written as a JSON block: a quoted class name in the page text is a use
         page_text = "\n".join(res["text"] for _, res in built_pages)
         for cls in sorted(c for c in theme["classes"] if f'"{c}"' not in page_text) if built_pages else []:

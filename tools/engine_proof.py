@@ -38,6 +38,9 @@ Version history
                    that the schema references of the files written resolve (S2) and writes the record
                    tools/designer_check.py scores the Designer step against. sln_projects() lives in
                    te2000/project.py.
+  1.3  2026-12-06  Designer check M3: the theme check of step 7 asks that the bundle's classes are in the project's
+                   active theme and that the active theme did not change (1.2 asked that the bundle's theme was the
+                   active one, which scored the cause of the failure as a pass).
 """
 
 from __future__ import annotations
@@ -56,7 +59,8 @@ LEAVE_OUT = {".vs", "bin", "obj", "_Boot", "_CompileInfo", ".git"}
 CHECKLIST = """\
 Open {sln} in TcXaeShell (a second TcXaeShell window is fine), then:
   1. The project opens without a reload or error prompt; the new files are in the Solution Explorer.
-  2. Pages/Valves.content opens; title and button show the house colours (the theme reached the controls).
+  2. Pages/Valves.content opens; title and button show the house colours, every text is readable and not cut off
+     (the classes went into the project's active theme, so the controls keep that theme's look).
   3. Build the project: CodeBehindValves.ts compiles (Error List empty for it).
   4. Live-View: the title reads "Dosing valves"; switch the language to de and it reads "Dosierventile".
   5. Press Reset; the browser console (F12) shows "vlv_Reset pressed".
@@ -83,7 +87,8 @@ def schema_refs(folder: Path, rels: list[str]) -> list[dict]:
     return out
 
 
-def r1_checks(target: Path, hmi: Path, pl: dict, db, house, sln: Path | None = None) -> tuple[list[dict], str]:
+def r1_checks(target: Path, hmi: Path, pl: dict, db, house, sln: Path | None = None,
+              theme_classes: list[str] | None = None, active_before: str | None = None) -> tuple[list[dict], str]:
     """Roadmap R1 on the real project: what te2000_project_context says about the copy after the bundle was
     written. Each check: {"check", "ok" (True, False, or None = this bundle wrote nothing of that kind), "detail"}.
     Returns the checks and the context text (for its length)."""
@@ -137,14 +142,15 @@ def r1_checks(target: Path, hmi: Path, pl: dict, db, house, sln: Path | None = N
     lacking = {k: v for k, v in lacking.items() if v}
     check("no language lacks a key the pages written use", (not lacking and bool(ctx["languages"]["locales"])) if keys else None,
           "; ".join(f"{k}: {', '.join(v)}" for k, v in lacking.items()) or f"{len(keys)} key(s) in {len(ctx['languages']['locales'])} language(s)")
-    theme = next(iter(by_kind.get("theme", [])), None)
-    if theme:
-        name = Path(theme).stem
-        names = [x["name"] for x in ctx["themes"]["themes"]]
-        check("the theme written is a theme of the project, and the active one", name in names and ctx["themes"]["active"] == name,
-              f"themes {names}, active {ctx['themes']['active']}")
+    label = "the bundle's theme classes are in the project's active theme, and the active theme did not change"
+    if theme_classes:
+        act = ctx["themes"]["active"] or "Base"            # no activeTheme: the framework's Base
+        have = next((set(x["classes"]) for x in ctx["themes"]["themes"] if x["name"] == act), set())
+        missing = [c for c in theme_classes if c not in have]
+        check(label, not missing and act == active_before,
+              f"active {act} (before: {active_before})" + (f"; not in it: {', '.join(missing)}" if missing else f"; {len(theme_classes)} class(es) in it"))
     else:
-        check("the theme written is a theme of the project, and the active one", None, "no theme in the bundle")
+        check(label, None, "no theme in the bundle")
     cb = set(by_kind.get("code-behind", []))
     refs = [r for r in ctx["code"]["code_behind"] if r["file"] in cb]
     lost = [f"{r['file']}:{r['line']} {r['control']}" for r in refs if not r["found"]]
@@ -232,6 +238,7 @@ def run(project: Path, into: Path, bundle_file: Path, packages: Path | None, hmi
     sys.path.insert(0, str(ROOT / "src"))
     from twincat_visu_mcp.common.registry import load_house, prefix_for
     from twincat_visu_mcp.te2000 import design, engine, schema
+    from twincat_visu_mcp.te2000 import formats as fm
     from twincat_visu_mcp.te2000.lint import lint_file
     from twincat_visu_mcp.te2000.project import PROJECT_EXT, choose_project_file, find_project_files, registered_files
     try:
@@ -286,6 +293,10 @@ def run(project: Path, into: Path, bundle_file: Path, packages: Path | None, hmi
             say("FAILED: the plan is not clean; nothing was written into the copy")
             return 1
 
+        try:                                           # the theme the project shows before the bundle is written
+            active_before = fm.active_theme(json.loads((hmi.parent / "Properties" / "tchmiconfig.json").read_text(encoding="utf-8-sig")))
+        except (OSError, ValueError):
+            active_before = None
         say("[5/9] writing into the copy, with registration ...")
         res = engine.apply(pl, overwrite=False, register=True, progress=lambda line: say("      " + line))
         say(f"      {len(res['written'])} written, {len(res.get('registered', []))} registered in the project file")
@@ -306,7 +317,8 @@ def run(project: Path, into: Path, bundle_file: Path, packages: Path | None, hmi
             problems.append("the bundle wrote no page")
 
         say("[7/9] R1: te2000_project_context on the copy, scored ...")
-        checks, _md = r1_checks(target, hmi, pl, db, house, sln and target / sln.name)
+        checks, _md = r1_checks(target, hmi, pl, db, house, sln and target / sln.name,
+                                sorted((bundle.get("theme") or {}).get("classes", {})), active_before)
         for c in checks:
             mark = "n/a " if c["ok"] is None else ("ok  " if c["ok"] else "FAIL")
             say(f"      {mark} {c['check']}: {c['detail']}")
@@ -321,7 +333,7 @@ def run(project: Path, into: Path, bundle_file: Path, packages: Path | None, hmi
         for r in refs:
             say(f"      {'ok  ' if r['ok'] else 'FAIL'} {r['file']}: {r['ref']}")
         problems += [f"S2: the $schema of {r['file']} does not resolve: {r['ref']}" for r in refs if not r["ok"]]
-        record = {"tool": "engine_proof 1.2", "created": time.time(), "created_text": time.strftime("%Y-%m-%d %H:%M:%S"),
+        record = {"tool": "engine_proof 1.3", "created": time.time(), "created_text": time.strftime("%Y-%m-%d %H:%M:%S"),
                   "solution": sln.name if sln else None, "hmi_project": hmi.relative_to(target).as_posix(),
                   "written": {(hmi.parent / r).relative_to(target).as_posix(): sha256(hmi.parent / r) for r in rels if (hmi.parent / r).is_file()},
                   "config": {p.relative_to(target).as_posix(): sha256(p) for p in (hmi.parent / "Properties" / "tchmiconfig.json", hmi) if p.is_file()},

@@ -49,7 +49,7 @@ or none:
 | `X.usercontrol` **and** `X.usercontrol.json` | a user control is two files; the JSON holds its parameters |
 | `Localization/<locale>.localization` | `localization`; keys are added to an existing file, a different existing text is kept and reported |
 | `<Name>.ts` / `.js` code-behind ES module | `code_behind`; the handler bodies are not compiled here |
-| `Themes/<Name>/<Name>.theme` + `<Name>Style.css` | `theme`; `te2000_house_theme` returns the house palette as a theme section |
+| the classes merged into the active theme's `.theme` (`Themes/<Active>/<Active>.theme` unless the project lists another), `<Name>Style.css` beside it only when the section has CSS | `theme`; `activeTheme` is not changed, so Beckhoff's controls keep that theme's look. `"into": "own"` writes `Themes/<Name>/<Name>.theme` + `<Name>Style.css` instead (and `"activate": true` makes it active, with a warning). `te2000_house_theme` returns the house palette as a theme section |
 | `<Name>/Description.json`, `Template.html`, `Style.css`, `<Name>.js`, `Schema/Types.Schema.json`, `Icons/16x16.png` | `controls`; needs a framework project (`.hmiextproj`); not yet built in TcXaeShell |
 | entries in the `.hmiproj` / `.hmiextproj`, in `Properties/tchmiconfig.json` (languages, dependencyFiles, themes) and in `Manifest.json` (modules) | only with `register_in_project=true` / `--register` |
 
@@ -272,7 +272,7 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.6.1:** 2,106 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
+**State of the tests in 0.6.1:** 2,130 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
 (Windows, Python 3.11) with every push. **No test may be skipped:** `tests/conftest.py` reports a skipped test as
 failed, and the workflow checks the result file once more. The tests against Beckhoff's real packages run there
 too: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
@@ -370,6 +370,16 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
     the seven points only a person sees (M1-M7); one point each, PASS only at 12/12; writes designer-check.md
     and .json.
   * End-to-end prompt 1.3: B1 takes its page size from the context; report item 8 scores R1 (8 points).
+  * Designer check, first scoring FAIL 9/12. M3: the engine proof made its theme of seven classes the active one,
+    and every Beckhoff control in TcHmiProject6 lost its Base-Dark look (light grids, user lists and breadcrumbs
+    in a dark page, labels cut off). A bundle's theme now goes into the project's active theme by default: its
+    classes are merged into that theme's `.theme` file (a class already there with other values is kept and
+    warned), `activeTheme` is left alone, and a style sheet is added only when the section has CSS. `"into":
+    "own"` is the earlier theme of its own; activating it warns. The R1 theme check (engine proof 1.3) asks that
+    the classes are in the active theme and that the active theme did not change - 1.2 asked that the bundle's
+    theme was active, and scored the cause of the failure as a pass. `te2000_house_theme` takes `into`.
+  * `tools/designer_check.py` 1.1: without a folder it scores the newest proof copy in `_proof`; a comma after
+    y / n is not part of the note; M3 asks for readable, uncut texts as well as the house colours.
 * 0.6.0 (2026-12-06) Roadmap R1: the project context.
   * `te2000_project_context` (and `context <folder>` on the command line): one call gives what an agent needs
     before it builds for an existing project - project file, versions and whether the ingested schema matches,

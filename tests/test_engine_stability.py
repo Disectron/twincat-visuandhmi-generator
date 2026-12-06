@@ -8,6 +8,8 @@ Ryan's PC needs from the engine.
 
 Version history
   1.0  2026-12-06  First version.
+  1.1  2026-12-06  Designer check M3 (engine 1.9): a bundle's theme goes into the active theme, here the framework's
+                   Base (no activeTheme), so the S2 theme file is Themes/Base/Base.theme.
 """
 import json
 from pathlib import Path
@@ -154,7 +156,7 @@ def test_new_files_of_a_bundle_reach_the_solutions_packages(db, sln):
     tail = f"Packages/{FW}/runtimes/native1.12-tchmi/Schema/"
     assert json.loads(texts["UserControls/Card.usercontrol.json"])["$schema"] == f"./../../{tail}UserControlConfig.Schema.json"
     assert json.loads(texts["Localization/de.localization"])["$schema"] == f"./../../{tail}LocalizationDescription.Schema.json"
-    assert json.loads(texts["Themes/Dark/Dark.theme"])["$schema"] == f"./../../../{tail}ThemeDescription.Schema.json"
+    assert json.loads(texts["Themes/Base/Base.theme"])["$schema"] == f"./../../../{tail}ThemeDescription.Schema.json"
     for path, text in texts.items():                                        # each one resolves to the real folder
         if path.endswith((".json", ".localization", ".theme")) and "$schema" in text:
             ref = json.loads(text)["$schema"]

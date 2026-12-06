@@ -403,7 +403,6 @@
   ],
   "theme": {
     "name": "Transflo-Dark",
-    "activate": true,
     "css": "",
     "classes": {
       "tf-page": {

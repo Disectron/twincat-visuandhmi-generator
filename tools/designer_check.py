@@ -1,9 +1,10 @@
 """Score the Designer step of the engine proof: what only TcXaeShell can show, checked and counted.
 
-    python tools/designer_check.py <the proof copy> [--answers <file.json>] [--report-to <folder>]
+    python tools/designer_check.py [<the proof copy>] [--answers <file.json>] [--report-to <folder>]
 
 Run it after opening the copy that tools/engine_proof.py wrote (it prints this command at its last step) in
-TcXaeShell, building it and trying Live-View. Steps, a line each:
+TcXaeShell, building it and trying Live-View. Without a folder it takes the newest proof copy in _proof of this
+repository (the default of tools/engine_proof.py --into). Steps, a line each:
   1. read the record the engine proof left in the copy (.twincat-visu-proof.json: the files written with their
      SHA-256, the R1 and S2 checks)
   2. what TcXaeShell did to the files the engine wrote: unchanged, changed (which JSON keys / how many lines) or
@@ -18,10 +19,15 @@ TcXaeShell, building it and trying Live-View. Steps, a line each:
 
 --answers takes the answers from a JSON file ({"M1": "y", "M2": "n the files are missing", ...}) instead of
 asking: for a second scoring of the same run, and for the tests. A point without an answer counts as failed.
+A note may follow the y or n after a space, a colon, a dash or a comma ("n, title is black").
 
 Version history
   1.0  2026-12-06  First version: the release gate of 0.6.1 asks for the Designer check verified, tested and
                    scored, not reported in prose.
+  1.1  2026-12-06  The folder is optional: the newest proof copy in _proof (a paste block once carried a
+                   placeholder for it, which was run literally). A comma after y or n is not part of the note. M3
+                   asks for readable, uncut texts as well as the house colours (the first scoring failed M3 on
+                   both: the theme the proof activated had replaced Beckhoff's look of the controls).
 """
 
 from __future__ import annotations
@@ -33,15 +39,17 @@ import time
 from pathlib import Path
 
 RECORD = ".twincat-visu-proof.json"
+PROOF_DIR = Path(__file__).resolve().parent.parent / "_proof"     # tools/engine_proof.py --into, by default
 QUESTIONS = [
     ("M1", "TcXaeShell opened the solution without a reload or error prompt"),
     ("M2", "the files the engine wrote are in the Solution Explorer (UserControls, Pages, Themes, the code-behind)"),
-    ("M3", "the page written opens in the Designer and shows the house colours (the theme reached the controls)"),
+    ("M3", "the page written opens in the Designer: the title and button show the house colours, and every text "
+           "is readable and not cut off (the controls keep the look of the project's active theme)"),
     ("M4", "Build: the Error List is empty for the code-behind file"),
     ("M5", "Live-View shows the page's texts in English, and in German after switching the language to de"),
     ("M6", "pressing Reset writes 'vlv_Reset pressed' in the browser console (F12)"),
-    ("M7", "in the theme file written (Themes/<name>/<name>.theme) the editor offers completion inside a class "
-           "(attribute names): it found the theme schema (S2)"),
+    ("M7", "in the theme file written (the active theme's .theme, e.g. Themes/Base-Dark/Base-Dark.theme) the editor "
+           "offers completion inside a class (attribute names): it found the theme schema (S2)"),
 ]
 
 
@@ -131,7 +139,7 @@ def ask(qid: str, text: str, answers: dict | None) -> tuple[bool, str]:
         raw = ""
         while raw[:1].lower() not in ("y", "n"):
             raw = input(f"      {qid} {text}? [y/n, then a note] ").strip()
-    return raw[:1].lower() == "y", raw[1:].strip(" :-") or ("" if raw else "no answer")
+    return raw[:1].lower() == "y", raw[1:].strip(" :-,") or ("" if raw else "no answer")
 
 
 def run(copy: Path, answers: dict | None, report_to: Path | None) -> int:
@@ -181,7 +189,7 @@ def run(copy: Path, answers: dict | None, report_to: Path | None) -> int:
     for pid, text, ok, detail in points:
         if not ok:
             say(f"      FAIL {pid} {text}: {detail}")
-    result = {"tool": "designer_check 1.0", "checked": time.strftime("%Y-%m-%d %H:%M:%S"), "copy": str(copy),
+    result = {"tool": "designer_check 1.1", "checked": time.strftime("%Y-%m-%d %H:%M:%S"), "copy": str(copy),
               "engine_proof": record["created_text"], "verdict": verdict, "score": f"{passed}/{len(points)}",
               "points": [{"id": p[0], "point": p[1], "ok": p[2], "detail": p[3]} for p in points],
               "changes": changes, "r1": record.get("r1", [])}
@@ -202,10 +210,24 @@ def run(copy: Path, answers: dict | None, report_to: Path | None) -> int:
     return 0 if verdict == "PASS" else 1
 
 
+def newest_copy(into: Path) -> Path | None:
+    """The newest folder in into that holds the record of an engine proof (by the record's time, then the name)."""
+    best = None
+    for f in sorted(into.glob("*-proof-*")) if into.is_dir() else []:
+        try:
+            created = json.loads((f / RECORD).read_text(encoding="utf-8")).get("created", 0)
+        except (OSError, ValueError, AttributeError):
+            continue
+        if best is None or created >= best[0]:
+            best = (created, f)
+    return best and best[1]
+
+
 def main(argv: list[str]) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="designer_check", description="Score the Designer step of the engine proof.")
-    ap.add_argument("copy", help="the proof copy tools/engine_proof.py wrote (its last step prints it)")
+    ap.add_argument("copy", nargs="?", default=None,
+                    help="the proof copy tools/engine_proof.py wrote (its last step prints it); default: the newest in _proof")
     ap.add_argument("--answers", default=None, help="a JSON file with the answers (M1 ... M7) instead of asking")
     ap.add_argument("--report-to", default=None, help="a second folder for designer-check.md / .json (e.g. local-ci)")
     a = ap.parse_args(argv)
@@ -216,7 +238,15 @@ def main(argv: list[str]) -> int:
         except (OSError, ValueError) as e:
             say(f"FAILED: --answers {a.answers}: {e}")
             return 1
-    return run(Path(a.copy).expanduser().resolve(), answers, Path(a.report_to).expanduser().resolve() if a.report_to else None)
+    if a.copy:
+        copy = Path(a.copy).expanduser().resolve()
+    else:
+        copy = newest_copy(PROOF_DIR)
+        if copy is None:
+            say(f"FAILED: no proof copy in {PROOF_DIR}: run tools/engine_proof.py first, or give the copy's folder")
+            return 1
+        say(f"      the newest proof copy: {copy}")
+    return run(copy, answers, Path(a.report_to).expanduser().resolve() if a.report_to else None)
 
 
 if __name__ == "__main__":

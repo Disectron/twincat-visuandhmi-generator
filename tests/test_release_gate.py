@@ -9,6 +9,11 @@
 
 Version history
   1.0  2026-12-06  First version.
+  1.1  2026-12-06  Designer check M3 (engine 1.9, engine_proof 1.3, designer_check 1.1): the solution has Base-Dark
+                   active with a Base-Dark.theme holding only $schema, as TcHmiProject6 has; the bundle's theme goes
+                   into it and the R1 theme check asks that the active theme did not change - a bundle that
+                   activates a theme of its own now fails it. designer_check takes the newest proof copy when no
+                   folder is given, and a comma after y / n is not part of the note.
 """
 import importlib.util
 import json
@@ -68,7 +73,10 @@ def button(cid, **props):
     return {"type": "TcHmiButton", "id": cid, "props": {"left": 10, "top": 10, "width": 100, "height": 40, **props}}
 
 
-def bundle(tmp_path, handler_control="prf_Reset"):
+PROOF_THEME = {"name": "Proof-Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#222222"}}}}
+
+
+def bundle(tmp_path, handler_control="prf_Reset", theme=PROOF_THEME):
     """A bundle with every kind of file the real engine-proof bundle has: user control with a parameter, page,
     two languages, code-behind, theme."""
     b = {"name": "proof", "files": [
@@ -78,20 +86,33 @@ def bundle(tmp_path, handler_control="prf_Reset"):
                                   "controls": [button("prf_Reset", text="%l%PRF_RESET%/l%", **{"class-names": ["tf-card"]})]}}],
         "localization": {"en": {"PRF_RESET": "Reset"}, "de": {"PRF_RESET": "Zuruecksetzen"}},
         "code_behind": [{"file_name": "CodeBehindProof.ts", "handlers": [{"event": f"{handler_control}.onPressed", "body": "console.log('x');"}]}],
-        "theme": {"name": "Proof-Dark", "activate": True, "classes": {"tf-card": {"BackgroundColor": {"color": "#222222"}}}}}
+        "theme": theme}
     f = tmp_path / "proof.bundle.json"
     f.write_text(json.dumps(b), encoding="utf-8")
     return f
 
 
 def ryans_solution(tmp_path, schemas=True):
-    """TcHmiProject6 as on Ryan's PC (two backup copies of the project), with the Framework's schema files."""
+    """TcHmiProject6 as on Ryan's PC (two backup copies of the project; Base-Dark active, its Base-Dark.theme holding
+    only $schema), with the Framework's schema files."""
     sol, hmi = ci_tools().with_backups(tmp_path)
+    fw = next((hmi / "Packages").glob("Beckhoff.TwinCAT.HMI.Framework.*"))
     if schemas:
-        folder = next((hmi / "Packages").glob("Beckhoff.TwinCAT.HMI.Framework.*")) / "runtimes" / "native1.12-tchmi" / "Schema"
+        folder = fw / "runtimes" / "native1.12-tchmi" / "Schema"
         folder.mkdir(parents=True, exist_ok=True)
         for name in SCHEMAS:
             (folder / name).write_text("{}", encoding="utf-8")
+    cfg_file = hmi / "Properties" / "tchmiconfig.json"
+    cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
+    cfg["activeTheme"] = "Base-Dark"
+    cfg["themes"] = {"Base-Dark": {"resources": [{"name": "Themes/Base-Dark/Base-DarkStyle.css", "description": "", "type": "Stylesheet"},
+                                                 {"name": "Themes/Base-Dark/Base-Dark.theme", "description": "", "type": "ThemedValues"}],
+                                   "replacesThemeForControls": [], "replacesThemeForPackageComponents": []}}
+    cfg_file.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    (hmi / "Themes" / "Base-Dark").mkdir(parents=True)
+    (hmi / "Themes" / "Base-Dark" / "Base-Dark.theme").write_text(json.dumps(
+        {"$schema": f"./../../Packages/{fw.name}/runtimes/native1.12-tchmi/Schema/ThemeDescription.Schema.json"}, indent=2), encoding="utf-8")
+    (hmi / "Themes" / "Base-Dark" / "Base-DarkStyle.css").write_text("", encoding="utf-8")
     return sol, hmi
 
 
@@ -162,18 +183,33 @@ def test_the_engine_proof_scores_r1_and_leaves_the_record(proof, tmp_path, capsy
     assert "R1 SCORE: 9/9" in out and "ok   the solution folder means the same project (the .sln, not its backup copies)" in out
     assert out.count("\n      ok   ") >= 9 + 4                        # 9 R1 checks, 4 schema references
     record = json.loads((copy / ".twincat-visu-proof.json").read_text(encoding="utf-8"))
-    assert record["hmi_project"] == "TcHmiProject6/TcHmiProject6.hmiproj" and record["theme"] == "Proof-Dark"
+    assert record["hmi_project"] == "TcHmiProject6/TcHmiProject6.hmiproj" and record["theme"] == "Base-Dark"
     assert record["pages"] == ["UserControls/Card.usercontrol", "Pages/Proof.content"] and record["code_behind"] == ["CodeBehindProof.ts"]
-    assert len(record["written"]) == 8 and set(record["config"]) == {"TcHmiProject6/Properties/tchmiconfig.json", "TcHmiProject6/TcHmiProject6.hmiproj"}
+    assert len(record["written"]) == 7 and set(record["config"]) == {"TcHmiProject6/Properties/tchmiconfig.json", "TcHmiProject6/TcHmiProject6.hmiproj"}
     assert all(c["ok"] for c in record["r1"]) and len(record["r1"]) == 9 and all(s["ok"] for s in record["schemas"])
     assert "Localization/en.localization" in record["listed"] and "Pages/Proof.content" in record["listed"]
     assert f'python tools\\designer_check.py "{copy}"' in out
+    assert "ok   the bundle's theme classes are in the project's active theme, and the active theme did not change: " \
+           "active Base-Dark (before: Base-Dark); 1 class(es) in it" in out
+    theme = json.loads((copy / "TcHmiProject6" / "Themes" / "Base-Dark" / "Base-Dark.theme").read_text(encoding="utf-8-sig"))
+    assert theme["$schema"].endswith("ThemeDescription.Schema.json") and list(theme["controlClassValues"]) == ["tf-card"]
+    assert json.loads((copy / "TcHmiProject6" / "Properties" / "tchmiconfig.json").read_text(encoding="utf-8-sig"))["activeTheme"] == "Base-Dark"
+
+
+def test_a_bundle_that_activates_a_theme_of_its_own_fails_r1(proof, tmp_path, capsys, isolated):
+    """What broke M3 in TcHmiProject6: the proof activated a theme of its own. 1.2 scored that as a pass."""
+    own = {**PROOF_THEME, "into": "own", "activate": True}
+    rc, out, _ = run_proof(proof, tmp_path, capsys, theme=own)
+    assert rc == 1 and "R1 SCORE: 8/9" in out
+    assert "R1: the bundle's theme classes are in the project's active theme, and the active theme did not change: " \
+           "active Proof-Dark (before: Base-Dark)" in out
+    assert "WARN" in out and "'Proof-Dark' becomes the active theme" in out
 
 
 def test_a_schema_reference_that_does_not_resolve_fails_the_proof(proof, tmp_path, capsys, isolated):
     rc, out, copy = run_proof(proof, tmp_path, capsys, schemas=False)
     assert rc == 1 and "ENGINE PROOF: FAIL" in out
-    assert "S2: the $schema of Themes/Proof-Dark/Proof-Dark.theme does not resolve: ./../../Packages/" in out
+    assert "S2: the $schema of Themes/Base-Dark/Base-Dark.theme does not resolve: ./../../Packages/" in out
     assert not any(s["ok"] for s in json.loads((copy / ".twincat-visu-proof.json").read_text(encoding="utf-8"))["schemas"])
 
 
@@ -233,14 +269,15 @@ def test_what_tcxaeshell_changed_is_shown_and_scored(proof, dc, tmp_path, capsys
     data = json.loads(cfg.read_text(encoding="utf-8"))
     data["content"] = []                                               # the Designer dropped the page list entry
     cfg.write_text(json.dumps(data), encoding="utf-8")
-    (copy / "TcHmiProject6" / "Themes" / "Proof-Dark" / "Proof-DarkStyle.css").unlink()
-    assert dc.main([str(copy), "--answers", answers(tmp_path, M3="n the button is grey", M7="")]) == 1
+    (copy / "TcHmiProject6" / "CodeBehindProof.ts").unlink()
+    assert dc.main([str(copy), "--answers", answers(tmp_path, M3="n, the button is grey", M7="")]) == 1
     out = capsys.readouterr().out
     assert "changed   TcHmiProject6/Properties/tchmiconfig.json (keys now:" in out
-    assert "GONE      TcHmiProject6/Themes/Proof-Dark/Proof-DarkStyle.css" in out
-    assert "FAIL A1 every file the engine wrote is still there: gone: TcHmiProject6/Themes/Proof-Dark/Proof-DarkStyle.css" in out
+    assert "GONE      TcHmiProject6/CodeBehindProof.ts" in out
+    assert "FAIL A1 every file the engine wrote is still there: gone: TcHmiProject6/CodeBehindProof.ts" in out
     assert "FAIL A2 tchmiconfig.json still lists the pages, the theme and the code-behind module (S1): missing: Pages/Proof.content" in out
-    assert "FAIL M3 the page written opens in the Designer and shows the house colours (the theme reached the controls): the button is grey" in out
+    assert ("FAIL M3 the page written opens in the Designer: the title and button show the house colours, and every text is "
+            "readable and not cut off (the controls keep the look of the project's active theme): the button is grey") in out
     assert "FAIL M7" in out and "no answer" in out
     assert "[5/5] DESIGNER CHECK: FAIL, score 8/12" in out
 
@@ -266,6 +303,30 @@ def test_the_questions_are_asked_until_answered(proof, dc, tmp_path, capsys, iso
     m4 = next(p for p in result["points"] if p["id"] == "M4")
     assert m4 == {"id": "M4", "point": "Build: the Error List is empty for the code-behind file", "ok": False, "detail": "Error List shows TS2304"}
     assert result["score"] == "11/12"
+
+
+def test_without_a_folder_the_newest_proof_copy_is_scored(proof, dc, tmp_path, capsys, isolated, monkeypatch):
+    """A paste block once carried a placeholder for the copy's folder, and it was run literally."""
+    monkeypatch.setattr(dc, "PROOF_DIR", tmp_path / "out")
+    assert dc.main(["--answers", answers(tmp_path)]) == 1
+    assert "FAILED: no proof copy in" in capsys.readouterr().out
+    _, _, copy = run_proof(proof, tmp_path, capsys)
+    built(copy)
+    older = tmp_path / "out" / "TcHmiProject6-proof-20000101-000000"
+    older.mkdir()
+    (older / ".twincat-visu-proof.json").write_text(json.dumps({"created": 1}), encoding="utf-8")
+    (tmp_path / "out" / "TcHmiProject6-proof-29991231-235959").mkdir()          # no record: not a proof copy
+    assert dc.main(["--answers", answers(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert f"the newest proof copy: {copy}" in out and "score 12/12" in out
+
+
+def test_newest_copy_reads_the_records(dc, tmp_path):
+    assert dc.newest_copy(tmp_path / "missing") is None and dc.newest_copy(tmp_path) is None
+    for name, created in (("a-proof-1", 5), ("b-proof-2", 9), ("c-proof-3", None)):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / ".twincat-visu-proof.json").write_text("[]" if created is None else json.dumps({"created": created}), encoding="utf-8")
+    assert dc.newest_copy(tmp_path) == tmp_path / "b-proof-2"
 
 
 def test_the_designer_check_needs_the_record_and_readable_answers(dc, tmp_path, capsys):
