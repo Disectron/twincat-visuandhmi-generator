@@ -8,10 +8,15 @@
 //
 // Version history
 //   1.0  2026-12-05  First version.
+//   1.1  2026-12-06  Adversarial review 2026-12-06 (Y-F1, Y-F2): a model is refused by its size before it is
+//                    read (Content-Length, then the bytes received) and is not parsed when its scene is gone;
+//                    loadModel reports the triangle count; dropModel; onContextRestored lets the control ask
+//                    for a picture after the browser gave the WebGL context back (three.js restores its own
+//                    state, but nobody drew, so a scene that does not move stayed blank).
 
 import * as THREE from '../lib/three.module.min.js';
 import { parseColor } from '../core/color.js';
-import { parseStl } from '../core/stl.js';
+import { checkStlSize, parseStl } from '../core/stl.js';
 
 const DEG = Math.PI / 180;
 
@@ -60,6 +65,15 @@ export class ThreeRenderer {
         this.raycaster = new THREE.Raycaster();
         this.width = 1;
         this.height = 1;
+        this.onContextRestored = null;       // set by the control: called when the WebGL context is back
+        this._lost = (e) => e.preventDefault();          // without this the browser does not restore the context
+        this._restored = () => {
+            if (typeof this.onContextRestored === 'function') {
+                this.onContextRestored();
+            }
+        };
+        this.canvas.addEventListener('webglcontextlost', this._lost);
+        this.canvas.addEventListener('webglcontextrestored', this._restored);
     }
 
     clear() {
@@ -105,16 +119,32 @@ export class ThreeRenderer {
         if (!response.ok) {
             throw new Error('could not load ' + url + ' (HTTP ' + response.status + ')');
         }
-        const model = parseStl(await response.arrayBuffer());
+        const before = this.objects.get(name);
+        checkStlSize(Number(response.headers.get('content-length')));       // refuse before reading (NaN = not stated)
+        const buffer = await response.arrayBuffer();
+        checkStlSize(buffer.byteLength);
+        if (this.objects.get(name) !== before) {
+            return undefined;             // the scene was replaced while loading: do not parse for nothing
+        }
+        const model = parseStl(buffer);
         const obj = this.objects.get(name);
         if (!obj || !obj.isMesh) {
-            return;                       // the scene was replaced while loading
+            return undefined;
         }
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.BufferAttribute(model.positions, 3));
         geometry.setAttribute('normal', new THREE.BufferAttribute(model.normals, 3));
         obj.geometry.dispose();
         obj.geometry = geometry;
+        return { triangles: model.triangles };
+    }
+
+    dropModel(name) {
+        const obj = this.objects.get(name);
+        if (obj && obj.isMesh) {
+            obj.geometry.dispose();
+            obj.geometry = new THREE.BufferGeometry();
+        }
     }
 
     updatePart(name, state, changed) {
@@ -180,6 +210,8 @@ export class ThreeRenderer {
     }
 
     dispose() {
+        this.canvas.removeEventListener('webglcontextlost', this._lost);
+        this.canvas.removeEventListener('webglcontextrestored', this._restored);
         this.clear();
         this.renderer.dispose();
         if (this.canvas.parentNode) {

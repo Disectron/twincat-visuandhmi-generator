@@ -9,7 +9,8 @@
   check <path>...            lint pages from the command line
   design <path>...           design check from the command line (--profile strict|balanced|showcase)
   apply <bundle.json>        the engine: write every file of a bundle into a project (--project <folder>;
-                             plan only unless --write; --overwrite; --register adds the .hmiproj entries)
+                             plan only unless --write; --overwrite; --register adds the project-file entries and
+                             the entries in tchmiconfig.json / Manifest.json)
   examples                   list the example sources
   examples-fetch <folder>    download the HMI files of the listed public repositories for the example search
   patterns / pattern-verify <name> / pattern-unverify <name>
@@ -24,6 +25,9 @@ Version history
   0.3  2026-12-05  apply (engine), design, examples, examples-fetch, patterns, pattern-verify added.
   0.4  2026-12-05  tf1800-map, tf1800-probe added.
   0.5  2026-12-06  backups, restore; schema-ingest --add (adversarial review 2026-12-06).
+                   Batch 3: tf1800-probe shows what the map had and --save refuses a file that does not prove
+                   the sheet; design says when no page file was found (exit code 1); apply passes the ids
+                   that need no prefix.
 """
 
 from __future__ import annotations
@@ -141,6 +145,9 @@ def main(argv: list[str] | None = None) -> int:
         from .te2000.lint import collect_files
         prof = design.load_profile(args.profile)
         files = collect_files([Path(p).expanduser().resolve() for p in args.paths])
+        if not files:
+            print("NO PAGE FILES (.content, .view, .usercontrol, .partial) under the given paths: nothing was checked.")
+            return 1
         n_warn = 0
         for i, f in enumerate(files, 1):
             fs = [x for x in design.check_file(f, prof)["findings"] if args.all or x.level != "INFO"]
@@ -162,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
             if not root.is_dir():
                 raise ValueError(f"'{root}' is not a folder")
             print(f"[2/4] planning against {root} ...", flush=True)
-            pl = engine.plan(bundle, root, db, lambda fn: prefix_for(fn, house))
+            pl = engine.plan(bundle, root, db, lambda fn: prefix_for(fn, house), None, tuple(house.get("unprefixed_ids", [])))
         except (ValueError, OSError) as e:
             print(f"FAILED: {e}", file=sys.stderr)
             return 1
@@ -273,14 +280,25 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"[2/3] matching {len(sh['properties'])} typed values in {el['identifier']} ({el['type']}) ...", flush=True)
         res = members.match_probe(el, sh["properties"])
+        mmap = members.MemberMap.load()
         for r in res:
-            print(f"      {r['status']:9} {r['property']}" + (f" -> {r['ids']}" if r["ids"] else ""))
+            before = mmap.get(r["ids"][0], el["type"]) if r["status"] == "found" else None
+            had = f"   (map had: {before.get('path') or before.get('role')} [{before['evidence']}])" if before else "   (new)" if r["status"] == "found" else ""
+            print(f"      {r['status']:9} {r['property']}" + (f" -> {r['ids']}" if r["ids"] else "") + had)
         found = sum(r["status"] == "found" for r in res)
+        refusals = members.probe_refusals(res, el["type"], sh)
+        for x in refusals:
+            print(f"      CHECK     {x}")
+        if args.save and refusals:
+            print(f"[3/3] NOT STORED: {len(refusals)} check(s) failed (see CHECK lines). This file does not prove the sheet's "
+                  "properties; correct the probe visualisation in TcXaeShell, save it again and repeat.", file=sys.stderr)
+            return 1
         if args.save:
             stored = members.learn(res, el["type"], f"{Path(args.file).name} ({args.sheet})")
             print(f"[3/3] DONE: {len(stored)} member id(s) stored as PROBE in {members.user_map_path()}")
         else:
-            print(f"[3/3] DONE: {found} found, nothing stored (add --save to store them)")
+            print(f"[3/3] DONE: {found} found, nothing stored (add --save to store them"
+                  + (f"; --save would be refused: {len(refusals)} check(s) failed" if refusals else "") + ")")
     elif cmd == "lessons":
         for x in ls.list_lessons(None, args.status):
             print(f"{x['id']:5} {x['status']:9} {x['evidence']:8} {x['title']}")

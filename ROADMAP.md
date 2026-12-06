@@ -1,6 +1,6 @@
 # Roadmap
 
-State on 2026-12-05, version 0.4.0. Each step names what proves it is done. "Proof" means a test on
+State on 2026-12-06, version 0.5.0 (0.4.0 plus the fixes of the adversarial review, no new capability). Each step names what proves it is done. "Proof" means a test on
 Ryan's PC or a file loaded in TcXaeShell, not a statement in this file.
 
 ## 0. Before anything else: proof of what exists
@@ -107,4 +107,18 @@ images, fonts, `.partial`.
 0, then T2 (only Ryan can do it, and it unblocks the whole TF1800 track), the E1-E4 Designer proofs, C1, T3, T4, C2-C4, the rest.
 
 CI: `.github/workflows/tests.yml` runs the unit tests on GitHub's Windows runners (Python 3.11, the version on Ryan's PC) and
-the 3D control's JavaScript tests; `te2000/formats.py` must be covered 100 % (lines and branches).
+the 3D control's JavaScript tests; `te2000/formats.py` and `plugin/launch.py` must be covered 100 % (lines and branches).
+
+## After 0.5.0 (decision D4 of the review, in this order)
+
+| Step | What | Proof |
+|---|---|---|
+| R1 | Project-context tool: one call that gives an agent the project's pages, ids, regions, user controls with parameters, languages, themes, symbols in use | an agent builds a page for an existing project without a second read tool |
+| R2 | Preview wireframe: boxes, texts and colours of a spec as an image, before anything is written | the wireframe of a Beckhoff sample matches a Designer screenshot in layout |
+| R3 | Edit existing pages: change, add and remove controls of a page on disk through its spec, with the round-trip check as the gate | a page edited twice still rebuilds identically apart from the edit |
+| R4 | Operator-HMI patterns (alarm list, recipe, manual operation, trend, login) | each loads in the Designer and is marked verified by a human |
+
+Still open from the review until checked on the Windows PC / in TcXaeShell: the first start of the plugin
+(`import mcp` after `pip --target`), a locked `tchmiconfig.json`, whether the Designer needs or regenerates
+`content[]` / `userControls[]` / `views[]`, `<!--` in a JSON block in the Designer's own loader, and the
+engine-proof bundle in TcHmiProject6.

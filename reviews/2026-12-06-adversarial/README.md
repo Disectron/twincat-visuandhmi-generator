@@ -30,9 +30,9 @@
 
 | Batch | State | What |
 |---|---|---|
-| 1 | pushed (`b49306f`) | one project per plan, project-file escaping, write confinement, run-folder backups, single rollback |
-| 2 | built; delivered as a zip for the push from the PC | whole-value bindings, object key rule, integer ranges, required trigger keys, one-version ingest with `add`, `te2000_schema_ingest`, real framework events, REF and host PARAM warnings, comment-safe generated text, member collisions of a control, launcher passes arguments on |
-| 3 | open | design-check precision, output budgets, annotations, TF1800 `--save` guards, Scene3d, fixtures with real shapes |
+| 1 | pushed (`b49306f`), green on GitHub (Windows, Python 3.11) | one project per plan, project-file escaping, write confinement, run-folder backups, single rollback |
+| 2 | pushed (`7e91bb5`), green on GitHub (Windows, Python 3.11) | whole-value bindings, object key rule, integer ranges, required trigger keys, one-version ingest with `add`, `te2000_schema_ingest`, real framework events, REF and host PARAM warnings, comment-safe generated text, member collisions of a control, launcher passes arguments on |
+| 3 | built; delivered as a zip for the push from the PC | design-check precision, output budget, annotations, pattern save, theme check, TF1800 `--save` guards, Scene3d, fixtures with real shapes; version 0.5.0 |
 
 ### Batch 2: measured before release (2,533 Designer-written pages, real 14.4.64 / 14.3.500 schema)
 
@@ -56,4 +56,30 @@ Deviations from the locked items:
 
 Tests for batch 2 were collected here (1,842) and NOT run: the rule stays that test runs happen on GitHub
 Actions (Windows) and on Ryan's PC. Their expected values come from calling the functions by hand.
+
+### Batch 3: measured before release (2,467 public pages and Beckhoff's 66 sample pages)
+
+| Measure | Before | After |
+|---|---|---|
+| TOUCH lines, profile balanced, public pages | 3,191 | 783 (3,062 controls below the minimum; 675 operable controls are hidden or disabled by a fixed value and no longer counted) |
+| TOUCH lines, profile balanced, Beckhoff samples | 22 | 18 |
+| CONTRAST warnings, profile balanced, public pages | 499 | 479 (26 gone: measured against the wrong layer, or now unknown; 6 new: text on a card that lies under it) |
+| OVERLAP warnings | 20 | 20 (counting a bound visibility as visible adds none) |
+| page -> spec -> page, lint, the 14 packaged patterns, both example bundles | as after batch 2 | the same |
+| largest answer: `tf1800_scan_files` on the public files, default arguments, JSON | 1,501,270 characters | 25,939 |
+| house patterns against the real 14.4.64 schema (design check, plan) | no finding | no finding |
+
+Decisions taken while building (object if you disagree):
+- TOUCH keeps its thresholds. The lines came from Designer default sizes (a 26 px high checkbox), which are
+  too small for a finger by the house rule; lowering the threshold below them would switch the rule off.
+  What changed is the number of lines, not what counts as too small.
+- An answer that is built from (a spec, a bundle) is refused above the budget, not shortened: 168 of the
+  2,467 public pages give a spec above it, and half a spec builds a different page.
+- Item 19 (launcher `site.addsitedir`) is not done: it waits for the first plugin start on the Windows PC.
+- C-F13: the header of `tf1800/members.py` no longer says that every type-node name hashes to its id.
+- Y-F4 also covered the user member map: an entry without an integer id or a known evidence level is left out
+  instead of stopping every TF1800 tool.
+
+Tests: 1,925 Python tests collected and 497 JavaScript tests listed here, NOT run. Expected values come from
+calling the functions by hand.
 

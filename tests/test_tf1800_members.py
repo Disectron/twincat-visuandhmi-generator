@@ -266,7 +266,7 @@ def test_argb():
     assert M.argb(255, 0, 0) == 0xFFFF0000 == 4294901760 and M.argb(0, 0, 0) == 4278190080 and M.argb(1, 2, 3, 0) == 0x00010203
 
 
-SHEET = [{"property": "X", "value": 111}, {"property": "Text", "value": "PROBE_TEXT"}, {"property": "Fill", "value": {"r": 21, "g": 22, "b": 23}},
+SHEET = [{"property": "Position > X", "value": 111}, {"property": "Text", "value": "PROBE_TEXT"}, {"property": "Fill", "value": {"r": 21, "g": 22, "b": 23}},
          {"property": "Tooltip", "value": "PROBE_TOOLTIP"}]
 
 
@@ -278,7 +278,7 @@ def test_match_probe_found_ambiguous_missing():
     el = probe_element(member(M.member_id("m_StaticPosition.iX"), "111", "Int16"), member(10, '"PROBE_TEXT"'), member(11, '"PROBE_TEXT"'),
                        member(12, f"{M.argb(21, 22, 23)}U"), member(13, "5"))
     res = {r["property"]: r for r in M.match_probe(el, SHEET)}
-    assert res["X"]["status"] == "found" and res["X"]["ids"] == [M.member_id("m_StaticPosition.iX")]
+    assert res["Position > X"]["status"] == "found" and res["Position > X"]["ids"] == [M.member_id("m_StaticPosition.iX")]
     assert res["Text"]["status"] == "ambiguous" and res["Text"]["ids"] == [10, 11]
     assert res["Fill"]["status"] == "found" and res["Fill"]["ids"] == [12]
     assert res["Tooltip"]["status"] == "missing" and res["Tooltip"]["ids"] == []
@@ -288,7 +288,7 @@ def test_learn_stores_found_entries_with_the_known_path(env):
     el = probe_element(member(M.member_id("m_StaticPosition.iX"), "111"), member(12, f"{M.argb(21, 22, 23)}U"), member(10, '"PROBE_TEXT"'), member(11, '"PROBE_TEXT"'))
     stored = M.learn(M.match_probe(el, SHEET), "VisuFbElemSimple", "Probe.TcVIS (rectangle)")
     assert [(e["id"], e["role"], e.get("path"), e["evidence"]) for e in stored] == [
-        (M.member_id("m_StaticPosition.iX"), "X", "m_StaticPosition.iX", "PROBE"), (12, "Fill", None, "PROBE")]
+        (M.member_id("m_StaticPosition.iX"), "Position > X", "m_StaticPosition.iX", "PROBE"), (12, "Fill", None, "PROBE")]
     m = M.MemberMap.load()
     assert m.writable(M.member_id("m_StaticPosition.iX"), "VisuFbElemSimple"), "PROBE + path = writable"
     assert not m.writable(12, "VisuFbElemSimple") and m.label(12, "VisuFbElemSimple") == "Fill"

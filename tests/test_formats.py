@@ -4,6 +4,7 @@ Version history
   1.0  2026-12-05  First version.
   1.1  2026-12-06  Adversarial review 2026-12-06, batch 2 (formats.py 1.2): real framework events, comment text,
                    member collisions of a control, names matched to their end, unbalanced bodies flagged.
+  1.2  2026-12-06  Batch 3 (formats.py 1.3): a theme value is checked against every type its property has.
 """
 import json
 import struct
@@ -225,7 +226,8 @@ def test_find_property(db):
 
 def test_check_theme_clean(db):
     theme, problems = fm.check_theme({"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#1b1b1f"}}}}, db)
-    assert problems == [] and theme == {"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#1b1b1f"}}}, "css": "", "activate": False}
+    assert problems == [] and theme == {"name": "Dark", "classes": {"tf-card": {"BackgroundColor": {"color": "#1b1b1f"}}}, "css": "", "activate": False,
+                                        "notes": []}
 
 
 def test_check_theme_none():
@@ -852,3 +854,70 @@ def test_property_attribute_is_our_rule_not_beckhoffs():
     """'ShowXAxis' is data-tchmi-show-x-axis in Beckhoff's line chart; our rule gives another name, so the names
     of a base control are never derived with it."""
     assert fm.property_attribute("ShowXAxis") == "data-tchmi-show-xaxis"
+
+
+# ------------------------------------------------------------ review 2026-12-06, batch 3 (formats.py 1.3)
+
+@pytest.fixture
+def two_types_db(env, mini_packages):
+    """The mini schema plus three controls whose properties Value and BarColor have different types."""
+    from conftest import BK, FW, GEN, SYS, _write, attr, desc
+    from twincat_visu_mcp.te2000 import schema
+    folder = mini_packages / "Beckhoff.TwinCAT.HMI.Controls.14.1.0" / "runtimes" / "native1.12-tchmi"
+    _write(folder / "TcHmiGauge" / "Description.json", desc("TcHmiGauge", BK, f"{SYS}.TcHmiControl", version="14.1.0.0", attributes=[
+        attr("data-tchmi-value", GEN + "Number"), attr("data-tchmi-bar-color", FW + "SolidColor")]))
+    _write(folder / "TcHmiInput" / "Description.json", desc("TcHmiInput", BK, f"{SYS}.TcHmiControl", version="14.1.0.0", attributes=[
+        attr("data-tchmi-value", GEN + "String"), attr("data-tchmi-bar-color", FW + "Color")]))
+    _write(folder / "TcHmiMeter" / "Description.json", desc("TcHmiMeter", BK, f"{SYS}.TcHmiControl", version="14.1.0.0", attributes=[
+        attr("data-tchmi-value", GEN + "Number")]))
+    return schema.SchemaDB(schema.ingest([mini_packages]))
+
+
+def test_property_types_lists_every_type_with_its_controls(two_types_db):
+    assert fm.property_types(two_types_db, "Value") == {"tchmi:general#/definitions/Number": ["TcHmiGauge", "TcHmiMeter"],
+                                                         "tchmi:general#/definitions/String": ["TcHmiInput"]}
+    assert fm.property_types(two_types_db, "NoSuchProperty") == {}
+    assert list(fm.property_types(two_types_db, "BackgroundColor")) == ["tchmi:framework#/definitions/Color"]
+
+
+def test_theme_value_that_fits_one_of_two_types_is_accepted_with_a_note(two_types_db):
+    """1.2 checked against the control that sorts first: Value 5 was then refused or accepted by the alphabet."""
+    theme, problems = fm.check_theme({"name": "D", "classes": {"c": {"Value": 5}}}, two_types_db)
+    assert problems == [] and theme["classes"] == {"c": {"Value": 5}}
+    assert theme["notes"] == ["theme.classes.c.Value: the value does not fit String, the type this property has on TcHmiInput "
+                              "($: expected string, got number); do not give the class to those controls"]
+    theme, problems = fm.check_theme({"name": "D", "classes": {"c": {"Value": "x"}}}, two_types_db)
+    assert problems == [] and "does not fit Number, the type this property has on TcHmiGauge, TcHmiMeter" in theme["notes"][0]
+
+
+def test_theme_value_that_fits_no_type_is_a_problem_naming_all_of_them(two_types_db):
+    theme, problems = fm.check_theme({"name": "D", "classes": {"c": {"Value": True}}}, two_types_db)
+    assert theme is None and problems == ["theme.classes.c.Value: value does not fit Number or String: $: expected number, got boolean"]
+
+
+def test_theme_gradient_where_some_controls_take_a_solid_colour_only(two_types_db):
+    gradient = {"angle": 90, "stopPoints": [{"color": "#000", "stop": "0%"}, {"color": "#fff", "stop": "100%"}]}
+    theme, problems = fm.check_theme({"name": "D", "classes": {"c": {"BarColor": gradient}, "d": {"BarColor": {"color": "#fff"}}}}, two_types_db)
+    assert problems == [] and len(theme["notes"]) == 1
+    assert theme["notes"][0].startswith("theme.classes.c.BarColor: the value does not fit SolidColor, the type this property has on TcHmiGauge (")
+
+
+def test_theme_note_lists_at_most_six_controls(db, monkeypatch):
+    monkeypatch.setattr(fm, "property_types", lambda d, prop: {"tchmi:general#/definitions/Number": [f"C{i}" for i in range(8)],
+                                                               "tchmi:general#/definitions/String": ["Other"]})
+    theme, problems = fm.check_theme({"name": "D", "classes": {"c": {"Value": "x"}}}, db)
+    assert problems == [] and "on C0, C1, C2, C3, C4, C5 ... ($: expected number, got string)" in theme["notes"][0]
+
+
+def test_theme_value_of_a_type_that_is_not_ingested_is_not_judged(db, monkeypatch):
+    monkeypatch.setattr(fm, "property_types", lambda d, prop: {"tchmi:framework#/definitions/NotIngested": ["Some"]})
+    theme, problems = fm.check_theme({"name": "D", "classes": {"c": {"Value": {"anything": 1}}}}, db)
+    assert problems == [] and theme["notes"] == []
+
+
+def test_engine_reports_a_theme_note_as_a_warning(two_types_db, hmi):
+    pl = engine.plan(bundle([page(button(**{"class-names": ["c"]}))], theme={"name": "D", "classes": {"c": {"Value": 5}}}), hmi, two_types_db)
+    assert pl["ok"]
+    assert [(f.level, f.file, f.control, f.message) for f in pl["findings"] if f.rule == "THEME"] == [
+        ("WARN", "D.theme", "c", "Value: the value does not fit String, the type this property has on TcHmiInput "
+                                 "($: expected string, got number); do not give the class to those controls")]

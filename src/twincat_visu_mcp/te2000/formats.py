@@ -43,6 +43,13 @@ Version history
                      engine as a warning, not refused: the bracket check does not know regex literals (D-F15).
                    - A framework name is imported only when the body uses it as a name of its own, not as a
                      member (TcHmi.Symbol.x) (E-F10).
+  1.3  2026-12-06  Adversarial review 2026-12-06, batch 3 (C-F11, D-F11): a theme value is checked against
+                   EVERY type the property has among the ingested controls. 1.2 took the control that sorts
+                   first: in the real schema 45 property names have different types on different controls, so
+                   "Value": 5 was refused (TcHmiDateTimeInput sorts first) and a gradient for
+                   ProgressForegroundColor was accepted although two of three gauges take a solid colour only.
+                   Now: fits none -> problem; fits some -> accepted, with a note naming the controls it does
+                   not fit (the engine reports it as a THEME warning).
 """
 
 from __future__ import annotations
@@ -305,8 +312,19 @@ def find_property(db: SchemaDB, prop: str) -> Optional[tuple[str, dict[str, Any]
     return None
 
 
+def property_types(db: SchemaDB, prop: str) -> dict[str, list[str]]:
+    """Type reference -> short names of the ingested controls whose property `prop` has that type."""
+    out: dict[str, list[str]] = {}
+    for full in sorted(db.controls):
+        for a in db.attributes(full).values():
+            if a.get("propertyName") == prop:
+                out.setdefault(a["type"], []).append(full.rsplit(".", 1)[-1])
+    return out
+
+
 def check_theme(section: Any, db: Optional[SchemaDB]) -> tuple[Optional[dict[str, Any]], list[str]]:
-    """{"name": "Transflo-Dark", "classes": {"tf-card": {"BackgroundColor": {...}}}, "css": "..."}"""
+    """{"name": "Transflo-Dark", "classes": {"tf-card": {"BackgroundColor": {...}}}, "css": "..."}
+    The checked theme also carries "notes": values that fit the property on some controls and not on others."""
     if section is None:
         return None, []
     problems: list[str] = []
@@ -323,6 +341,7 @@ def check_theme(section: Any, db: Optional[SchemaDB]) -> tuple[Optional[dict[str
         problems.append("theme.classes must be a non-empty object: class name -> {PropertyName: value}")
         classes = {}
     clean: dict[str, dict[str, Any]] = {}
+    notes: list[str] = []
     for cls, props in classes.items():
         if not isinstance(cls, str) or not CLASS_NAME.match(cls):
             problems.append(f"theme: class name {cls!r} must start with a letter and hold letters, digits, '_' or '-'")
@@ -335,15 +354,22 @@ def check_theme(section: Any, db: Optional[SchemaDB]) -> tuple[Optional[dict[str
                 problems.append(f"theme.classes.{cls}: '{prop}' must be a property name like BackgroundColor (not data-tchmi-...)")
                 continue
             if db is not None:
-                hit = find_property(db, prop)
-                if hit is None:
+                types = property_types(db, prop)
+                if not types:
                     problems.append(f"theme.classes.{cls}: no ingested control has a property '{prop}'")
                     continue
-                schema, known = db.type_schema(hit[1]["type"])
-                errs = db.validate(value, schema) if known and schema else []
-                if errs:
-                    problems.append(f"theme.classes.{cls}.{prop}: value does not fit {hit[1]['type'].rsplit('/', 1)[-1]}: {errs[0]}")
+                misfits: list[tuple[str, list[str], str]] = []        # (type, controls, first error)
+                for ref, controls in types.items():
+                    schema, known = db.type_schema(ref)
+                    errs = db.validate(value, schema) if known and schema else []
+                    if errs:
+                        misfits.append((ref.rsplit("/", 1)[-1], controls, errs[0]))
+                if len(misfits) == len(types):
+                    problems.append(f"theme.classes.{cls}.{prop}: value does not fit {' or '.join(m[0] for m in misfits)}: {misfits[0][2]}")
                     continue
+                for tname, controls, err in misfits:
+                    notes.append(f"theme.classes.{cls}.{prop}: the value does not fit {tname}, the type this property has on "
+                                 f"{', '.join(controls[:6])}{' ...' if len(controls) > 6 else ''} ({err}); do not give the class to those controls")
         clean[cls] = dict(props)
     css = section.get("css", "")
     if not isinstance(css, str):
@@ -351,7 +377,7 @@ def check_theme(section: Any, db: Optional[SchemaDB]) -> tuple[Optional[dict[str
         css = ""
     if problems:
         return None, problems
-    return {"name": name, "classes": clean, "css": css, "activate": bool(section.get("activate", False))}, []
+    return {"name": name, "classes": clean, "css": css, "activate": bool(section.get("activate", False)), "notes": notes}, []
 
 
 def theme_text(theme: dict[str, Any], schema: Optional[str]) -> str:

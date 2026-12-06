@@ -5,9 +5,13 @@ How the ids are made (found on 2026-12-05 in the public .TcVIS files)
   element's function block, parts joined with '.':
       crc32("m_StaticPosition.iX")      = 1649127785    the element's X position
       crc32("m_StaticPosition.iWidth")  = 2422045748    its width
-  Proof: 818 of the 1,604 .TcVIS files hold type-node trees ("TypeNodeName" + "TypeNodeIdLong"); every top
-  level name there hashes to the member id it sits under, and nested nodes hash as "parent.child"
-  ("m_References.iCount" -> 87295452).
+  Evidence: 818 of the 1,604 .TcVIS files hold type-node trees ("TypeNodeName" + "TypeNodeIdLong"). 2,976 top
+  level names there hash to the member id they sit under, and nested nodes hash as "parent.child"
+  ("m_References.iCount" -> 87295452). It is NOT every name, as 1.0 of this text said: 2,687 top-level nodes
+  and 314 children of matching parents do not hash under this rule (for example ColorAreas in the meter
+  element, m_StaticPosition.pPoints). decode_type_nodes() keeps only the names that do hash, no id has two
+  paths and no path two ids, so the DECODED entries are sound; but probes and the dictionary can never name
+  the properties that follow another rule (review 2026-12-06, C-F13).
 
   So naming an id means finding its path. CRC-32 is not reversible: a path is found by hashing candidates.
   With many candidates some hits are chance collisions (expected chance hits = candidates x ids / 2^32), so
@@ -31,6 +35,12 @@ Files
 Version history
   1.0  2026-12-05  First version: CRC-32 path ids, map with evidence levels, type-node decoding, dictionary
                    search with plausibility rules, role inference, probe-file learning.
+  1.1  2026-12-06  Adversarial review 2026-12-06, batch 3 (Y-F3): probe results are checked before they are
+                   stored (probe_refusals). 1.0 stored whatever single value matched: a sheet typed into the
+                   wrong element, or two swapped fields, made "Position > Height" a PROBE entry on the id of
+                   m_StaticPosition.iWidth, and PROBE is a level that allows writing. learn() also no longer
+                   lifts a DICTIONARY path to PROBE unless the path is the one the sheet property stands for.
+                   The header's claim about type nodes is corrected (C-F13).
 """
 
 from __future__ import annotations
@@ -249,7 +259,7 @@ class MemberMap:
     @classmethod
     def load(cls) -> "MemberMap":
         base = packaged_map().get("entries", [])
-        user = read_json(user_map_path(), {"entries": []}).get("entries", [])
+        user = user_entries()        # only well-formed entries: "id": null or a top-level list stopped every TF1800 tool (Y-F4)
         return cls(list(base) + [e for e in user if isinstance(e, dict) and e.get("evidence") in EVIDENCE and "id" in e])
 
     def get(self, mid: int, element_type: str = "") -> Optional[dict[str, Any]]:
@@ -358,13 +368,67 @@ def match_probe(element: dict[str, Any], sheet: list[dict[str, Any]]) -> list[di
     return out
 
 
+# Sheet properties whose path in the element's function block is known: the member a probe finds for one of
+# them must be the member that path hashes to.
+EXPECTED_PATHS = {"Position > X": "m_StaticPosition.iX", "Position > Y": "m_StaticPosition.iY",
+                  "Position > Width": "m_StaticPosition.iWidth", "Position > Height": "m_StaticPosition.iHeight"}
+
+
+def user_entries() -> list[dict[str, Any]]:
+    """Well-formed entries of the user map: an integer id and a known evidence level. A file that is not a
+    JSON object with a list "entries" counts as empty; a hand-edited entry without id or evidence is left out."""
+    doc = read_json(user_map_path(), {"entries": []})
+    items = doc.get("entries", []) if isinstance(doc, dict) else []
+    return [e for e in items if isinstance(e, dict) and isinstance(e.get("id"), int) and not isinstance(e.get("id"), bool)
+            and e.get("evidence") in RANK] if isinstance(items, list) else []
+
+
+def probe_refusals(results: list[dict[str, Any]], element_type: str, sheet: dict[str, Any]) -> list[str]:
+    """Reasons NOT to store these probe results; an empty list means they may be stored.
+
+    A probe file proves something only when it plainly is the file the sheet describes:
+      - the element is of the sheet's element type,
+      - position and size were all found (they are typed first and are unique numbers), and at least half
+        of the sheet matched,
+      - a property with a known path was found in the member that path hashes to,
+      - no found member already carries another role, and no found role sits on another member (user map)."""
+    reasons: list[str] = []
+    want = str(sheet.get("element_type", ""))
+    if want.lower() != element_type.lower():
+        reasons.append(f"the element is a {element_type}, the sheet is for {want}")
+    found = {r["property"]: r["ids"][0] for r in results if r["status"] == "found"}
+    position = [p["property"] for p in sheet.get("properties", []) if p["property"] in EXPECTED_PATHS]
+    lacking = [p for p in position if p not in found]
+    if lacking:
+        reasons.append(f"position and size must all be found; not found: {', '.join(lacking)}")
+    if len(found) * 2 < len(results):
+        reasons.append(f"only {len(found)} of {len(results)} typed values were found; at least half are needed")
+    for prop, mid in found.items():
+        path = EXPECTED_PATHS.get(prop)
+        if path and member_id(path) != mid:
+            is_path = next((p for p in EXPECTED_PATHS.values() if member_id(p) == mid), None)
+            reasons.append(f"'{prop}' was found in member {mid}" + (f", which is {is_path}" if is_path else "")
+                           + f"; {path} is member {member_id(path)} (two values swapped, or typed into the wrong field)")
+    for e in user_entries():
+        same_type = (e.get("element_type") or "*") == element_type
+        for prop, mid in found.items():
+            if same_type and e["id"] == mid and e.get("role") not in (None, prop):
+                reasons.append(f"member {mid} is already stored as '{e['role']}' ({e.get('source', 'no source')}); it cannot also be '{prop}'")
+            if same_type and e["id"] != mid and e.get("role") == prop:
+                reasons.append(f"'{prop}' is already stored on member {e['id']} ({e.get('source', 'no source')}); this file has it on {mid}")
+    return reasons
+
+
 def learn(results: list[dict[str, Any]], element_type: str, source: str, evidence: str = "PROBE") -> list[dict[str, Any]]:
-    """Store the 'found' results as entries in the user map (human-only: called from the command line).
-    Returns the stored entries. A role learned for an id without a known path is stored as its role."""
+    """Store the 'found' results as entries in the user map (human-only: called from the command line, after
+    probe_refusals() found nothing). Returns the stored entries. A role learned for an id without a known
+    path is stored as its role.
+    A path is taken over only from an entry that names it by the files' own type nodes (DECODED or better),
+    or when it is the path the property stands for (EXPECTED_PATHS): a DICTIONARY guess must not become a
+    PROBE entry, which allows writing, on the strength of a value that merely matched."""
     if evidence not in ("PROBE", "DIFF", "DESIGNER"):
         raise ValueError("evidence must be PROBE, DIFF or DESIGNER")
-    doc = read_json(user_map_path(), {"entries": []})
-    entries = [e for e in doc.get("entries", []) if isinstance(e, dict)]
+    entries = user_entries()
     known = MemberMap.load()
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     stored = []
@@ -374,7 +438,7 @@ def learn(results: list[dict[str, Any]], element_type: str, source: str, evidenc
         mid = r["ids"][0]
         old = known.get(mid)
         e = {"id": mid, "element_type": element_type, "role": r["property"], "evidence": evidence, "source": source, "learned": stamp}
-        if old and old.get("path"):
+        if old and old.get("path") and (old["evidence"] in WRITABLE or old["path"] == EXPECTED_PATHS.get(r["property"])):
             e["path"] = old["path"]
         entries = [x for x in entries if _entry_key(x) != (mid, element_type)]
         entries.append(e)

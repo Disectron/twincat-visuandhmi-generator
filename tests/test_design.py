@@ -369,7 +369,7 @@ def test_overlap_of_operable_siblings():
 
 def test_overlap_ignores_shapes_hidden_controls_and_other_parents():
     stacked = ctl("shadow", RECT, box(4, 4, 100, 50)) + ctl("face", RECT, box(0, 0, 100, 50))
-    alternates = ctl("a", attrs=box(0, 100, 100, 50) + ' data-tchmi-visibility="%s%PLC1.MAIN.v%/s%"') + ctl("b", attrs=box(0, 100, 100, 50))
+    alternates = ctl("a", attrs=box(0, 100, 100, 50) + ' data-tchmi-visibility="Collapsed"') + ctl("b", attrs=box(0, 100, 100, 50))
     apart = ctl("c1", CONTAINER, box(300, 0, 200, 100), ctl("x", attrs=box(0, 0, 100, 50))) + ctl("c2", CONTAINER, box(300, 0, 200, 100), ctl("y", attrs=box(0, 0, 100, 50)))
     assert rules(check(stacked + alternates + apart), "OVERLAP") == []
 
@@ -466,7 +466,8 @@ def test_coverage_counts_every_control():
 def test_empty_and_broken_pages_do_not_crash():
     assert d.check_page(pg.parse_text("", "x.content"), d.load_profile("balanced"))["findings"] == []
     two_roots = pg.parse_text(page_src(ctl("a", attrs=box(0, 0, 10, 10))) + "\n" + page_src(ctl("b", attrs=box(0, 0, 10, 10)), root_id="Second"), "x.content")
-    assert [f.control for f in d.check_page(two_roots, d.load_profile("balanced"))["findings"] if f.rule == "TOUCH"] == ["a", "b"]
+    [touch] = [f for f in d.check_page(two_roots, d.load_profile("balanced"))["findings"] if f.rule == "TOUCH"]
+    assert touch.control == "a" and touch.message == "2 TcHmiButton are 10 x 10 px; the minimum target is 40 px (a, b)"
 
 
 def test_check_file_reads_from_disk(tmp_path):

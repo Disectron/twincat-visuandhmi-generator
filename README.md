@@ -152,24 +152,30 @@ are Zero-Clause BSD and free to copy.
 | `te2000_schema_search` | no | find controls, attributes, value types by keyword |
 | `te2000_type_get` | no | JSON shape of a value type (Color, Padding, BoxShadowList, ...) |
 | `te2000_scan_project` | no | TE2000 version, pages, regions, duplicate ids, pages missing from the .hmiproj |
-| `te2000_lint_files` | no | schema-driven check of existing pages |
+| `te2000_lint_files` | no | schema-driven check of existing pages (`offset` / `limit` to read on) |
 | `te2000_build_page` | only with `write=true` | one spec -> one page (a user control also gets its parameter file) |
 | `te2000_apply_bundle` | only with `write=true` | the engine: one bundle -> every file, checked together, all or nothing |
 | `te2000_house_theme` | no | the house palette as a `theme` section for a bundle |
-| `te2000_binding_manifest` | no | every binding expression in the given pages |
+| `te2000_binding_manifest` | no | every binding expression in the given pages (`offset` / `limit` to read on) |
 | `te2000_examples_status` | no | example sources: pages, controls, control types |
 | `te2000_find_examples` | no | controls by type, by attribute they set, by text in values / JSON; with licence |
 | `te2000_example_get` | no | a real page or one control of it as a spec; says what was lost and whether it rebuilds identically |
 | `te2000_pattern_list` / `te2000_pattern_get` | no | named reusable pieces: Beckhoff pages, house patterns, your own |
-| `te2000_pattern_save` | data dir only | save a spec / bundle as a user pattern (unverified until a human marks it) |
+| `te2000_pattern_save` | data dir only | save a spec / bundle as a user pattern (unverified until a human marks it; a bundle is checked in every section; a verified pattern is not replaced) |
 | `te2000_design_check` | no | house design rules in three profiles |
 | `tf1800_scan_files` / `tf1800_find_elements` / `tf1800_diff_files` | no | read, search and diff `.TcVIS` files; known members are named |
 | `tf1800_member_map` | no | what is known about a member id or property path, with its evidence level |
-| `tf1800_probe_sheet` / `tf1800_probe_check` | no | the values to type in TcXaeShell, and which member holds each in the saved file |
+| `tf1800_probe_sheet` / `tf1800_probe_check` | no | the values to type in TcXaeShell, which member holds each in the saved file, and whether `--save` would accept the file |
 | `te2000_lessons_list` / `te2000_lessons_add_pending` | pending only | mistake log; never changes a rule |
 
 After a page is written without registration, add it to the project in the Solution Explorer
 (Add > Existing Item); the tools say so when a file is not listed in the `.hmiproj`.
+
+**Size of the answers.** A tool result is at most 60,000 characters. A longer list is shortened and the answer
+says how many items it shows of how many (`truncated` in JSON, a last line in markdown). A spec or a bundle
+(`te2000_example_get`, `te2000_pattern_get`) is never shortened: above the limit the call is refused and says
+how to ask for a part. `te2000_build_page` and `te2000_apply_bundle` leave the text of what they wrote out of
+the answer above 30,000 characters and name the file instead.
 
 ## Patterns
 
@@ -251,8 +257,10 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.4.0:** 1,589 Python tests and 462 JavaScript tests are written. None of them has
-been run on the reference PC yet.
+**State of the tests in 0.5.0:** 1,925 Python tests and 497 JavaScript tests. They run on GitHub Actions
+(Windows, Python 3.11) with every push; batches 1 and 2 of 0.5.0 passed there. The 83 tests against Beckhoff's
+real packages are skipped on GitHub (the packages are not public) and have not been run on the reference PC
+since 0.4.0: `run-tests.cmd -Packages <folder>`.
 
 **GitHub Actions** (`.github/workflows/tests.yml`, Windows runners only): every push and pull request runs the
 Python tests on 3.11 (the version on the reference PC) with line and branch coverage, and the 3D control's JavaScript tests on
@@ -285,6 +293,25 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
 
 ## Version history
 
+* 0.5.0 (2026-12-06) Fixes from the adversarial review of 0.4.0 (`reviews/2026-12-06-adversarial/`), in three
+  batches. No new capability; what a clean result means has changed.
+  * A project cannot be damaged by a second run: replaced files are copied to one folder per run in the data
+    folder (`backups`, `restore`), a failed run puts everything back, project-file entries are escaped the way
+    the Designer writes them, one HMI project per call, writes only inside that project.
+  * A clean plan means more: an expression counts only when it is the whole value; objects without a known
+    key, integers out of range and trigger actions without their required keys are errors; references to
+    controls, functions and files that exist nowhere, and pages that host a replaced user control, are
+    warnings; code-behind events come from the framework's own list.
+  * `te2000_schema_ingest` (a plugin-only install could not ingest); one package version is read whole.
+  * Every tool result is held to 60,000 characters and says what it left out; a spec or bundle is refused
+    whole instead of shortened; lint and manifest take `offset` / `limit`; the four tools that replace
+    something carry `destructiveHint`.
+  * Design check: one TOUCH line per control type and size (783 lines instead of 3,191 on the public pages),
+    contrast measured against the card under the text, overlap no longer skipped for visible controls.
+  * `tf1800-probe --save` refuses a file that does not prove the sheet (position and size, element type,
+    known paths, roles already stored).
+  * 3D control: draws less often when a picture takes too long, refuses an STL by size before reading it,
+    forgets a touch when the page is switched, draws again when the WebGL context is back.
 * 0.4.0 (2026-12-05) TF1800 member ids decoded: an id is the CRC-32 of the property path, proven on the
   type-node trees of 818 public files. Member map with evidence levels (DECODED, DICTIONARY, INFERRED from
   the corpus; PROBE, DIFF, DESIGNER from TcXaeShell), built by `tools/tf1800_build_map.py`. Scan and diff

@@ -79,6 +79,8 @@ Version history
                    - Code-behind events are checked against the framework's own event list (ingested with the
                      schema); an unbalanced handler body is a warning.
                    - LOC does not ask for texts of "Control::..." keys: the control's package supplies them.
+  1.4  2026-12-06  Batch 3: plan() takes the ids that need no page prefix (E-F7); a theme value that fits the
+                   property on some controls and not on others is a THEME warning (C-F11, D-F11).
 """
 
 from __future__ import annotations
@@ -231,10 +233,11 @@ def _existing(root: Path, rel: str, text: str, newline: str) -> str:
 
 
 def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: Optional[Callable[[str], Optional[str]]] = None,
-         check_path: Optional[Callable[[Path], Path]] = None) -> dict[str, Any]:
+         check_path: Optional[Callable[[Path], Path]] = None, unprefixed: tuple[str, ...] = ()) -> dict[str, Any]:
     """Check the whole bundle and work out every output file. Writes nothing.
 
     prefix_for   file name -> house id prefix (optional PREFIX notes)
+    unprefixed   ids that need no page prefix (house.json "unprefixed_ids")
     check_path   called with each absolute target path; raises when the path is not allowed (the MCP server
                  passes its access check here; the command line passes nothing)
     Raises BundleError when the bundle cannot be planned at all. Problems inside single files are returned
@@ -346,7 +349,7 @@ def plan(bundle: dict[str, Any], project_root: Path, db: SchemaDB, prefix_for: O
         fname = e["spec"]["file_name"]
         try:
             res = build(e["spec"], db, known_ids, None, prefix_for(fname) if prefix_for else None, user_controls,
-                        uc.schema_ref_for(e["dir"], fw) if e["ext"] == ".usercontrol" else None)
+                        uc.schema_ref_for(e["dir"], fw) if e["ext"] == ".usercontrol" else None, unprefixed)
         except SpecError as err:
             problems += [f"{e['rel']}: {p}" for p in err.problems]
             continue
@@ -659,6 +662,10 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
         page_text = "\n".join(res["text"] for _, res in built_pages)
         for cls in sorted(c for c in theme["classes"] if f'"{c}"' not in page_text) if built_pages else []:
             findings.append(Finding("INFO", "THEME", theme_rel.rsplit("/", 1)[-1], 0, cls, "no control of this bundle uses this class"))
+        # a value that fits the property on some controls and not on others (formats.check_theme, review C-F11)
+        for note in theme.get("notes", []):
+            _, _, cls, rest = note.split(".", 3)          # "theme.classes.<class>.<Property>: ..."
+            findings.append(Finding("WARN", "THEME", theme_rel.rsplit("/", 1)[-1], 0, cls, rest))
 
     if config is None and (loc or code or theme):
         findings.append(Finding("WARN", "CONFIG", CONFIG, 0, "", f"{CONFIG} not found or not readable: languages, dependencyFiles and themes "

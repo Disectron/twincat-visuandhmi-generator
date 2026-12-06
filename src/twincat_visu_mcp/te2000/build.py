@@ -41,6 +41,7 @@ Version history
                      attribute name (B-F9: a key holding markup was written into the tag);
                    - 'html' of a TcHmiHtmlHost must be balanced markup: it can no longer close its host (C-F7);
                    - file names and ids are matched to their end (a trailing newline passed, B-F10).
+  2.3  2026-12-06  Batch 3 (E-F7): build() takes the ids that need no page prefix (house.json "unprefixed_ids").
 """
 
 from __future__ import annotations
@@ -246,12 +247,15 @@ def _control(db: SchemaDB, spec: dict[str, Any], problems: list[str], seen: dict
 
 def build(spec: dict[str, Any], db: SchemaDB, known_ids: Optional[set[str]] = None,
           expected_size: Optional[tuple[int, int]] = None, prefix: Optional[str] = None,
-          user_controls: Optional[dict[str, set[str]]] = None, companion_schema: Optional[str] = None) -> dict[str, Any]:
+          user_controls: Optional[dict[str, set[str]]] = None, companion_schema: Optional[str] = None,
+          unprefixed: tuple[str, ...] = ()) -> dict[str, Any]:
     """Validate the spec and return {"text", "findings", "errors", "bindings", "ids", "companion", "parameters"}.
 
     user_controls     '<path of X.usercontrol, lower case>' -> its parameter attribute names. When given,
                       parameters set on a TcHmiUserControlHost are checked against the hosted user control.
     companion_schema  value for "$schema" in the X.usercontrol.json (see usercontrol.schema_ref_for).
+    unprefixed        ids that need no page prefix (house.json "unprefixed_ids": MainRegion ...); without it the
+                      builder noted PREFIX for ids the linter accepts (review E-F7).
     "companion" is the X.usercontrol.json text for a .usercontrol spec, otherwise None.
     Raises SpecError. Never writes."""
     problems: list[str] = []
@@ -278,7 +282,7 @@ def build(spec: dict[str, Any], db: SchemaDB, known_ids: Optional[set[str]] = No
         raise SpecError(problems or ["root control could not be built"])
     text = emit(Page(name, [root]))
     page = parse_text(text, name)
-    findings: list[Finding] = lint_page(page, ext, db, {}, prefix, expected_size)
+    findings: list[Finding] = lint_page(page, ext, db, {}, prefix, expected_size, unprefixed)
     used = uc.used_parameters(text)
     if ext == ".usercontrol":
         declared = {p["propertyName"] for p in parameters}
