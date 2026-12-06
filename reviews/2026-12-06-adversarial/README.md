@@ -175,6 +175,24 @@ All seven stages pass on the Windows PC (`local-ci\local-ci-log.txt` of 07:54):
   failed before it answers (MCP_TIMEOUT, default not documented). A one-time install command before the first
   start would avoid it.
 
+### Fourth local run: 0.5.2, every test passes, pytest fails after the last one (2026-12-06 14:17)
+
+Branch `fix/e2e-2026-12-06` after the merge of `ci/local-full-run` (tree identical to the 0.5.2 tested here):
+- Stage 3: 1,998 tests, 0 failed, 0 errors, 0 skipped (`github-run.xml`); formats.py and launch.py 100 %. Sweep
+  of the pinned packages: no offender.
+- Stage 4: 100 of 100 tests pass against TcHmiProject6's packages; sweep: no offender, the same notes as in the
+  third run.
+- Stages 3 and 4 still read FAIL: after the last test, pytest's clean-up of `%TEMP%\pytest-of-cctra`
+  (`cleanup_dead_symlinks`) raised `PermissionError: [WinError 5] Access is denied` on the link
+  `pytest-current`, and pytest ended with exit code 1. Python 3.11's `Path.exists()` passes WinError 5 on
+  instead of returning False. The script reported it as "tests failed", which was wrong. Fixed in
+  `run-local-ci.ps1` 1.2 / `run-tests.ps1` 1.5: every run gets its own `--basetemp` (pytest then makes no
+  such link and checks none outside that folder), and the stage says which kind of failure happened. Why
+  the link refused access on this run and not on the third is not known (a link left by an elevated run or a
+  folder still held open are the likely causes).
+- Stage 5 (497 JavaScript tests), stage 6 (6a 4 s; 6b installs in 63 s and answers; pywin32 evidence as in
+  the third run) and stage 7 (engine proof into a copy, 0 lint errors, 0 design warnings) pass.
+
 ### End-to-end test through Claude Code (server 0.5.1, 2026-12-06)
 
 `tools/mcp-e2e-test.md`: Claude Code called every tool, resource and human-only command against a second server

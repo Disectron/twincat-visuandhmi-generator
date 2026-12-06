@@ -55,6 +55,12 @@
     1.1  2026-12-06  Stage 6 twice (6b with python -S): on Ryan's PC the first run installed nothing, because
                      C:\easytime\Python has mcp and pydantic itself, so the install path was never tried. A
                      -Packages or -Project that does not exist is named as such.
+    1.2  2026-12-06  Every pytest run gets its own --basetemp (function PytestTemp). The run of 14:17 read FAIL
+                     in stages 3 and 4 although all 1,998 and 100 tests passed (0 failed, 0 skipped in the junit
+                     files): pytest's own clean-up of %TEMP%\pytest-of-cctra raised PermissionError (WinError 5)
+                     on the link "pytest-current" after the last test and ended with exit code 1. The stages now
+                     say which happened: tests failed (each named, function Failures), or pytest failed after
+                     the last test.
 #>
 param(
     [string]$Project = $env:TWINCAT_VISU_PROJECT,
@@ -118,6 +124,35 @@ function Skipped($junit) {
     Note "$($cases.Count) test(s) in $(Split-Path $junit -Leaf), $($skips.Count) skipped"
     return $skips.Count
 }
+function Failures($junit) {
+    # number of tests that failed or ended in an error in a junit file (the first 20 are named); 0 when the
+    # file is missing or unreadable (Skipped reports that case). A collection error is a test case with an
+    # error here too.
+    if (-not (Test-Path $junit)) { return 0 }
+    [xml]$x = Get-Content $junit
+    $bad = @($x.SelectNodes("//testcase[failure or error]"))
+    $i = 0
+    foreach ($b in $bad) {
+        if ($i -lt 20) { Note "FAILED $($b.classname)::$($b.name)" }
+        $i++
+    }
+    if ($bad.Count -gt 20) { Note "... and $($bad.Count - 20) more (all in $(Split-Path $junit -Leaf))" }
+    return $bad.Count
+}
+function PytestTemp($name) {
+    # --basetemp for one pytest run: a new folder %TEMP%\twincat-visu-pytest\<time>-<name>. Without it pytest
+    # works in %TEMP%\pytest-of-<user> and ends every run by checking the "pytest-current" link there; on Ryan's
+    # PC that check raised "Access is denied" after every test had passed, and pytest ended with exit code 1.
+    # With --basetemp pytest makes no such link, and its end-of-run check looks only inside that folder. Older
+    # folders of the same name are removed first, with rmdir: unlike Remove-Item -Recurse of PowerShell 5.1 it
+    # never follows a link into the folder it points to. One that cannot be removed now (a file still open) is
+    # left for a later run.
+    $base = Join-Path $env:TEMP "twincat-visu-pytest"
+    New-Item -ItemType Directory -Force -Path $base | Out-Null
+    Get-ChildItem -Path $base -Directory -Filter "*-$name" -ErrorAction SilentlyContinue |
+        ForEach-Object { & cmd.exe /d /c rmdir /s /q $_.FullName 2>&1 | Out-Null }
+    return (Join-Path $base "$(Get-Date -Format yyyyMMdd-HHmmss)-$name")
+}
 
 # ---------------------------------------------------------------------------------------------------- 1
 Step 1 "Python and the test tools"
@@ -173,14 +208,18 @@ if (-not $runPy -or $results["2 pinned packages"][0] -ne "PASS") {
     $env:TWINCAT_VISU_PACKAGES = $pinned
     $env:TWINCAT_VISU_SWEEP_REPORT = Join-Path $out "sweep-pinned.json"
     $junit = Join-Path $out "github-run.xml"
+    $tmp = PytestTemp "github"
+    Note "pytest temporary folder: $tmp"
     $rc = Run $runPy @("-m", "pytest", "-q", "-ra", "--tb=short", "-p", "no:cacheprovider", "--cov", "--cov-report=term-missing:skip-covered",
-                       "--cov-report=xml:$out\coverage.xml", "--junitxml=$junit")
+                       "--cov-report=xml:$out\coverage.xml", "--junitxml=$junit", "--basetemp=$tmp")
     $skipped = Skipped $junit
+    $failed = Failures $junit
     Note "coverage gate: te2000\formats.py and plugin\launch.py must be covered 100 % (lines and branches)"
     $gate = Run $runPy @("-m", "coverage", "report", "--include=*formats.py,*launch.py", "--show-missing", "--fail-under=100")
     if ($skipped -lt 0) { Fail "3 GitHub run" "no test result file: the tests did not run" }
     elseif ($skipped -gt 0) { Fail "3 GitHub run" "$skipped test(s) skipped; no test may be skipped" }
-    elseif ($rc -ne 0) { Fail "3 GitHub run" "tests failed (exit code $rc); sweep report: local-ci\sweep-pinned.md" }
+    elseif ($rc -ne 0 -and $failed -eq 0) { Fail "3 GitHub run" "every test passed, but pytest ended with exit code $rc after the last test (read the traceback above)" }
+    elseif ($rc -ne 0) { Fail "3 GitHub run" "$failed test(s) failed (exit code $rc); sweep report: local-ci\sweep-pinned.md" }
     elseif ($gate -ne 0) { Fail "3 GitHub run" "tests passed, but formats.py / launch.py are not covered 100 %" }
     else { Done "3 GitHub run" "all tests passed, none skipped, coverage gate met" }
 }
@@ -207,12 +246,16 @@ if (-not $runPy) {
     $env:TWINCAT_VISU_PACKAGES = $Packages
     $env:TWINCAT_VISU_SWEEP_REPORT = Join-Path $out "sweep-project.json"
     $junit = Join-Path $out "project-run.xml"
+    $tmp = PytestTemp "project"
+    Note "pytest temporary folder: $tmp"
     $rc = Run $runPy @("-m", "pytest", "tests\test_real_packages.py", "tests\test_package_sweep.py", "-q", "-ra", "--tb=short",
-                       "-p", "no:cacheprovider", "--junitxml=$junit")
+                       "-p", "no:cacheprovider", "--junitxml=$junit", "--basetemp=$tmp")
     $skipped = Skipped $junit
+    $failed = Failures $junit
     if ($skipped -lt 0) { Fail "4 project packages" "no test result file: the tests did not run" }
     elseif ($skipped -gt 0) { Fail "4 project packages" "$skipped test(s) skipped; no test may be skipped" }
-    elseif ($rc -ne 0) { Fail "4 project packages" "differences with your package versions (exit code $rc): read local-ci\sweep-project.md" }
+    elseif ($rc -ne 0 -and $failed -eq 0) { Fail "4 project packages" "every test passed, but pytest ended with exit code $rc after the last test (read the traceback above)" }
+    elseif ($rc -ne 0) { Fail "4 project packages" "$failed test(s) differ with your package versions (exit code $rc): read local-ci\sweep-project.md" }
     else { Done "4 project packages" "your packages pass every real-package test and the whole sweep" }
 }
 Remove-Item Env:\TWINCAT_VISU_SWEEP_REPORT -ErrorAction SilentlyContinue

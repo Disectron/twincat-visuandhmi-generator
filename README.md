@@ -356,6 +356,10 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
   * Messages: "600" for FontWeight says it is not one of the names (was "expected string, got number"); a bundle
     with only framework controls no longer says "no .hmiproj found"; an empty lesson list says so; "already
     exists"; the "not listed" note says when it shows only the first 8 names.
+  * `run-local-ci.ps1` 1.2 and `run-tests.ps1` 1.5: every pytest run gets its own `--basetemp` under
+    `%TEMP%\twincat-visu-pytest`. pytest's clean-up of `%TEMP%\pytest-of-<user>` raised "Access is denied" on
+    its `pytest-current` link after every test had passed, and the run read FAIL. The local CI now says whether
+    tests failed (each one named) or pytest failed after the last test.
 * 0.5.1 (2026-12-06) Local CI run and package sweep.
   * `run-local-ci.cmd`: the GitHub run, your project's packages, the plugin's first start and the engine proof
     on a copy of the project, in one run on the PC (Tests section).
