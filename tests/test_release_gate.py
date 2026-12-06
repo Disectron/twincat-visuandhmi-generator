@@ -14,6 +14,8 @@ Version history
                    into it and the R1 theme check asks that the active theme did not change - a bundle that
                    activates a theme of its own now fails it. designer_check takes the newest proof copy when no
                    folder is given, and a comma after y / n is not part of the note.
+  1.2  2026-12-07  designer_check 1.2: A4 finds the build's .js anywhere in the copy (also in .engineering_servers
+                   beside the HMI project folder) and, without it, names the .js files the build did write.
 """
 import importlib.util
 import json
@@ -289,8 +291,36 @@ def test_without_a_build_and_with_a_rewritten_project_file(proof, dc, tmp_path, 
     assert dc.main([str(copy), "--answers", answers(tmp_path)]) == 1
     out = capsys.readouterr().out
     assert "FAIL A3 the project file still lists the files written: not listed any more: Pages/Proof.content" in out
-    assert "FAIL A4 the build wrote JavaScript for every code-behind file: no JavaScript built for: CodeBehindProof.ts" in out
+    assert ("FAIL A4 the build wrote JavaScript for every code-behind file: no JavaScript built for: CodeBehindProof.ts; "
+            "no .js file in the copy is newer than the engine proof (was the copy built?)") in out
     assert "changed   TcHmiProject6/TcHmiProject6.hmiproj (" in out
+
+
+def test_a4_finds_the_javascript_outside_the_hmi_project_folder(proof, dc, tmp_path, capsys, isolated):
+    """The solution folder of the copy holds .engineering_servers beside the HMI project; 1.1 looked only inside it."""
+    _, _, copy = run_proof(proof, tmp_path, capsys)
+    js = built(copy)
+    served = copy / ".engineering_servers" / "TcHmiProject6" / "www" / "codebehindproof.js"
+    served.parent.mkdir(parents=True)
+    js.rename(served)
+    assert dc.main([str(copy), "--answers", answers(tmp_path)]) == 0
+    assert ("ok   A4 the build wrote JavaScript for every code-behind file: CodeBehindProof.ts -> "
+            ".engineering_servers/TcHmiProject6/www/codebehindproof.js") in capsys.readouterr().out
+
+
+def test_a4_names_the_javascript_the_build_did_write(proof, dc, tmp_path, capsys, isolated):
+    _, _, copy = run_proof(proof, tmp_path, capsys)
+    for i in range(12):
+        js = built(copy)
+        js.rename(js.with_name(f"Other{i:02}.js"))
+    old = copy / "TcHmiProject6" / "CodeBehindProof.js"          # there, but from before the engine proof
+    old.write_text("// old", encoding="utf-8")
+    os.utime(old, (1, 1))
+    assert dc.main([str(copy), "--answers", answers(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert ("FAIL A4 the build wrote JavaScript for every code-behind file: no JavaScript built for: CodeBehindProof.ts; "
+            ".js files newer than the engine proof: TcHmiProject6/Other00.js, ") in out
+    assert "TcHmiProject6/Other09.js (+2 more)" in out and "Other10.js" not in out
 
 
 def test_the_questions_are_asked_until_answered(proof, dc, tmp_path, capsys, isolated, monkeypatch):

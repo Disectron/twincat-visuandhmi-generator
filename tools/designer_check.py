@@ -28,6 +28,9 @@ Version history
                    placeholder for it, which was run literally). A comma after y or n is not part of the note. M3
                    asks for readable, uncut texts as well as the house colours (the first scoring failed M3 on
                    both: the theme the proof activated had replaced Beckhoff's look of the controls).
+  1.2  2026-12-07  A4 looks in the whole copy, as it said it did (1.0 and 1.1 looked only inside the HMI project
+                   folder; the first scoring failed A4 while the Reset handler ran in Live-View, M6). Without the
+                   .js it names the .js files the build did write, or that it wrote none.
 """
 
 from __future__ import annotations
@@ -103,16 +106,23 @@ def project_still_lists(copy: Path, record: dict) -> tuple[bool, str]:
 
 
 def build_output(copy: Path, record: dict) -> tuple[bool, str]:
-    """A4: a .js for every code-behind file, written after the engine proof (anywhere in the copy: the place the
-    build puts it is part of what this shows)."""
+    """A4: a .js for every code-behind file, written after the engine proof, anywhere in the copy: the place the
+    build puts it is part of what this shows (1.0 looked only inside the HMI project folder, though this said
+    anywhere; the solution folder also holds .engineering_servers). Without one, the .js files the build did write
+    are named, or that it wrote none."""
     if not record.get("code_behind"):
         return True, "no code-behind in the bundle"
-    hmi = (copy / record["hmi_project"]).parent
+    newer = sorted(p.relative_to(copy).as_posix() for p in copy.rglob("*.js") if p.stat().st_mtime > record["created"])
     found, missing = [], []
     for cb in record["code_behind"]:
-        js = [p for p in hmi.rglob(Path(cb).with_suffix(".js").name) if p.stat().st_mtime > record["created"]]
-        (found if js else missing).append(f"{cb} -> {js[0].relative_to(copy).as_posix()}" if js else cb)
-    return not missing, ("no JavaScript built for: " + ", ".join(missing)) if missing else "; ".join(found)
+        name = Path(cb).with_suffix(".js").name.lower()
+        js = [r for r in newer if r.rsplit("/", 1)[-1].lower() == name]
+        (found if js else missing).append(f"{cb} -> {', '.join(js)}" if js else cb)
+    if not missing:
+        return True, "; ".join(found)
+    seen = (f"; .js files newer than the engine proof: {', '.join(newer[:10])}" + (f" (+{len(newer) - 10} more)" if len(newer) > 10 else "")
+            if newer else "; no .js file in the copy is newer than the engine proof (was the copy built?)")
+    return False, "no JavaScript built for: " + ", ".join(missing) + seen
 
 
 def schemas_resolve(copy: Path, record: dict) -> tuple[bool, str]:
@@ -189,7 +199,7 @@ def run(copy: Path, answers: dict | None, report_to: Path | None) -> int:
     for pid, text, ok, detail in points:
         if not ok:
             say(f"      FAIL {pid} {text}: {detail}")
-    result = {"tool": "designer_check 1.1", "checked": time.strftime("%Y-%m-%d %H:%M:%S"), "copy": str(copy),
+    result = {"tool": "designer_check 1.2", "checked": time.strftime("%Y-%m-%d %H:%M:%S"), "copy": str(copy),
               "engine_proof": record["created_text"], "verdict": verdict, "score": f"{passed}/{len(points)}",
               "points": [{"id": p[0], "point": p[1], "ok": p[2], "detail": p[3]} for p in points],
               "changes": changes, "r1": record.get("r1", [])}

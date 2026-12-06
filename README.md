@@ -272,7 +272,7 @@ environment in `.venv`, or a local `.deps` folder when the Python on the PC cann
 installs into the Python itself. The unit tests use a small synthetic package tree, so they need nothing
 from Beckhoff. Step 5 runs the JavaScript tests of the 3D control when Node.js is installed.
 
-**State of the tests in 0.6.1:** 2,133 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
+**State of the tests in 0.6.1:** 2,135 Python tests and 497 JavaScript tests, all of them run on GitHub Actions
 (Windows, Python 3.11) with every push. **No test may be skipped:** `tests/conftest.py` reports a skipped test as
 failed, and the workflow checks the result file once more. The tests against Beckhoff's real packages run there
 too: `tools/fetch_test_packages.py` fetches Framework 14.3.500 and Controls 14.4.64 from nuget.org (pinned
@@ -383,6 +383,9 @@ in the server's environment and start it with `python -m twincat_visu_mcp`.
   * `tools/engine_proof.py` 1.3 copies a project TcXaeShell has open: a file in `.engineering_servers` that the
     running HMI engineering server holds (`TcHmiSrv.lock`) is left out and named; 1.2 stopped with "Permission
     denied" and a OneDrive hint. A project file held open stops the proof with what to close.
+  * `tools/designer_check.py` 1.2: A4 looks for the build's JavaScript in the whole copy, as it said it did (1.1
+    looked only inside the HMI project folder, and the first scoring failed A4 while the Reset handler ran in
+    Live-View); without it, A4 names the .js files the build did write, or says it wrote none.
 * 0.6.0 (2026-12-06) Roadmap R1: the project context.
   * `te2000_project_context` (and `context <folder>` on the command line): one call gives what an agent needs
     before it builds for an existing project - project file, versions and whether the ingested schema matches,
