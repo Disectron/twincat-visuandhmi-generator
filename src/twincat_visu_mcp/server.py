@@ -82,6 +82,9 @@ Version history
                    solution folder despite its two backup copies of the project.
                    Designer check M3: a bundle's theme goes into the project's active theme by default (formats.py
                    1.6); te2000_house_theme takes into ("active" / "own"), activate only with "own".
+                   Designer check A4: te2000_apply_bundle with register_in_project=true also lists a TypeScript
+                   code-behind file in "files" of tsconfig.tpl.json and tsconfig.json (engine 1.10); without that,
+                   TcXaeShell's build compiled nothing.
 """
 
 from __future__ import annotations
@@ -688,7 +691,7 @@ class ApplyIn(_In):
     bundle: Bundle
     write: bool = Field(False, description="False = plan only (default): shows every file and finding, writes nothing. True = write all files.")
     overwrite: bool = Field(False, description="Allow replacing existing files. Each replaced file is first copied to this run's backup folder in the data folder (the result names it).")
-    register_in_project: bool = Field(False, description="Also add the missing <Content> entries to the .hmiproj / .hmiextproj and the entries in Properties/tchmiconfig.json (languages, dependencyFiles, themes) and Manifest.json (modules); the old files go to the run's backup folder. Not yet tried on a Designer: ask the user before setting it, and have the project closed or reloaded.")
+    register_in_project: bool = Field(False, description="Also add the missing <Content> entries to the .hmiproj / .hmiextproj and the entries in Properties/tchmiconfig.json (languages, dependencyFiles, themes), tsconfig.tpl.json / tsconfig.json (files: a TypeScript code-behind, which the build compiles only when listed there) and Manifest.json (modules); the old files go to the run's backup folder. Not yet tried on a Designer: ask the user before setting it, and have the project closed or reloaded.")
     include_text: bool = Field(False, description="Include the full text of every output file in the result.")
 
 

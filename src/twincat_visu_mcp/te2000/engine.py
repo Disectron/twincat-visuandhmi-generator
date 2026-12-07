@@ -109,14 +109,20 @@ Version history
                    describe. A first version of 0.5.5 left every unknown name alone on the claim that the recipe
                    functions live in another package; Ryan's run showed them in Functions 14.7.3. Parameter types
                    are not checked (schema.py 1.4).
+  1.8  2026-12-06  Roadmap R1: the warning for a name a known namespace does not include points to
+                   te2000_schema_search, which finds the packages' functions from 0.6.0 on.
   1.9  2026-12-06  Designer check of 0.6.1 (M3): a bundle's theme goes into the project's active theme by default -
                    its classes merged into the .theme file that theme lists (or Themes/<active>/<active>.theme), a
                    class there with other values kept and warned, the CSS (when there is any) one more style sheet of
                    that theme; activeTheme is not touched. "into": "own" writes a theme of its own as before, and
                    activating it warns. Reason: the engine proof activated Transflo-Dark in TcHmiProject6 and every
                    Beckhoff control lost its Base-Dark look; set back to Base-Dark, all of it read correctly.
-  1.8  2026-12-06  Roadmap R1: the warning for a name a known namespace does not include points to
-                   te2000_schema_search, which finds the packages' functions from 0.6.0 on.
+  1.10 2026-12-07  Designer check of 0.6.1 (A4): a TypeScript code-behind file goes into "files" of
+                   tsconfig.tpl.json and tsconfig.json (a configuration edit, like tchmiconfig.json; formats.py 1.7).
+                   TcXaeShell built TcHmiProject6 and wrote no JavaScript: the .ts went to bin as content, and the
+                   tsconfig.json the build made held the framework's TcHmi.d.ts alone. A project without
+                   tsconfig.tpl.json is warned (no TypeScript build there); a tsconfig file that is not plain JSON
+                   stops the bundle.
 """
 
 from __future__ import annotations
@@ -696,6 +702,7 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
 
     # ---- code-behind
     fw_events = db.framework_events() or fm.FRAMEWORK_EVENTS       # the framework's own list when it was ingested
+    ts_files: list[str] = []                                        # TypeScript files for the "files" of tsconfig
     for c in code:
         rel_base = _rel(c["dir"], c["file_name"])
         allowed(base / rel_base)
@@ -726,6 +733,10 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
         js = rel_base[:-3] + ".js" if rel_base.endswith(".ts") else rel_base
         if cfg is not None and fm.add_dependency(cfg, js):
             changes.append(f"dependencyFiles: {js} (EsModule)")
+        if rel_base.endswith(".ts"):
+            ts_files.append(Path(rel_base).as_posix())
+    if ts_files:
+        _plan_tsconfig(base, root, ts_files, findings, problems, config_edits)
 
     # ---- theme
     theme_rel = ""
@@ -809,6 +820,37 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
                                 "must be added by hand (TwinCAT HMI Engineering: project properties)"))
     elif changes:
         config_edits.append({"path": to_root(CONFIG), "changes": changes, "text": fm.dumps(cfg), "newline": cfg_nl, "bom": cfg_bom})
+
+
+TSCONFIGS = ("tsconfig.tpl.json", "tsconfig.json")      # the template TcXaeShell keeps, and the file the build makes of it
+
+
+def _plan_tsconfig(base: Path, root: Path, ts_files: list[str], findings: list[Finding], problems: list[str],
+                   config_edits: list[dict[str, Any]]) -> None:
+    """The TypeScript code-behind files into "files" of tsconfig.tpl.json and tsconfig.json: the build compiles only
+    what is listed there (Designer check A4 of 0.6.1: without it TcXaeShell copied the .ts to bin and wrote no
+    JavaScript). tsconfig.json is made from the template at every build; it is edited too, so that the files are
+    listed before that."""
+    if not (base / TSCONFIGS[0]).is_file():
+        findings.append(Finding("WARN", "CODE", ", ".join(Path(f).name for f in ts_files), 0, "",
+                                f"the project has no {TSCONFIGS[0]}: TcXaeShell compiles no TypeScript in it, so the code-behind "
+                                "gets no JavaScript and Live-View cannot load it. Add one TypeScript file through TcXaeShell "
+                                "once (it makes the tsconfig files), or give the code-behind a .js name"))
+    for name in TSCONFIGS:
+        path = base / name
+        if not path.is_file():
+            continue
+        doc, nl, bom = _read_json(path)
+        if doc is None:
+            problems.append(f"{(base / name).relative_to(root).as_posix()}: not JSON this engine can read (comments?); "
+                            f"{', '.join(ts_files)} cannot be added to its \"files\", and TcXaeShell would not compile "
+                            f"{'it' if len(ts_files) == 1 else 'them'}. Add {'it' if len(ts_files) == 1 else 'them'} there by hand, "
+                            "or remove the comments")
+            continue
+        added = [f for f in ts_files if fm.add_ts_file(doc, f)]
+        if added:
+            config_edits.append({"path": path.relative_to(root).as_posix(), "changes": [f"files: {f}" for f in added],
+                                 "text": fm.dumps(doc), "newline": nl, "bom": bom})
 
 
 def _plan_controls(bundle_name: str, root: Path, controls: list[dict[str, Any]], outputs: list[Output], problems: list[str],

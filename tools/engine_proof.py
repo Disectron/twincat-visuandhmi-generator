@@ -44,6 +44,13 @@ Version history
                    Copy: a file in .engineering_servers that another program holds open is left out and named
                    (Ryan's run with TcXaeShell open: TcHmiSrv.lock, "Permission denied", and 1.2 stopped with the
                    OneDrive hint). A file held open anywhere else stops the copy with what to close.
+  1.4  2026-12-07  Designer check A4: step 8 checks that every TypeScript code-behind file written is in "files" of
+                   tsconfig.tpl.json and tsconfig.json (engine 1.10 puts it there; TcXaeShell compiled nothing while
+                   neither listed it), and the record holds both tsconfig files, so designer_check shows what the
+                   build did to them. M5: the proof page has EN and DE buttons (SetLocaleEx); the checklist says to
+                   press them instead of switching the language somewhere (Live-View has no switch). M6 asks for
+                   the Network tab too: CodeBehindValves.js with status 200 (the first scorings passed M6 while no
+                   JavaScript existed).
 """
 
 from __future__ import annotations
@@ -67,8 +74,9 @@ Open {sln} in TcXaeShell (a second TcXaeShell window is fine), then:
   2. Pages/Valves.content opens; title and button show the house colours, every text is readable and not cut off
      (the classes went into the project's active theme, so the controls keep that theme's look).
   3. Build the project: CodeBehindValves.ts compiles (Error List empty for it).
-  4. Live-View: the title reads "Dosing valves"; switch the language to de and it reads "Dosierventile".
-  5. Press Reset; the browser console (F12) shows "vlv_Reset pressed".
+  4. Live-View: the title reads "Dosing valves"; press DE and it reads "Dosierventile", EN and it is English again.
+  5. Press Reset; the browser console (F12) shows "vlv_Reset pressed", and the Network tab (filter CodeBehind,
+     reload) shows CodeBehindValves.js loaded with status 200.
 Report what happened at each point (a screenshot of any error message is enough)."""
 RECORD = ".twincat-visu-proof.json"
 
@@ -89,6 +97,28 @@ def schema_refs(folder: Path, rels: list[str]) -> list[dict]:
             continue
         if isinstance(ref, str) and ref:
             out.append({"file": rel, "ref": ref, "ok": (f.parent / ref).resolve().is_file()})
+    return out
+
+
+def compile_inputs(folder: Path, code_behind: list[str]) -> list[dict]:
+    """Every TypeScript code-behind file written is in "files" of tsconfig.tpl.json and tsconfig.json: the build
+    compiles only those (Designer check A4: TcXaeShell wrote no JavaScript while neither listed the file).
+    tsconfig.json missing is fine - the build makes it from the template; the template missing is not."""
+    out = []
+    for cb in (c for c in code_behind if c.lower().endswith(".ts")):
+        for name in ("tsconfig.tpl.json", "tsconfig.json"):
+            f = folder / name
+            if not f.is_file():
+                if name == "tsconfig.tpl.json":
+                    out.append({"file": cb, "tsconfig": name, "ok": False, "detail": "not there: the project has no TypeScript build"})
+                continue
+            try:
+                files = json.loads(f.read_text(encoding="utf-8-sig")).get("files") or []
+            except (OSError, ValueError, AttributeError):
+                out.append({"file": cb, "tsconfig": name, "ok": False, "detail": "not readable"})
+                continue
+            listed = any(isinstance(x, str) and x.replace("\\", "/").lower() == cb.lower() for x in files)
+            out.append({"file": cb, "tsconfig": name, "ok": listed, "detail": "in its files" if listed else "not in its files"})
     return out
 
 
@@ -349,21 +379,27 @@ def run(project: Path, into: Path, bundle_file: Path, packages: Path | None, hmi
         say(f"      R1 SCORE: {passed}/{len(counted)}" + (" (n/a: not in this bundle)" if len(counted) < len(checks) else ""))
         problems += [f"R1: {c['check']}: {c['detail']}" for c in counted if not c["ok"]]
 
-        say("[8/9] S2: schema references of the files written; the record for the Designer check ...")
+        say("[8/9] S2: schema references of the files written; compile inputs of the code-behind; the record ...")
         rels = [o.path for o in pl["outputs"]]
         refs = schema_refs(hmi.parent, [r for r in rels if r.lower().endswith((".theme", ".localization", ".json"))])
         for r in refs:
             say(f"      {'ok  ' if r['ok'] else 'FAIL'} {r['file']}: {r['ref']}")
         problems += [f"S2: the $schema of {r['file']} does not resolve: {r['ref']}" for r in refs if not r["ok"]]
-        record = {"tool": "engine_proof 1.3", "created": time.time(), "created_text": time.strftime("%Y-%m-%d %H:%M:%S"),
+        compiled = compile_inputs(hmi.parent, [o.path for o in pl["outputs"] if o.kind == "code-behind"])
+        for c in compiled:
+            say(f"      {'ok  ' if c['ok'] else 'FAIL'} {c['file']} for the TypeScript build: {c['tsconfig']}: {c['detail']}")
+        problems += [f"compile: {c['file']}: {c['tsconfig']}: {c['detail']}" for c in compiled if not c["ok"]]
+        tsconfigs = [hmi.parent / n for n in ("tsconfig.tpl.json", "tsconfig.json")]
+        record = {"tool": "engine_proof 1.4", "created": time.time(), "created_text": time.strftime("%Y-%m-%d %H:%M:%S"),
                   "solution": sln.name if sln else None, "hmi_project": hmi.relative_to(target).as_posix(),
                   "written": {(hmi.parent / r).relative_to(target).as_posix(): sha256(hmi.parent / r) for r in rels if (hmi.parent / r).is_file()},
-                  "config": {p.relative_to(target).as_posix(): sha256(p) for p in (hmi.parent / "Properties" / "tchmiconfig.json", hmi) if p.is_file()},
+                  "config": {p.relative_to(target).as_posix(): sha256(p)
+                             for p in (hmi.parent / "Properties" / "tchmiconfig.json", hmi, *tsconfigs) if p.is_file()},
                   "pages": [o.path for o in pl["outputs"] if o.kind in ("page", "user-control")],
                   "code_behind": [o.path for o in pl["outputs"] if o.kind == "code-behind"],
                   "theme": next((Path(o.path).stem for o in pl["outputs"] if o.kind == "theme"), None),
                   "listed": sorted(r for r in rels if r.lower() in registered_files(hmi.read_text(encoding="utf-8-sig"))),
-                  "r1": checks, "schemas": refs}
+                  "r1": checks, "schemas": refs, "compile": compiled}
         (target / RECORD).write_text(json.dumps(record, indent=1), encoding="utf-8")
         say(f"      record: {target / RECORD} ({len(record['written'])} files with their SHA-256)")
     finally:

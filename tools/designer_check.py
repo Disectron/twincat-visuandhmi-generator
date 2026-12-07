@@ -31,6 +31,10 @@ Version history
   1.2  2026-12-07  A4 looks in the whole copy, as it said it did (1.0 and 1.1 looked only inside the HMI project
                    folder; the first scoring failed A4 while the Reset handler ran in Live-View, M6). Without the
                    .js it names the .js files the build did write, or that it wrote none.
+  1.3  2026-12-07  A4 without JavaScript says whether the tsconfig.json the build made lists the file (the second
+                   scoring: it listed none, and nothing compiled it). M5 asks to press the page's DE and EN buttons
+                   (engine proof 1.4; Live-View has no language switch of its own). M6 asks for the Network tab
+                   too: the first two scorings passed M6 while no JavaScript of the handler existed anywhere.
 """
 
 from __future__ import annotations
@@ -49,8 +53,10 @@ QUESTIONS = [
     ("M3", "the page written opens in the Designer: the title and button show the house colours, and every text "
            "is readable and not cut off (the controls keep the look of the project's active theme)"),
     ("M4", "Build: the Error List is empty for the code-behind file"),
-    ("M5", "Live-View shows the page's texts in English, and in German after switching the language to de"),
-    ("M6", "pressing Reset writes 'vlv_Reset pressed' in the browser console (F12)"),
+    ("M5", "Live-View shows the page's texts in English; pressing DE shows them in German (title 'Dosierventile'), "
+           "pressing EN in English again"),
+    ("M6", "pressing Reset writes 'vlv_Reset pressed' in the browser console (F12), and the Network tab (filter "
+           "CodeBehind, reload) shows CodeBehindValves.js loaded with status 200"),
     ("M7", "in the theme file written (the active theme's .theme, e.g. Themes/Base-Dark/Base-Dark.theme) the editor "
            "offers completion inside a class (attribute names): it found the theme schema (S2)"),
 ]
@@ -122,7 +128,23 @@ def build_output(copy: Path, record: dict) -> tuple[bool, str]:
         return True, "; ".join(found)
     seen = (f"; .js files newer than the engine proof: {', '.join(newer[:10])}" + (f" (+{len(newer) - 10} more)" if len(newer) > 10 else "")
             if newer else "; no .js file in the copy is newer than the engine proof (was the copy built?)")
-    return False, "no JavaScript built for: " + ", ".join(missing) + seen
+    return False, "no JavaScript built for: " + ", ".join(missing) + seen + listed_in_tsconfig(copy, record, missing)
+
+
+def listed_in_tsconfig(copy: Path, record: dict, missing: list[str]) -> str:
+    """Whether the tsconfig.json the build made lists the TypeScript files without JavaScript: the build compiles
+    only those (the first A4 failure: it listed none)."""
+    f = (copy / record["hmi_project"]).parent / "tsconfig.json"
+    ts = [m for m in missing if m.lower().endswith(".ts")]
+    if not ts:
+        return ""
+    try:
+        files = {str(x).replace("\\", "/").lower() for x in json.loads(f.read_text(encoding="utf-8-sig")).get("files") or []}
+    except (OSError, ValueError, AttributeError):
+        return "; tsconfig.json not readable"
+    out = [m for m in ts if m.lower() not in files]
+    return ("; tsconfig.json does not list " + ", ".join(out) + " in its files (the build compiles only those)") if out \
+        else "; tsconfig.json lists it in its files"
 
 
 def schemas_resolve(copy: Path, record: dict) -> tuple[bool, str]:
@@ -199,7 +221,7 @@ def run(copy: Path, answers: dict | None, report_to: Path | None) -> int:
     for pid, text, ok, detail in points:
         if not ok:
             say(f"      FAIL {pid} {text}: {detail}")
-    result = {"tool": "designer_check 1.2", "checked": time.strftime("%Y-%m-%d %H:%M:%S"), "copy": str(copy),
+    result = {"tool": "designer_check 1.3", "checked": time.strftime("%Y-%m-%d %H:%M:%S"), "copy": str(copy),
               "engine_proof": record["created_text"], "verdict": verdict, "score": f"{passed}/{len(points)}",
               "points": [{"id": p[0], "point": p[1], "ok": p[2], "detail": p[3]} for p in points],
               "changes": changes, "r1": record.get("r1", [])}

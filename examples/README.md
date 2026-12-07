@@ -24,14 +24,17 @@ exactly what to fix.
 ## engine-proof.bundle.json
 
 `dosing-valve` plus every other format the engine writes, for one Designer test of all of them:
-a `%l%` title and a Reset button (`en` and `de` language files), a code-behind module
-`CodeBehindValves.ts` that logs on start and when Reset is pressed, and the house theme
-`Transflo-Dark` (activated) whose classes `tf-title` and `tf-button` the title and the button use.
+a `%l%` title, a Reset button and EN / DE buttons that switch the language (Function action
+`TcHmi.Functions.Beckhoff.SetLocaleEx`; `en` and `de` language files), a code-behind module
+`CodeBehindValves.ts` that logs on start and when Reset is pressed (listed in "files" of `tsconfig.tpl.json`
+and `tsconfig.json`, so the build compiles it), and the house theme `Transflo-Dark`, whose classes go into the
+project's active theme; the title and the buttons use `tf-title` and `tf-button`.
 Apply it to a COPY of a project, with `--write --register`, while that copy is closed in TcXaeShell.
 
 What to look at:
 1. The project opens without a reload or error prompt; the new files are in the Solution Explorer.
-2. `Valves.content` opens; title and button show the house colours (the theme reached the controls).
+2. `Valves.content` opens; title and button show the house colours, every text readable and not cut off.
 3. Build the project: `CodeBehindValves.ts` compiles (Error List empty for it).
-4. Live-View: the title reads "Dosing valves"; switch the language to `de` and it reads "Dosierventile".
-5. Press Reset; the browser console (F12) shows "vlv_Reset pressed".
+4. Live-View: the title reads "Dosing valves"; press DE and it reads "Dosierventile", EN and it is English again.
+5. Press Reset; the browser console (F12) shows "vlv_Reset pressed", and the Network tab (filter CodeBehind,
+   reload) shows `CodeBehindValves.js` loaded with status 200.

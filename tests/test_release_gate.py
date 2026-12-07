@@ -16,6 +16,10 @@ Version history
                    folder is given, and a comma after y / n is not part of the note.
   1.2  2026-12-07  designer_check 1.2: A4 finds the build's .js anywhere in the copy (also in .engineering_servers
                    beside the HMI project folder) and, without it, names the .js files the build did write.
+  1.3  2026-12-07  Designer check A4 (engine 1.10, engine_proof 1.4, designer_check 1.3): the solution has
+                   TcHmiProject6's tsconfig.tpl.json and tsconfig.json (ES2022, no "files"); the proof puts the
+                   code-behind into "files" of both and checks it in step 8; without a template the proof fails.
+                   A4 without JavaScript says whether the tsconfig.json of the build lists the file.
 """
 import importlib.util
 import json
@@ -115,7 +119,18 @@ def ryans_solution(tmp_path, schemas=True):
     (hmi / "Themes" / "Base-Dark" / "Base-Dark.theme").write_text(json.dumps(
         {"$schema": f"./../../Packages/{fw.name}/runtimes/native1.12-tchmi/Schema/ThemeDescription.Schema.json"}, indent=2), encoding="utf-8")
     (hmi / "Themes" / "Base-Dark" / "Base-DarkStyle.css").write_text("", encoding="utf-8")
+    for name, framework in (("tsconfig.tpl.json", "$(Beckhoff.TwinCAT.HMI.Framework).InstallPath"),
+                            ("tsconfig.json", f"../Packages/{fw.name}/runtimes/native1.12-tchmi")):
+        (hmi / name).write_text(json.dumps(TSCONFIG(framework), indent=2), encoding="utf-8")
     return sol, hmi
+
+
+def TSCONFIG(framework: str) -> dict:
+    """TcHmiProject6's tsconfig.tpl.json / tsconfig.json after the build of 2026-12-07 02:00 (a4-triage-2.txt), cut
+    to the keys that matter: ES2022, no "files", the framework's TcHmi.d.ts alone under "include"."""
+    return {"$schema": "http://json.schemastore.org/tsconfig", "compileOnSave": True,
+            "compilerOptions": {"module": "ES2022", "target": "ES2022", "noEmitOnError": True},
+            "exclude": ["bin/" if framework.startswith("..") else "$(Output).Path/"], "include": [f"{framework}/TcHmi.d.ts"]}
 
 
 def run_proof(proof, tmp_path, capsys, **kw):
@@ -187,7 +202,8 @@ def test_the_engine_proof_scores_r1_and_leaves_the_record(proof, tmp_path, capsy
     record = json.loads((copy / ".twincat-visu-proof.json").read_text(encoding="utf-8"))
     assert record["hmi_project"] == "TcHmiProject6/TcHmiProject6.hmiproj" and record["theme"] == "Base-Dark"
     assert record["pages"] == ["UserControls/Card.usercontrol", "Pages/Proof.content"] and record["code_behind"] == ["CodeBehindProof.ts"]
-    assert len(record["written"]) == 7 and set(record["config"]) == {"TcHmiProject6/Properties/tchmiconfig.json", "TcHmiProject6/TcHmiProject6.hmiproj"}
+    assert len(record["written"]) == 7 and set(record["config"]) == {"TcHmiProject6/Properties/tchmiconfig.json", "TcHmiProject6/TcHmiProject6.hmiproj",
+                                                                     "TcHmiProject6/tsconfig.tpl.json", "TcHmiProject6/tsconfig.json"}
     assert all(c["ok"] for c in record["r1"]) and len(record["r1"]) == 9 and all(s["ok"] for s in record["schemas"])
     assert "Localization/en.localization" in record["listed"] and "Pages/Proof.content" in record["listed"]
     assert f'python tools\\designer_check.py "{copy}"' in out
@@ -292,8 +308,53 @@ def test_without_a_build_and_with_a_rewritten_project_file(proof, dc, tmp_path, 
     out = capsys.readouterr().out
     assert "FAIL A3 the project file still lists the files written: not listed any more: Pages/Proof.content" in out
     assert ("FAIL A4 the build wrote JavaScript for every code-behind file: no JavaScript built for: CodeBehindProof.ts; "
-            "no .js file in the copy is newer than the engine proof (was the copy built?)") in out
+            "no .js file in the copy is newer than the engine proof (was the copy built?); tsconfig.json lists it in its files") in out
     assert "changed   TcHmiProject6/TcHmiProject6.hmiproj (" in out
+
+
+def test_the_proof_lists_the_code_behind_for_the_typescript_build(proof, tmp_path, capsys, isolated):
+    """What A4 found in TcHmiProject6: TcXaeShell compiles only what "files" of the tsconfig files lists."""
+    rc, out, copy = run_proof(proof, tmp_path, capsys)
+    assert rc == 0
+    assert "config  tsconfig.tpl.json: files: CodeBehindProof.ts" in out and "config  tsconfig.json: files: CodeBehindProof.ts" in out
+    assert "ok   CodeBehindProof.ts for the TypeScript build: tsconfig.tpl.json: in its files" in out
+    assert "ok   CodeBehindProof.ts for the TypeScript build: tsconfig.json: in its files" in out
+    hmi = copy / "TcHmiProject6"
+    for name in ("tsconfig.tpl.json", "tsconfig.json"):
+        doc = json.loads((hmi / name).read_text(encoding="utf-8"))
+        assert list(doc)[-1] == "files" and doc["files"] == ["CodeBehindProof.ts"]
+        assert doc["include"][0].endswith("/TcHmi.d.ts")                       # the rest as it was
+    record = json.loads((copy / ".twincat-visu-proof.json").read_text(encoding="utf-8"))
+    assert record["tool"] == "engine_proof 1.4" and {"TcHmiProject6/tsconfig.tpl.json", "TcHmiProject6/tsconfig.json"} <= set(record["config"])
+    assert [c["ok"] for c in record["compile"]] == [True, True]
+
+
+def test_a_project_without_a_typescript_build_fails_the_proof(proof, tmp_path, capsys, isolated, monkeypatch):
+    real = ryans_solution
+
+    def without_tsconfig(tmp, schemas=True):
+        sol, hmi = real(tmp, schemas)
+        for name in ("tsconfig.tpl.json", "tsconfig.json"):
+            (hmi / name).unlink()
+        return sol, hmi
+    monkeypatch.setitem(globals(), "ryans_solution", without_tsconfig)
+    rc, out, _ = run_proof(proof, tmp_path, capsys)
+    assert rc == 1 and "the project has no tsconfig.tpl.json: TcXaeShell compiles no TypeScript in it" in out
+    assert "compile: CodeBehindProof.ts: tsconfig.tpl.json: not there: the project has no TypeScript build" in out
+
+
+def test_a4_says_when_the_builds_tsconfig_does_not_list_the_file(proof, dc, tmp_path, capsys, isolated):
+    _, _, copy = run_proof(proof, tmp_path, capsys)
+    f = copy / "TcHmiProject6" / "tsconfig.json"
+    doc = json.loads(f.read_text(encoding="utf-8"))
+    doc.pop("files")                                                   # as TcHmiProject6's build left it
+    f.write_text(json.dumps(doc), encoding="utf-8")
+    assert dc.main([str(copy), "--answers", answers(tmp_path)]) == 1
+    assert ("no .js file in the copy is newer than the engine proof (was the copy built?); tsconfig.json does not list "
+            "CodeBehindProof.ts in its files (the build compiles only those)") in capsys.readouterr().out
+    f.write_text("{not json", encoding="utf-8")
+    assert dc.main([str(copy), "--answers", answers(tmp_path)]) == 1
+    assert "(was the copy built?); tsconfig.json not readable" in capsys.readouterr().out
 
 
 def test_a4_finds_the_javascript_outside_the_hmi_project_folder(proof, dc, tmp_path, capsys, isolated):

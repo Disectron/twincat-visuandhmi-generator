@@ -7,6 +7,8 @@ Each format is taken from Beckhoff's own 1.14 projects (TE2000_Client_Samples, Z
   code-behind     an ES module, TypeScript (X.ts, compiled by the project build to X.js) or JavaScript (X.js)
                   .hmiproj:      <Content Include="X.ts"><SubType>Content</SubType><IncludeAs>JavascriptModule</IncludeAs></Content>
                   tchmiconfig:   "dependencyFiles": [{"name": "X.js", "description": "", "type": "EsModule"}]
+                  tsconfig.tpl.json and tsconfig.json: "files": ["X.ts"] (the TypeScript build compiles only
+                  the files listed there; the template's "include" holds the framework's TcHmi.d.ts alone)
                   Older projects load classic scripts (type "JavaScript", 329 of 354 entries in the public 1.14
                   projects); new files follow Beckhoff's 1.14 samples, which use ES modules.
   .theme          {"$schema": ".../ThemeDescription.Schema.json", "controlClassValues": {class: {"attributes":
@@ -73,6 +75,13 @@ Version history
                    page, labels cut off); back on Base-Dark everything read correctly. In the public projects 201 of
                    204 keep Base or Base-Dark active; every one of their 376 theme entries holds exactly one
                    <Theme>.theme in Themes/<Theme>/, and 13 list two to five style sheets.
+  1.7  2026-12-07  add_ts_file(): a TypeScript code-behind file goes into "files" of tsconfig.tpl.json and
+                   tsconfig.json. Why: Designer check A4 of 0.6.1 - TcXaeShell built TcHmiProject6 (the .ts went to
+                   bin as content, tsconfig.json was regenerated at the build) and wrote no JavaScript: the
+                   regenerated tsconfig.json had no "files", only the framework's TcHmi.d.ts under "include". In
+                   the public projects 51 of 55 TypeScript files in a project file are listed in "files" of both
+                   (all 24 of the ES2022 projects; the other 4 are in one project); "files" is the last key, the
+                   paths relative to the project folder with forward slashes.
 """
 
 from __future__ import annotations
@@ -759,6 +768,17 @@ def add_dependency(config: dict[str, Any], js_name: str) -> bool:
     if any(isinstance(d, dict) and d.get("name", "").lower() == js_name.lower() for d in deps):
         return False
     deps.append({"name": js_name, "description": "", "type": "EsModule"})
+    return True
+
+
+def add_ts_file(tsconfig: dict[str, Any], rel: str) -> bool:
+    """tsconfig.tpl.json / tsconfig.json: rel (relative to the project folder, forward slashes) appended to
+    "files", which is made as the last key when the file has none. False when it is listed already (letter case and
+    slashes aside), or "files" is not a list (left alone)."""
+    files = tsconfig.setdefault("files", [])
+    if not isinstance(files, list) or any(isinstance(f, str) and f.replace("\\", "/").lower() == rel.lower() for f in files):
+        return False
+    files.append(rel)
     return True
 
 

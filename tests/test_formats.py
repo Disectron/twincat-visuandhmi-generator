@@ -8,6 +8,9 @@ Version history
   1.3  2026-12-06  Designer check of 0.6.1, M3 (formats.py 1.6, engine 1.9): a theme goes into the project's active
                    theme by default - merged into its .theme file, activeTheme untouched; "into": "own" is the old
                    theme of its own, and activating it warns.
+  1.4  2026-12-07  Designer check A4 (formats.py 1.7, engine 1.10): a TypeScript code-behind file goes into "files"
+                   of tsconfig.tpl.json and tsconfig.json; without the template a warning, an unreadable one stops
+                   the bundle.
 """
 import json
 import struct
@@ -576,6 +579,75 @@ def test_engine_code_behind_id_in_project_page(db, hmi):
     pl = engine.plan(bundle(code_behind=cb), hmi, db)
     assert pl["ok"] and not [f for f in pl["findings"] if f.rule == "CODE"]
     assert pl["registration"]["config"][0]["changes"] == ["dependencyFiles: A.js (EsModule)"]
+
+
+def test_add_ts_file():
+    doc = {"compilerOptions": {}, "include": ["x/TcHmi.d.ts"]}
+    assert fm.add_ts_file(doc, "CodeBehindA.ts") is True and list(doc) == ["compilerOptions", "include", "files"]
+    assert fm.add_ts_file(doc, "Scripts/B.ts") is True and doc["files"] == ["CodeBehindA.ts", "Scripts/B.ts"]
+    doc["files"].append("Scripts\\C.ts")
+    assert fm.add_ts_file(doc, "scripts/c.ts") is False and fm.add_ts_file(doc, "codebehinda.ts") is False
+    assert fm.add_ts_file({"files": "A.ts"}, "A.ts") is False
+    doc = {"files": [5]}
+    assert fm.add_ts_file(doc, "A.ts") is True and doc["files"] == [5, "A.ts"]
+
+
+TSC = {"compileOnSave": True, "compilerOptions": {"module": "ES2022"}, "exclude": ["$(Output).Path/"],
+       "include": ["$(Beckhoff.TwinCAT.HMI.Framework).InstallPath/TcHmi.d.ts"]}
+
+
+def test_engine_code_behind_goes_into_the_tsconfig_files(db, hmi):
+    """Designer check A4: TcXaeShell compiles only the files tsconfig lists; TcHmiProject6's had none."""
+    (hmi / "tsconfig.tpl.json").write_bytes(b"\xef\xbb\xbf" + json.dumps(TSC, indent=2).replace("\n", "\r\n").encode())
+    (hmi / "tsconfig.json").write_text(json.dumps({**TSC, "files": ["Old.ts"]}, indent=2), encoding="utf-8")
+    cb = [{"file_name": "CodeBehindA.ts", "handlers": [{"event": "btn_Reset.onPressed", "body": "x();"}]},
+          {"dir": "Scripts", "file_name": "B.ts", "handlers": [{"event": "onInitialized", "body": ""}]}]
+    pl = engine.plan(bundle([page(button())], code_behind=cb), hmi, db)
+    assert pl["ok"] and not [f for f in pl["findings"] if f.rule == "CODE"]
+    edits = {c["path"]: c for c in pl["config_edits"]}
+    assert edits["tsconfig.tpl.json"]["changes"] == ["files: CodeBehindA.ts", "files: Scripts/B.ts"]
+    assert edits["tsconfig.json"]["changes"] == ["files: CodeBehindA.ts", "files: Scripts/B.ts"]
+    assert [c["path"] for c in pl["registration"]["config"]][:2] == ["tsconfig.tpl.json", "tsconfig.json"]
+    engine.apply(pl, register=True)
+    raw = (hmi / "tsconfig.tpl.json").read_bytes()
+    assert raw.startswith(b"\xef\xbb\xbf") and b"\r\n" in raw                    # BOM and line ends kept
+    tpl = json.loads(raw.decode("utf-8-sig"))
+    assert list(tpl) == list(TSC) + ["files"] and tpl["files"] == ["CodeBehindA.ts", "Scripts/B.ts"]
+    assert json.loads((hmi / "tsconfig.json").read_text(encoding="utf-8"))["files"] == ["Old.ts", "CodeBehindA.ts", "Scripts/B.ts"]
+    pl = engine.plan(bundle([page(button())], code_behind=cb), hmi, db)        # listed now: no edit
+    assert not [c for c in pl["config_edits"] if c["path"].startswith("tsconfig")]
+
+
+def test_engine_code_behind_with_only_the_template(db, hmi):
+    """tsconfig.json is made by the build: a project not built yet has the template alone."""
+    (hmi / "tsconfig.tpl.json").write_text(json.dumps(TSC), encoding="utf-8")
+    cb = [{"file_name": "A.ts", "handlers": [{"event": "onInitialized", "body": ""}]}]
+    pl = engine.plan(bundle(code_behind=cb), hmi, db)
+    assert pl["ok"] and [c["path"] for c in pl["config_edits"] if c["path"].startswith("tsconfig")] == ["tsconfig.tpl.json"]
+
+
+def test_engine_code_behind_in_a_project_without_a_typescript_build(db, hmi):
+    cb = [{"file_name": "A.ts", "handlers": [{"event": "onInitialized", "body": ""}]},
+          {"file_name": "B.ts", "handlers": [{"event": "onInitialized", "body": ""}]}]
+    pl = engine.plan(bundle(code_behind=cb), hmi, db)
+    warn = [f for f in pl["findings"] if f.rule == "CODE"]
+    assert pl["ok"] and len(warn) == 1 and warn[0].level == "WARN" and warn[0].file == "A.ts, B.ts"
+    assert "the project has no tsconfig.tpl.json: TcXaeShell compiles no TypeScript in it" in warn[0].message
+    assert not [c for c in pl["config_edits"] if c["path"].startswith("tsconfig")]
+    js = [{"file_name": "A.js", "handlers": [{"event": "onInitialized", "body": ""}]}]
+    assert not [f for f in engine.plan(bundle(code_behind=js), hmi, db)["findings"] if f.rule == "CODE"]   # nothing to compile
+
+
+@pytest.mark.parametrize("n", [1, 2])
+def test_engine_code_behind_with_a_tsconfig_it_cannot_read(db, hmi, n):
+    (hmi / "tsconfig.tpl.json").write_text('{ // TcXaeShell writes none, a hand may\n "files": [] }', encoding="utf-8")
+    (hmi / "tsconfig.json").write_text(json.dumps(TSC), encoding="utf-8")
+    cb = [{"file_name": f"{c}.ts", "handlers": [{"event": "onInitialized", "body": ""}]} for c in "AB"[:n]]
+    pl = engine.plan(bundle(code_behind=cb), hmi, db)
+    assert not pl["ok"] and pl["problems"] == [
+        f"tsconfig.tpl.json: not JSON this engine can read (comments?); {', '.join(c['file_name'] for c in cb)} cannot be added to its "
+        f"\"files\", and TcXaeShell would not compile {'it' if n == 1 else 'them'}. Add {'it' if n == 1 else 'them'} there by hand, or "
+        "remove the comments"]
 
 
 def test_engine_code_behind_dir_must_stay_inside(db, hmi):
