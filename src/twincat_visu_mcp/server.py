@@ -77,6 +77,14 @@ Version history
                    an existing project (pages, navigation, user controls with parameters, languages, themes, code,
                    bound symbols, ids), each section on its own if asked. te2000_schema_search finds the functions
                    of the packages, with the parameters a Function action passes.
+  0.6.1  2026-12-06  A folder with several project files below it means the one its .sln lists (project.py 2.8):
+                   te2000_scan_project, te2000_project_context and te2000_apply_bundle accept TcHmiProject6's
+                   solution folder despite its two backup copies of the project.
+                   Designer check M3: a bundle's theme goes into the project's active theme by default (formats.py
+                   1.6); te2000_house_theme takes into ("active" / "own"), activate only with "own".
+                   Designer check A4: te2000_apply_bundle with register_in_project=true also lists a TypeScript
+                   code-behind file in "files" of tsconfig.tpl.json and tsconfig.json (engine 1.10); without that,
+                   TcXaeShell's build compiled nothing.
 """
 
 from __future__ import annotations
@@ -683,7 +691,7 @@ class ApplyIn(_In):
     bundle: Bundle
     write: bool = Field(False, description="False = plan only (default): shows every file and finding, writes nothing. True = write all files.")
     overwrite: bool = Field(False, description="Allow replacing existing files. Each replaced file is first copied to this run's backup folder in the data folder (the result names it).")
-    register_in_project: bool = Field(False, description="Also add the missing <Content> entries to the .hmiproj / .hmiextproj and the entries in Properties/tchmiconfig.json (languages, dependencyFiles, themes) and Manifest.json (modules); the old files go to the run's backup folder. Not yet tried on a Designer: ask the user before setting it, and have the project closed or reloaded.")
+    register_in_project: bool = Field(False, description="Also add the missing <Content> entries to the .hmiproj / .hmiextproj and the entries in Properties/tchmiconfig.json (languages, dependencyFiles, themes), tsconfig.tpl.json / tsconfig.json (files: a TypeScript code-behind, which the build compiles only when listed there) and Manifest.json (modules); the old files go to the run's backup folder. Not yet tried on a Designer: ask the user before setting it, and have the project closed or reloaded.")
     include_text: bool = Field(False, description="Include the full text of every output file in the result.")
 
 
@@ -765,20 +773,21 @@ def te2000_apply_bundle(params: ApplyIn) -> str:
 
 
 class HouseThemeIn(_In):
-    name: str = Field("Transflo-Dark", description="Theme name: letters, digits and '-'.")
-    activate: bool = Field(False, description="Make it the project's active theme when the bundle is registered.")
+    name: str = Field("Transflo-Dark", description="Theme name: letters, digits and '-' (it names the style sheet, and the theme when into is 'own').")
+    into: Literal["active", "own"] = Field("active", description="'active' (default): the classes go into the project's active theme (Base-Dark ...), so Beckhoff's controls keep their themed look. 'own': a theme of its own.")
+    activate: bool = Field(False, description="Only with into 'own': make that theme the active one. Beckhoff's controls then lose their themed look unless the theme styles them; the plan warns.")
 
 
 @mcp.tool(name="te2000_house_theme", annotations=_ann("House palette as a theme section"), **_TOOL_OPTIONS)
 @_wrap
 def te2000_house_theme(params: HouseThemeIn) -> str:
-    """The house palette as a 'theme' section for te2000_apply_bundle: classes tf-page, tf-card, tf-title, tf-text, tf-muted, tf-button and tf-accent with BackgroundColor / TextColor / font size / corner radius values. A page uses them through a control's class-names, e.g. "class-names": ["tf-card"]. House convention, not Beckhoff's; checked against the schema when the bundle is planned. An invalid theme name is refused. Read-only."""
+    """The house palette as a 'theme' section for te2000_apply_bundle: classes tf-page, tf-card, tf-title, tf-text, tf-muted, tf-button and tf-accent with BackgroundColor / TextColor / font size / corner radius values. A page uses them through a control's class-names, e.g. "class-names": ["tf-card"]. By default (into "active") the bundle puts the classes into the project's active theme (its .theme file, merged; activeTheme untouched), so Beckhoff's controls keep that theme's look; into "own" makes a theme of its own, and activate with it makes that theme active (the plan warns: the controls lose the active theme's look). House convention, not Beckhoff's; checked against the schema when the bundle is planned. An invalid theme name is refused. Read-only."""
     if not fm.THEME_NAME.match(params.name):
         # returned with a "problems:" line before, which a client that only looks for errors went on with
         # (second end-to-end test, note 4); a section with that name would be refused by the engine anyway
         raise ValueError(f"theme name '{params.name}' is not valid: 1-41 letters, digits or '-', starting with a letter (e.g. 'Transflo-Dark')")
     theme = fm.house_theme(load_house("te2000"), params.name)
-    theme["activate"] = params.activate
+    theme["into"], theme["activate"] = params.into, params.activate
     checked, problems = fm.check_theme(theme, SchemaDB.load())
     notes = checked["notes"] if checked else []
     data = {"theme": theme, "problems": problems, "notes": notes}

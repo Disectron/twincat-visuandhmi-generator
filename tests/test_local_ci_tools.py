@@ -15,6 +15,10 @@ Version history
                    the synthetic packages, and a planted description with another parameter count and one with
                    another letter case are named; with TcHmi.Functions.Beckhoff described, a call into it that
                    nothing describes is named (the engine's namespace rule).
+  1.4  2026-12-06  engine_proof 1.2: nine steps (R1 score, S2 schema references and the record for
+                   tools/designer_check.py; tests/test_release_gate.py holds their tests).
+  1.5  2026-12-06  engine_proof 1.3: a file in .engineering_servers held open by TcXaeShell's running server
+                   (TcHmiSrv.lock) is left out and named; held open anywhere else, the proof stops with what to close.
 """
 import importlib.util
 import json
@@ -213,7 +217,7 @@ def test_the_engine_proof_writes_into_a_copy_only(proof, tmp_path, capsys, isola
     sol, hmi = solution(tmp_path)
     assert proof.main(["--project", str(hmi), "--into", str(tmp_path / "out"), "--bundle", str(bundle_file(tmp_path))]) == 0
     out = capsys.readouterr().out
-    for step in ("[1/7]", "[2/7]", "[3/7]", "[4/7]", "[5/7]", "[6/7]", "[7/7]", "ENGINE PROOF: PASS"):
+    for step in ("[1/9]", "[2/9]", "[3/9]", "[4/9]", "[5/9]", "[6/9]", "[7/9]", "[8/9]", "[9/9]", "ENGINE PROOF: PASS"):
         assert step in out
     copies = list((tmp_path / "out").iterdir())
     assert len(copies) == 1 and copies[0].name.startswith("TcHmiProject6-proof-")
@@ -237,7 +241,11 @@ def test_a_project_without_packages_needs_the_packages_option(proof, tmp_path, c
     assert proof.main(["--project", str(sol), "--into", str(tmp_path / "out"), "--bundle", str(bundle_file(tmp_path))]) == 1
     assert "give it with --packages" in capsys.readouterr().out
     pkgs = write_packages(tmp_path / "elsewhere")
-    assert proof.main(["--project", str(sol), "--into", str(tmp_path / "out2"), "--bundle", str(bundle_file(tmp_path)), "--packages", str(pkgs)]) == 0
+    # with --packages the proof writes; its R1 score then names what the project lacks: new files point their
+    # schema references to a Packages folder that is not there
+    assert proof.main(["--project", str(sol), "--into", str(tmp_path / "out2"), "--bundle", str(bundle_file(tmp_path)), "--packages", str(pkgs)]) == 1
+    out = capsys.readouterr().out
+    assert "[5/9] writing into the copy" in out and "R1: the Packages folder the context names holds the project's Framework package" in out
 
 
 SLN = """\ufeff
@@ -262,6 +270,51 @@ def with_backups(tmp_path, sln_text=SLN):
         (sol / backup / "TcHmiProject6.hmiproj").write_text((hmi / "TcHmiProject6.hmiproj").read_text(encoding="utf-8"), encoding="utf-8")
     (sol / "TcHmiProject6.sln").write_text(sln_text, encoding="utf-8")
     return sol, hmi
+
+
+def _held_open(monkeypatch, proof, name):
+    """shutil.copy2 as Windows answers it for a file another program holds open."""
+    real = proof.shutil.copy2
+
+    def copy2(src, dst, *a, **k):
+        if Path(src).name == name:
+            raise PermissionError(13, "Permission denied", str(src))
+        return real(src, dst, *a, **k)
+    monkeypatch.setattr(proof.shutil, "copy2", copy2)
+
+
+def test_a_file_the_running_hmi_server_holds_is_left_out(proof, tmp_path, capsys, isolated, monkeypatch):
+    """Ryan's run with TcXaeShell open: .engineering_servers/TcHmiProject6/TcHmiSrv.lock, Permission denied."""
+    sol, hmi = with_backups(tmp_path)
+    server = sol / ".engineering_servers" / "TcHmiProject6"
+    server.mkdir(parents=True)
+    (server / "TcHmiSrv.lock").write_text("", encoding="utf-8")
+    (server / "tchmi.project.Schema.json").write_text("{}", encoding="utf-8")
+    _held_open(monkeypatch, proof, "TcHmiSrv.lock")
+    assert proof.main(["--project", str(sol), "--into", str(tmp_path / "out"), "--bundle", str(bundle_file(tmp_path))]) == 0
+    out = capsys.readouterr().out
+    assert "left out 1 file(s) the running HMI engineering server holds open" in out and ".engineering_servers/TcHmiProject6/TcHmiSrv.lock" in out
+    copy = next((tmp_path / "out").iterdir())
+    assert (copy / ".engineering_servers" / "TcHmiProject6" / "tchmi.project.Schema.json").is_file()
+    assert not (copy / ".engineering_servers" / "TcHmiProject6" / "TcHmiSrv.lock").exists()
+
+
+def test_a_project_file_held_open_stops_the_proof_with_what_to_close(proof, tmp_path, capsys, isolated, monkeypatch):
+    sol, hmi = with_backups(tmp_path)
+    _held_open(monkeypatch, proof, "TcHmiProject6.hmiproj")
+    assert proof.main(["--project", str(sol), "--into", str(tmp_path / "out"), "--bundle", str(bundle_file(tmp_path))]) == 1
+    out = capsys.readouterr().out
+    assert "FAILED: could not copy" in out and "Another program holds it open: close it there (TcXaeShell: close the solution)" in out
+    assert "OneDrive" not in out
+
+
+def test_copy_tree_without_a_list_raises_for_a_held_file(proof, tmp_path, monkeypatch):
+    src = tmp_path / "src" / ".engineering_servers" / "P"
+    src.mkdir(parents=True)
+    (src / "TcHmiSrv.lock").write_text("", encoding="utf-8")
+    _held_open(monkeypatch, proof, "TcHmiSrv.lock")
+    with pytest.raises(PermissionError):
+        proof.copy_tree(tmp_path / "src", tmp_path / "dest")
 
 
 def test_backup_copies_of_the_project_do_not_stop_the_proof(proof, tmp_path, capsys, isolated):

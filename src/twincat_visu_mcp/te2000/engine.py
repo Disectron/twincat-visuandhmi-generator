@@ -111,6 +111,18 @@ Version history
                    are not checked (schema.py 1.4).
   1.8  2026-12-06  Roadmap R1: the warning for a name a known namespace does not include points to
                    te2000_schema_search, which finds the packages' functions from 0.6.0 on.
+  1.9  2026-12-06  Designer check of 0.6.1 (M3): a bundle's theme goes into the project's active theme by default -
+                   its classes merged into the .theme file that theme lists (or Themes/<active>/<active>.theme), a
+                   class there with other values kept and warned, the CSS (when there is any) one more style sheet of
+                   that theme; activeTheme is not touched. "into": "own" writes a theme of its own as before, and
+                   activating it warns. Reason: the engine proof activated Transflo-Dark in TcHmiProject6 and every
+                   Beckhoff control lost its Base-Dark look; set back to Base-Dark, all of it read correctly.
+  1.10 2026-12-07  Designer check of 0.6.1 (A4): a TypeScript code-behind file goes into "files" of
+                   tsconfig.tpl.json and tsconfig.json (a configuration edit, like tchmiconfig.json; formats.py 1.7).
+                   TcXaeShell built TcHmiProject6 and wrote no JavaScript: the .ts went to bin as content, and the
+                   tsconfig.json the build made held the framework's TcHmi.d.ts alone. A project without
+                   tsconfig.tpl.json is warned (no TypeScript build there); a tsconfig file that is not plain JSON
+                   stops the bundle.
 """
 
 from __future__ import annotations
@@ -690,6 +702,7 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
 
     # ---- code-behind
     fw_events = db.framework_events() or fm.FRAMEWORK_EVENTS       # the framework's own list when it was ingested
+    ts_files: list[str] = []                                        # TypeScript files for the "files" of tsconfig
     for c in code:
         rel_base = _rel(c["dir"], c["file_name"])
         allowed(base / rel_base)
@@ -720,9 +733,14 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
         js = rel_base[:-3] + ".js" if rel_base.endswith(".ts") else rel_base
         if cfg is not None and fm.add_dependency(cfg, js):
             changes.append(f"dependencyFiles: {js} (EsModule)")
+        if rel_base.endswith(".ts"):
+            ts_files.append(Path(rel_base).as_posix())
+    if ts_files:
+        _plan_tsconfig(base, root, ts_files, findings, problems, config_edits)
 
     # ---- theme
-    if theme:
+    theme_rel = ""
+    if theme and theme["into"] == "own":
         folder = f"Themes/{theme['name']}"
         theme_rel, css_rel = f"{folder}/{theme['name']}.theme", f"{folder}/{theme['name']}Style.css"
         allowed(base / theme_rel)
@@ -733,6 +751,55 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
             outputs.append(o)
         if cfg is not None and fm.add_theme(cfg, theme["name"], theme_rel, css_rel, theme["activate"]):
             changes.append(f"themes: {theme['name']}" + (" (active theme)" if theme["activate"] else ""))
+        if theme["activate"]:
+            findings.append(Finding("WARN", "THEME", theme_rel.rsplit("/", 1)[-1], 0, theme["name"],
+                                    f"'{theme['name']}' becomes the active theme: Beckhoff's controls take their look from the active "
+                                    "theme, and one that styles only its own classes leaves every other control in the framework's "
+                                    "light default (TcHmiProject6: light grids, user lists and breadcrumbs in dark pages, labels cut "
+                                    "off). Leave out activate and into, and the classes go into the active theme instead"))
+    elif theme:
+        # into the theme the project shows: its own .theme file (the one it lists, else Themes/<active>/<active>.theme),
+        # merged as language keys are; the CSS, when there is any, as one more style sheet of that theme
+        active = fm.active_theme(config)
+        theme_rel = fm.theme_resource(config, active, "ThemedValues") or f"Themes/{active}/{active}.theme"
+        resolved = (base / theme_rel).resolve()
+        if not (base in resolved.parents) or resolved.suffix.lower() != ".theme":
+            problems.append(f"{CONFIG} lists '{theme_rel}' as the .theme file of the active theme {active}, which is not a .theme file "
+                            "inside the project; nothing is written there. Correct the entry in the project properties")
+        else:
+            target = allowed(base / theme_rel)
+            current = fm.read_theme(target) if target.is_file() else None
+            if target.is_file() and current is None:
+                problems.append(f"{to_root(theme_rel)}: exists but is not a theme file this engine can read; nothing is merged into it")
+            elif current is not None:
+                doc, added, conflicts = fm.merge_theme_classes(current, theme["classes"])
+                for c in conflicts:
+                    findings.append(Finding("WARN", "THEME", Path(theme_rel).name, 0, c, f"the active theme {active} has class {c} with other "
+                                            "values already: they are kept (change them in the theme file, or rename the class)"))
+                o = Output(to_root(theme_rel), "theme", fm.dumps(doc))
+                o.newline = "\r\n" if b"\r\n" in target.read_bytes() else "\n"   # the line ends the file has (the Designer's: CRLF)
+                o.action = "update" if added else "unchanged"
+                outputs.append(o)
+            else:
+                folder = Path(theme_rel).parent.as_posix()
+                o = Output(to_root(theme_rel), "theme", fm.theme_text(theme, fm.schema_ref(folder, fw, "ThemeDescription.Schema.json", packages)))
+                o.action = "create"
+                outputs.append(o)
+            if cfg is not None and fm.add_theme_resource(cfg, active, theme_rel, "ThemedValues"):
+                changes.append(f"themes: {active}: {theme_rel} (ThemedValues)")
+            if theme["css"].strip():
+                css_rel = f"{Path(theme_rel).parent.as_posix()}/{theme['name']}Style.css"
+                allowed(base / css_rel)
+                o = Output(to_root(css_rel), "theme-css", fm.theme_css_text(theme))
+                o.action = _existing(root, o.path, o.text, o.newline)
+                outputs.append(o)
+                if cfg is not None and fm.add_theme_resource(cfg, active, css_rel, "Stylesheet"):
+                    changes.append(f"themes: {active}: {css_rel} (Stylesheet)")
+            others = sorted(n for n in ((config or {}).get("themes") or {}) if n != active) if isinstance((config or {}).get("themes"), dict) else []
+            if others:
+                findings.append(Finding("INFO", "THEME", Path(theme_rel).name, 0, theme["name"],
+                                        f"the classes go into the active theme {active} only; {', '.join(others)} do not get them"))
+    if theme and theme_rel:
         # data-tchmi-class-names is a ClassNameList, written as a JSON block: a quoted class name in the page text is a use
         page_text = "\n".join(res["text"] for _, res in built_pages)
         for cls in sorted(c for c in theme["classes"] if f'"{c}"' not in page_text) if built_pages else []:
@@ -753,6 +820,37 @@ def _plan_formats(*, bundle_name: str, root: Path, pf: list[Path], fw: Optional[
                                 "must be added by hand (TwinCAT HMI Engineering: project properties)"))
     elif changes:
         config_edits.append({"path": to_root(CONFIG), "changes": changes, "text": fm.dumps(cfg), "newline": cfg_nl, "bom": cfg_bom})
+
+
+TSCONFIGS = ("tsconfig.tpl.json", "tsconfig.json")      # the template TcXaeShell keeps, and the file the build makes of it
+
+
+def _plan_tsconfig(base: Path, root: Path, ts_files: list[str], findings: list[Finding], problems: list[str],
+                   config_edits: list[dict[str, Any]]) -> None:
+    """The TypeScript code-behind files into "files" of tsconfig.tpl.json and tsconfig.json: the build compiles only
+    what is listed there (Designer check A4 of 0.6.1: without it TcXaeShell copied the .ts to bin and wrote no
+    JavaScript). tsconfig.json is made from the template at every build; it is edited too, so that the files are
+    listed before that."""
+    if not (base / TSCONFIGS[0]).is_file():
+        findings.append(Finding("WARN", "CODE", ", ".join(Path(f).name for f in ts_files), 0, "",
+                                f"the project has no {TSCONFIGS[0]}: TcXaeShell compiles no TypeScript in it, so the code-behind "
+                                "gets no JavaScript and Live-View cannot load it. Add one TypeScript file through TcXaeShell "
+                                "once (it makes the tsconfig files), or give the code-behind a .js name"))
+    for name in TSCONFIGS:
+        path = base / name
+        if not path.is_file():
+            continue
+        doc, nl, bom = _read_json(path)
+        if doc is None:
+            problems.append(f"{(base / name).relative_to(root).as_posix()}: not JSON this engine can read (comments?); "
+                            f"{', '.join(ts_files)} cannot be added to its \"files\", and TcXaeShell would not compile "
+                            f"{'it' if len(ts_files) == 1 else 'them'}. Add {'it' if len(ts_files) == 1 else 'them'} there by hand, "
+                            "or remove the comments")
+            continue
+        added = [f for f in ts_files if fm.add_ts_file(doc, f)]
+        if added:
+            config_edits.append({"path": path.relative_to(root).as_posix(), "changes": [f"files: {f}" for f in added],
+                                 "text": fm.dumps(doc), "newline": nl, "bom": bom})
 
 
 def _plan_controls(bundle_name: str, root: Path, controls: list[dict[str, Any]], outputs: list[Output], problems: list[str],

@@ -7,6 +7,8 @@ Each format is taken from Beckhoff's own 1.14 projects (TE2000_Client_Samples, Z
   code-behind     an ES module, TypeScript (X.ts, compiled by the project build to X.js) or JavaScript (X.js)
                   .hmiproj:      <Content Include="X.ts"><SubType>Content</SubType><IncludeAs>JavascriptModule</IncludeAs></Content>
                   tchmiconfig:   "dependencyFiles": [{"name": "X.js", "description": "", "type": "EsModule"}]
+                  tsconfig.tpl.json and tsconfig.json: "files": ["X.ts"] (the TypeScript build compiles only
+                  the files listed there; the template's "include" holds the framework's TcHmi.d.ts alone)
                   Older projects load classic scripts (type "JavaScript", 329 of 354 entries in the public 1.14
                   projects); new files follow Beckhoff's 1.14 samples, which use ES modules.
   .theme          {"$schema": ".../ThemeDescription.Schema.json", "controlClassValues": {class: {"attributes":
@@ -64,6 +66,22 @@ Version history
                      project folder), so the old "<project>/Packages" did not exist on Ryan's PC; Beckhoff's own
                      theme files go up one folder more than they are deep in 301 of 350. Without a Packages
                      folder on disk the solution level is assumed.
+  1.6  2026-12-06  Theme "into" (Designer check of 0.6.1, M3): a theme's classes go into the project's active theme
+                   by default - merge_theme_classes() into the .theme file that theme already lists (or a new
+                   Themes/<active>/<active>.theme), add_theme_resource() for the files; active_theme(),
+                   theme_resource(), read_theme(). "into": "own" keeps a theme of its own, and only that can be
+                   activated. Why: the engine proof made a theme with seven classes active in TcHmiProject6, and
+                   every Beckhoff control lost its Base-Dark look (light grids, user lists and breadcrumbs in a dark
+                   page, labels cut off); back on Base-Dark everything read correctly. In the public projects 201 of
+                   204 keep Base or Base-Dark active; every one of their 376 theme entries holds exactly one
+                   <Theme>.theme in Themes/<Theme>/, and 13 list two to five style sheets.
+  1.7  2026-12-07  add_ts_file(): a TypeScript code-behind file goes into "files" of tsconfig.tpl.json and
+                   tsconfig.json. Why: Designer check A4 of 0.6.1 - TcXaeShell built TcHmiProject6 (the .ts went to
+                   bin as content, tsconfig.json was regenerated at the build) and wrote no JavaScript: the
+                   regenerated tsconfig.json had no "files", only the framework's TcHmi.d.ts under "include". In
+                   the public projects 51 of 55 TypeScript files in a project file are listed in "files" of both
+                   (all 24 of the ES2022 projects; the other 4 are in one project); "files" is the last key, the
+                   paths relative to the project folder with forward slashes.
 """
 
 from __future__ import annotations
@@ -369,9 +387,17 @@ def check_theme(section: Any, db: Optional[SchemaDB]) -> tuple[Optional[dict[str
     problems: list[str] = []
     if not isinstance(section, dict):
         return None, ["theme must be an object with name and classes"]
-    unknown = set(section) - {"name", "classes", "css", "activate"}
+    unknown = set(section) - {"name", "classes", "css", "activate", "into"}
     if unknown:
-        problems.append(f"theme: unknown key(s) {sorted(unknown)} (allowed: activate, classes, css, name)")
+        problems.append(f"theme: unknown key(s) {sorted(unknown)} (allowed: activate, classes, css, into, name)")
+    # where the classes go: into the theme the project shows (default), or into a theme of its own ("activate"
+    # alone still means a theme of its own, as before)
+    into = section.get("into", "own" if section.get("activate") else "active")
+    if into not in ("active", "own"):
+        problems.append("theme.into must be 'active' (the classes go into the project's active theme: the default) or 'own' "
+                        "(a theme of its own, which Beckhoff's controls do not take their look from)")
+    elif into == "active" and section.get("activate"):
+        problems.append("theme.activate needs into 'own': with into 'active' the classes go into the theme that is active already")
     name = section.get("name")
     if not isinstance(name, str) or not THEME_NAME.match(name):
         problems.append("theme.name must be 1-41 letters, digits or '-', starting with a letter (e.g. 'Transflo-Dark')")
@@ -416,7 +442,52 @@ def check_theme(section: Any, db: Optional[SchemaDB]) -> tuple[Optional[dict[str
         css = ""
     if problems:
         return None, problems
-    return {"name": name, "classes": clean, "css": css, "activate": bool(section.get("activate", False)), "notes": notes}, []
+    return {"name": name, "classes": clean, "css": css, "activate": bool(section.get("activate", False)), "into": into, "notes": notes}, []
+
+
+def active_theme(config: Optional[dict[str, Any]]) -> str:
+    """The theme the project shows: tchmiconfig.json "activeTheme", Base when it names none (the framework's)."""
+    name = config.get("activeTheme") if isinstance(config, dict) else None
+    return name if isinstance(name, str) and name else "Base"
+
+
+def theme_resource(config: Optional[dict[str, Any]], theme_name: str, rtype: str) -> Optional[str]:
+    """The first resource of this type ("ThemedValues", "Stylesheet") that the theme lists in tchmiconfig.json."""
+    themes = config.get("themes") if isinstance(config, dict) else None
+    entry = themes.get(theme_name) if isinstance(themes, dict) else None
+    res = entry.get("resources") if isinstance(entry, dict) else None
+    for r in res if isinstance(res, list) else []:
+        if isinstance(r, dict) and r.get("type") == rtype and isinstance(r.get("name"), str):
+            return r["name"].replace("\\", "/")
+    return None
+
+
+def read_theme(path: Path) -> Optional[dict[str, Any]]:
+    """A .theme file as a JSON object; None when it is missing or holds something else."""
+    try:
+        d = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def merge_theme_classes(existing: dict[str, Any], classes: dict[str, dict[str, Any]]) -> tuple[dict[str, Any], list[str], list[str]]:
+    """Add classes to a theme file's controlClassValues. Returns (new document, added classes, conflicts). A class
+    that is there with other attributes is a conflict and is left as it is, as merge_localization() keeps texts."""
+    doc = json.loads(json.dumps(existing))
+    values = doc.get("controlClassValues")
+    if not isinstance(values, dict):
+        values = doc["controlClassValues"] = {}
+    added: list[str] = []
+    conflicts: list[str] = []
+    for cls, props in classes.items():
+        have = values.get(cls)
+        if have is None:
+            values[cls] = {"attributes": props, "themedResources": {}}
+            added.append(cls)
+        elif not isinstance(have, dict) or have.get("attributes") != props:
+            conflicts.append(cls)
+    return doc, added, conflicts
 
 
 def theme_text(theme: dict[str, Any], schema: Optional[str]) -> str:
@@ -444,7 +515,7 @@ def house_theme(house: dict[str, Any], name: str = "Transflo-Dark") -> dict[str,
     radius = {"topLeft": 8, "topLeftUnit": "px", "topRight": 8, "topRightUnit": "px", "bottomLeft": 8, "bottomLeftUnit": "px", "bottomRight": 8, "bottomRightUnit": "px"}
     shadow = [{"color": {"color": "rgba(0, 0, 0, 0.35)"}, "offsetX": 0, "offsetXUnit": "px", "offsetY": 2, "offsetYUnit": "px", "blur": 8, "blurUnit": "px",
                "spread": 0, "spreadUnit": "px", "inset": False}]
-    return {"name": name, "activate": False, "css": "", "classes": {
+    return {"name": name, "activate": False, "into": "active", "css": "", "classes": {
         "tf-page": {"BackgroundColor": col("page")},
         "tf-card": {"BackgroundColor": col("card"), "BorderRadius": radius, "BoxShadow": shadow},
         "tf-title": {"TextColor": col("title"), "TextFontSize": 20, "TextFontWeight": "Bold"},
@@ -697,6 +768,31 @@ def add_dependency(config: dict[str, Any], js_name: str) -> bool:
     if any(isinstance(d, dict) and d.get("name", "").lower() == js_name.lower() for d in deps):
         return False
     deps.append({"name": js_name, "description": "", "type": "EsModule"})
+    return True
+
+
+def add_ts_file(tsconfig: dict[str, Any], rel: str) -> bool:
+    """tsconfig.tpl.json / tsconfig.json: rel (relative to the project folder, forward slashes) appended to
+    "files", which is made as the last key when the file has none. False when it is listed already (letter case and
+    slashes aside), or "files" is not a list (left alone)."""
+    files = tsconfig.setdefault("files", [])
+    if not isinstance(files, list) or any(isinstance(f, str) and f.replace("\\", "/").lower() == rel.lower() for f in files):
+        return False
+    files.append(rel)
+    return True
+
+
+def add_theme_resource(config: dict[str, Any], theme_name: str, rel: str, rtype: str) -> bool:
+    """List a file as a resource of a theme in tchmiconfig.json (the entry is made when the project has none for
+    it). False when it is listed already, or "themes" / the entry is not an object (left alone)."""
+    themes = config.setdefault("themes", {})
+    if not isinstance(themes, dict):
+        return False
+    entry = themes.setdefault(theme_name, {"resources": [], "replacesThemeForControls": [], "replacesThemeForPackageComponents": []})
+    res = entry.setdefault("resources", []) if isinstance(entry, dict) else None
+    if not isinstance(res, list) or any(isinstance(r, dict) and str(r.get("name", "")).replace("\\", "/").lower() == rel.lower() for r in res):
+        return False
+    res.append({"name": rel, "description": "", "type": rtype})
     return True
 
 

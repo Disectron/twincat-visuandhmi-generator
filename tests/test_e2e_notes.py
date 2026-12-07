@@ -3,6 +3,7 @@
 
 Version history
   1.0  2026-12-06  First version.
+  1.1  2026-12-06  te2000_house_theme takes into (Designer check M3 of 0.6.1): activate only with into 'own'.
 """
 import json
 from pathlib import Path
@@ -69,6 +70,15 @@ def test_house_theme_refuses_an_invalid_theme_name(env):
         server.te2000_house_theme(server.HouseThemeIn(name="Bad Name!"))
     good = json.loads(server.te2000_house_theme(server.HouseThemeIn(name="Transflo-Dark", response_format="json")))
     assert good["theme"]["name"] == "Transflo-Dark" and good["problems"] == []
+    assert good["theme"]["into"] == "active" and good["theme"]["activate"] is False
+
+
+def test_house_theme_activates_only_a_theme_of_its_own(env):
+    """Designer check M3 (formats.py 1.6): activate goes with into 'own'; with 'active' it is a problem."""
+    own = json.loads(server.te2000_house_theme(server.HouseThemeIn(into="own", activate=True, response_format="json")))
+    assert own["problems"] == [] and own["theme"]["into"] == "own" and own["theme"]["activate"] is True
+    bad = json.loads(server.te2000_house_theme(server.HouseThemeIn(activate=True, response_format="json")))
+    assert any("theme.activate needs into 'own'" in p for p in bad["problems"])
 
 
 # ------------------------------------------------------------ note 5: pattern_save says when it replaced a pattern

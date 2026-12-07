@@ -129,11 +129,41 @@ Answered without a change: `<!--` in a JSON block. The Designer never writes one
 2,467 pages); the builder writes `\u003c!--`, the same JSON value. Not answerable from files: whether TcXaeShell
 locks `tchmiconfig.json` while the project is open (S3 covers both cases).
 
+## Release gate of 0.6.1: the Designer check verified, tested, scored (Ryan, 2026-12-06)
+
+0.6.1 is released only when every line below holds, each with its evidence in the release's PR. R1 through an
+agent was part of this gate; on 2026-12-06 Ryan moved it to the Pending list below (his decision, recorded here:
+not waived, and not counted as done until it is scored there).
+
+| Gate | Scored by | Pass | Evidence |
+|---|---|---|---|
+| R1 on the real project | `run-local-ci.cmd` stage 7 (engine proof 1.3, step 7): `te2000_project_context` on the copy of TcHmiProject6 after the bundle is written, 9 checks (the solution folder with its backup copies means the project the .sln lists; pages in the project file and the tchmiconfig page lists; the user control's parameters; no missing language key; the bundle's theme classes in the project's active theme, and the active theme unchanged; code-behind references on a page; the Packages folder holds the Framework; the text fits the output budget) | R1 SCORE 9/9 | `local-ci-log.txt` - passed 2026-12-06 20:00 with engine proof 1.2, whose theme check ("the theme active") scored the cause of the M3 failure as a pass; **to be run again with 1.3** |
+| S2 on disk | engine proof step 8: every `$schema` of the JSON files written resolves | every reference ok | `local-ci-log.txt` - **passed 2026-12-06 20:00, 4 of 4** |
+| Designer check | `tools/designer_check.py [<proof copy>]` (1.1: the newest copy in `_proof` when none is given) after TcXaeShell opened, built and ran the copy: A1-A5 from the files (what TcXaeShell rewrote, the build's JavaScript, the page lists, the schema references) and M1-M7 answered by Ryan (opens cleanly, files in the Solution Explorer, house colours with every text readable and uncut, Error List, Live-View en/de, Reset in the console, theme completion) | DESIGNER CHECK: PASS 12/12 | `designer-check.md` - first scoring 2026-12-06: **FAIL 9/12** (A4 no JavaScript found, M3, M7). M3: the proof made Transflo-Dark (seven classes) the active theme, and every Beckhoff control lost its Base-Dark look (light grids and lists in a dark page, labels cut off); set back to Base-Dark, all of it read correctly. Fixed in engine 1.9: a theme goes into the active theme by default. A4: designer_check 1.1 looked for the JavaScript only inside the HMI project folder (1.2 looks in the whole copy and names what the build wrote). M7: to be tried in the active theme's own .theme file. Second scoring 2026-12-07: **FAIL 10/12** (M3, M7 pass). A4: no JavaScript anywhere - the tsconfig.json of the build listed no "files"; engine 1.10 lists the code-behind there, engine proof 1.4 checks it. M5: no language switch in Live-View; the proof page gets EN / DE buttons. M6 now needs the Network tab (status 200) |
+
+A point that fails is fixed and the run repeated; a gate is not waived. What TcXaeShell rewrote in the files the
+engine wrote (designer-check.md, "What TcXaeShell did") is read even on a pass: the engine then writes it that way.
+
+## Pending
+
+Work that is built but not verified, kept here until it is scored. An item leaves this list only with its
+evidence; it does not count as done before. P2 is work to do, not to verify: it makes the Designer check
+repeatable without Ryan at the keyboard, and the 0.6.1 gate does not wait for it.
+
+| # | What | Built | Missing | Scored by | Evidence |
+|---|---|---|---|---|---|
+| P1 | R1 through an agent: an agent builds a page for an existing project from `te2000_project_context` alone | 0.6.0 (tool), 0.6.1 (score); on the real project R1 SCORE 9/9 | the agent run (moved out of the 0.6.1 gate by Ryan, 2026-12-06) | end-to-end prompt 1.3, report item 8, each point checked against the B0/B1 logs (the agent grades itself, so its own score is not the evidence) | `report.md` and `logs\B0*`, `logs\B1*` with R1 SCORE 8/8 |
+| P2 | The Designer check run by Claude Code CLI on the Windows PC instead of by hand (Ryan, 2026-12-06), in four parts by what each needs: | | | | |
+| P2a | file checks: A1-A5 of `tools/designer_check.py` and the look-ups behind a failed point (where the build put the JavaScript, the `$schema` lines of the themes, the region sizes from `context`) | A1-A5 exist; they need a shell, nothing else | a Claude Code session with the shell allowed (the end-to-end session allows only the MCP tools) | the same script; Claude Code runs it | designer-check.md |
+| P2b | build and Error List: A4, M4 | - | how TcXaeShell builds an HMI project without the window: its command line (`/build`, as devenv) or the Visual Studio automation interface (Solution.SolutionBuild, the Error List) - not tried yet | the build's exit code and its error list, read by the script, not by eye | build log |
+| P2c | what Live-View shows: M3 (no control outside the visible area, text readable), M5 (texts in en and de), M6 (Reset writes its line) | - | a script with a browser (Playwright, on the PC) against the Live-View address TcXaeShell serves: element boxes against the viewport, contrast of each text's computed colour on its computed background (4.5:1), the texts after switching the locale through the framework's API, the console line after a click | measured values, not a model looking at a screenshot (that would be the agent grading itself) | liveview-check.md |
+| P2d | what only the TcXaeShell window shows: M1 (no reload or error prompt on opening), M7 (completion in the theme editor) | - | eyes on the window: Ryan, or computer use where a session has it (Claude Code CLI has none); M7 may be replaced by a check of the file once it is known whether the editor completes Beckhoff's own theme files | Ryan's y/n | designer-check.md |
+
 ## After 0.5.0 (decision D4 of the review, in this order)
 
 | Step | What | Proof |
 |---|---|---|
-| R1 | Project-context tool: one call that gives an agent the project's pages, ids, regions, user controls with parameters, languages, themes, symbols in use. **Built in 0.6.0** (`te2000_project_context`, `context` command); read over the 194 public projects without a failure | an agent builds a page for an existing project without a second read tool: step B0/B1 of the end-to-end prompt 1.2 |
+| R1 | Project-context tool: one call that gives an agent the project's pages, ids, regions, user controls with parameters, languages, themes, symbols in use. **Built in 0.6.0** (`te2000_project_context`, `context` command); read over the 194 public projects without a failure; 0.6.1: the solution folder means the project its .sln lists | on the real project: R1 SCORE 9/9 (0.6.1, passed); through an agent: Pending P1 |
 | R2 | Preview wireframe: boxes, texts and colours of a spec as an image, before anything is written | the wireframe of a Beckhoff sample matches a Designer screenshot in layout |
 | R3 | Edit existing pages: change, add and remove controls of a page on disk through its spec, with the round-trip check as the gate | a page edited twice still rebuilds identically apart from the edit |
 | R4 | Operator-HMI patterns (alarm list, recipe, manual operation, trend, login) | each loads in the Designer and is marked verified by a human |

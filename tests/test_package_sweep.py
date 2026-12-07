@@ -58,6 +58,8 @@ Version history
                    do not describe are a note, as the pinned packages hold no Functions package). The engine's
                    namespace rule makes a name in a namespace the packages describe an offender (Ryan's packages:
                    all 25 such calls of the examples described).
+  1.3  2026-12-07  The minimal project has the tsconfig.tpl.json of a TE2000 1.14 project (engine 1.10 warns
+                   about a TypeScript code-behind file in a project without one: nothing would compile it).
 """
 import json
 import os
@@ -196,7 +198,7 @@ def _cid(full: str) -> str:
 
 def _project(root: Path, db: schema.SchemaDB) -> Path:
     """A minimal TE2000 project: project file, packages.config with the ingested framework version,
-    Properties/tchmiconfig.json and a desktop view."""
+    Properties/tchmiconfig.json, the TypeScript template tsconfig.tpl.json and a desktop view."""
     root.mkdir(parents=True, exist_ok=True)
     fw = next((v for p in db.index.get("packages", []) if p["name"].lower().startswith("beckhoff.twincat.hmi.framework")
                for v in p.get("versions", [])[-1:]), "")
@@ -207,6 +209,10 @@ def _project(root: Path, db: schema.SchemaDB) -> Path:
     (root / "Properties").mkdir(exist_ok=True)
     (root / "Properties" / "tchmiconfig.json").write_text(json.dumps({"startupView": "Desktop.view", "themes": {}, "languages": {},
                                                        "dependencyFiles": []}, indent=2), encoding="utf-8")
+    (root / "tsconfig.tpl.json").write_text(json.dumps({"compileOnSave": True, "compilerOptions": {"module": "ES2022", "target": "ES2022"},
+                                                        "exclude": ["$(Output).Path/"],
+                                                        "include": ["$(Beckhoff.TwinCAT.HMI.Framework).InstallPath/TcHmi.d.ts"]}, indent=2),
+                                            encoding="utf-8")
     (root / "Desktop.view").write_text('<div id="Desktop" data-tchmi-type="TcHmi.Controls.System.TcHmiView" data-tchmi-width="1920" '
                                        'data-tchmi-height="1080" data-tchmi-width-unit="px" data-tchmi-height-unit="px">\n</div>\n',
                                        encoding="utf-8")

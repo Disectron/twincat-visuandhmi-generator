@@ -33,6 +33,7 @@ Version history
                    check and design refuse a path that does not exist with FAILED and exit code 1.
   0.5.5  2026-12-06  schema-ingest shows each package's function count.
   0.6.0  2026-12-06  context <folder>: the project context of te2000_project_context (roadmap R1).
+  0.6.1  2026-12-06  context: the refusal ends "as the folder argument" (it read "as the folder").
 """
 
 from __future__ import annotations
@@ -142,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
         from .te2000.schema import SchemaDB
         print(f"[1/2] reading the project in {args.folder} ...", file=sys.stderr, flush=True)
         try:
-            ctx = context.project_context(Path(args.folder).expanduser(), SchemaDB.load(), load_house("te2000"), args.section, param="the folder")
+            ctx = context.project_context(Path(args.folder).expanduser(), SchemaDB.load(), load_house("te2000"), args.section, param="the folder argument")
         except ValueError as e:
             print(f"FAILED: {e}", file=sys.stderr)
             return 1

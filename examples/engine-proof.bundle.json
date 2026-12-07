@@ -370,6 +370,74 @@
                 "tf-button"
               ]
             }
+          },
+          {
+            "type": "TcHmiButton",
+            "id": "vlv_LangEn",
+            "props": {
+              "left": 1048,
+              "top": 8,
+              "width": 96,
+              "height": 56,
+              "text": "EN",
+              "class-names": [
+                "tf-button"
+              ],
+              "trigger": [
+                {
+                  "event": "vlv_LangEn.onPressed",
+                  "actions": [
+                    {
+                      "objectType": "Function",
+                      "active": true,
+                      "fn": "TcHmi.Functions.Beckhoff.SetLocaleEx",
+                      "fnParams": [
+                        {
+                          "objectType": "StaticValue",
+                          "valueType": "tchmi:general#/definitions/ProjectLocale",
+                          "value": "en"
+                        }
+                      ],
+                      "asyncWait": true
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "type": "TcHmiButton",
+            "id": "vlv_LangDe",
+            "props": {
+              "left": 1160,
+              "top": 8,
+              "width": 96,
+              "height": 56,
+              "text": "DE",
+              "class-names": [
+                "tf-button"
+              ],
+              "trigger": [
+                {
+                  "event": "vlv_LangDe.onPressed",
+                  "actions": [
+                    {
+                      "objectType": "Function",
+                      "active": true,
+                      "fn": "TcHmi.Functions.Beckhoff.SetLocaleEx",
+                      "fnParams": [
+                        {
+                          "objectType": "StaticValue",
+                          "valueType": "tchmi:general#/definitions/ProjectLocale",
+                          "value": "de"
+                        }
+                      ],
+                      "asyncWait": true
+                    }
+                  ]
+                }
+              ]
+            }
           }
         ]
       }
@@ -403,7 +471,6 @@
   ],
   "theme": {
     "name": "Transflo-Dark",
-    "activate": true,
     "css": "",
     "classes": {
       "tf-page": {
